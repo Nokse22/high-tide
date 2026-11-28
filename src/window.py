@@ -405,16 +405,18 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def set_see_through(self, amount: float) -> None:
         """How see-through the window is with "Blur behind the window" on,
-        0.1 to 0.9. The window carries most of the colour; the surfaces on top of
-        it (sidebars, header bars, lists) keep the same share of it, so the
-        see-through amount stays even across the window."""
+        0.1 to 0.9. The window carries most of the colour; header bars and lists
+        on top of it keep the same share of it. The side panels (player, queue)
+        add none: with a layer of their own the player side let through much less
+        than the pages and looked unblurred (18 % against 28 % by default). The
+        line between them still sets them apart."""
         amount = min(max(amount, 0.1), 0.9)
         window = 1 - amount
         layer = window * 0.35 / 0.72
         colours = {
             "--window-bg-color": ("window_bg_color", window),
-            "--sidebar-bg-color": ("sidebar_bg_color", layer),
-            "--secondary-sidebar-bg-color": ("secondary_sidebar_bg_color", layer),
+            "--sidebar-bg-color": ("sidebar_bg_color", 0),
+            "--secondary-sidebar-bg-color": ("secondary_sidebar_bg_color", 0),
             "--headerbar-bg-color": ("headerbar_bg_color", layer),
             "--headerbar-backdrop-color": ("headerbar_backdrop_color", layer),
             "--view-bg-color": ("view_bg_color", layer),
