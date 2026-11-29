@@ -30,7 +30,11 @@ from gettext import gettext as _
 from pathlib import Path
 from typing import Any, List, Tuple, Union
 
-from gi.repository import GLib, GObject, Gst, Gio
+import gi
+
+gi.require_version("GstController", "1.0")
+
+from gi.repository import GLib, GObject, Gst, Gio, GstController  # noqa: E402
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
@@ -52,6 +56,9 @@ MAX_CACHE_GAP = 1.5
 
 # ALSA output holds the sound card exclusively, so it's let go after pausing this long
 ALSA_RELEASE_SECONDS = 5
+
+# How long the music takes to fade out when pausing, and back in when playing
+FADE_SECONDS = 0.3
 
 
 class RepeatType(IntEnum):
@@ -105,6 +112,7 @@ class PlayerObject(GObject.GObject):
         quadratic_volume: bool = False,
         output_rate: int = 0,
         jack_connect: str = "",
+        fade_on_pause: bool = False,
     ) -> None:
         GObject.GObject.__init__(self)
         # Sample rate everything is converted to before the output, 0 for each
@@ -148,6 +156,15 @@ class PlayerObject(GObject.GObject):
         self.released_at: tuple[int, int] | None = None
         self.release_timer: int | None = None
         self.resuming_released = False
+        # Fade out when pausing and in when playing, see _fade_to
+        self.fade_on_pause = fade_on_pause
+        self._fade: Any = None
+        self._fade_control: Any = None
+        self._fade_timer: int | None = None
+        # True while the fade volume isn't at 100 %
+        self._faded = False
+        # End (segment time) of the last audio that went through the fade volume
+        self._fade_processed: int | None = None
         # Configure audio sink
         self._setup_audio_sink(preferred_sink)
 
@@ -318,8 +335,13 @@ class PlayerObject(GObject.GObject):
             )
 
         rate = f"audio/x-raw,rate={self.output_rate} ! " if self.output_rate else ""
+        # The fade volume lets the audio through untouched at 100 %. The audioconvert
+        # after it gives the sound card back the format it had (no dithering, so
+        # 24-bit songs stay bit-perfect)
+        fade = "volume name=fade ! audioconvert dithering=none noise-shaping=none ! "
         pipeline_str = (
-            f"queue ! audioconvert ! {normalization} audioresample ! {rate}{sink_name}"
+            f"queue ! audioconvert ! {normalization} {fade}"
+            f"audioresample ! {rate}{sink_name}"
         )
 
         try:
@@ -330,11 +352,116 @@ class PlayerObject(GObject.GObject):
             if sink_type == AudioSink.JACK:
                 self._set_jack_connect(audio_bin.get_by_name("jacksink"))
             self.playbin.set_property("audio-sink", audio_bin)
+            self._set_up_fade(audio_bin.get_by_name("fade"))
         except GLib.Error:
             logger.exception("Error creating pipeline")
             self.playbin.set_property(
                 "audio-sink", Gst.ElementFactory.make("autoaudiosink", None)
             )
+            self._set_up_fade(None)
+
+    def _set_up_fade(self, fade: Any) -> None:
+        """Use this volume element of the output for fading."""
+        self._cancel_fade()
+        self._faded = False
+        self._fade_processed = None
+        self._fade = fade
+        self._fade_control = None
+        if fade is None:
+            return
+        control = GstController.InterpolationControlSource()
+        control.props.mode = GstController.InterpolationMode.LINEAR
+        fade.add_control_binding(
+            GstController.DirectControlBinding.new_absolute(fade, "volume", control)
+        )
+        fade.set_control_bindings_disabled(True)
+        self._fade_control = control
+        fade.get_static_pad("src").add_probe(
+            Gst.PadProbeType.BUFFER, self._on_fade_buffer
+        )
+
+    def _on_fade_buffer(self, pad: Any, info: Any) -> Any:
+        buffer = info.get_buffer()
+        if buffer and buffer.pts != Gst.CLOCK_TIME_NONE:
+            duration = buffer.duration if buffer.duration != Gst.CLOCK_TIME_NONE else 0
+            self._fade_processed = buffer.pts + duration
+        return Gst.PadProbeReturn.OK
+
+    def _fade_ahead(self) -> int | None:
+        """Where (stream time) the audio not yet through the fade volume starts.
+
+        The sound card's buffer holds what went through before it, so a fade
+        starting there is heard that much later.
+        """
+        if self._fade is None or self._fade_processed is None:
+            return None
+        event = self._fade.get_static_pad("src").get_sticky_event(
+            Gst.EventType.SEGMENT, 0
+        )
+        if event is None:
+            return None
+        position = event.parse_segment().to_stream_time(
+            Gst.Format.TIME, self._fade_processed
+        )
+        return None if position == Gst.CLOCK_TIME_NONE else position
+
+    def _fade_to(self, target: float, done=None) -> bool:
+        """Fade the music to target (0 or 1) and call done once it's heard.
+
+        False when it can't fade (nothing playing yet): the caller goes on at once.
+        """
+        start = self._fade_ahead()
+        if start is None or self._fade_control is None:
+            return False
+        heard = self.query_position(-1)
+        if heard < 0:
+            return False
+        if self._faded:
+            # Turned around in the middle of a fade: from where it is now
+            current = self._fade.get_value("volume", start)
+            if current is None:
+                current = self._fade.get_property("volume")
+        else:
+            # Fading in starts from silence
+            current = 1.0 if target < 1.0 else 0.0
+        self._cancel_fade()
+        length = int(FADE_SECONDS * abs(target - current) * Gst.SECOND)
+        control = self._fade_control
+        control.unset_all()
+        control.set(start, current)
+        control.set(start + length, target)
+        # Audio from before start (after a seek back) is kept at the starting level
+        self._fade.set_property("volume", current)
+        self._fade.set_control_bindings_disabled(False)
+        self._faded = True
+        wait = max(0, start - heard) + length
+        self._fade_timer = GLib.timeout_add(
+            min(2000, wait // Gst.MSECOND + 20), self._on_fade_done, target, done
+        )
+        return True
+
+    def _on_fade_done(self, target: float, done) -> bool:
+        self._fade_timer = None
+        if target >= 1.0:
+            self._reset_fade()
+        if done:
+            done()
+        return False
+
+    def _cancel_fade(self) -> None:
+        if self._fade_timer:
+            GLib.source_remove(self._fade_timer)
+            self._fade_timer = None
+
+    def _reset_fade(self) -> None:
+        """Back to 100 %, letting the audio through untouched."""
+        self._cancel_fade()
+        if self._fade is None or not self._faded:
+            return
+        self._fade.set_control_bindings_disabled(True)
+        self._fade_control.unset_all()
+        self._fade.set_property("volume", 1.0)
+        self._faded = False
 
     def _set_jack_connect(self, sink) -> None:
         """Connect the JACK output where the user chose, so it doesn't start on
@@ -522,6 +649,14 @@ class PlayerObject(GObject.GObject):
                 )
             return
 
+        if self._faded:
+            # A fade set for the last track's audio doesn't fit this one
+            if self.playing:
+                self._reset_fade()
+            elif self._fade_timer is not None:
+                self._cancel_fade()
+                self._pause_after_fade()
+
         # apply replaygain first to avoid volume clipping
         # (Idk if that will happen but its the only thing that has effect on audio in here)
         if self.stream:
@@ -674,9 +809,14 @@ class PlayerObject(GObject.GObject):
 
         return utils.filter_ai_items(tracks_list)
 
-    def play(self) -> None:
-        """Start playback of the current track."""
+    def play(self, fade=False) -> None:
+        """Start playback of the current track.
+
+        Args:
+            fade: fade the music in (when the user presses play), if turned on
+        """
         self._cancel_release()
+        was_playing = self.playing
         self.playing = True
         if self.renderer:
             renderer = self.renderer
@@ -692,10 +832,19 @@ class PlayerObject(GObject.GObject):
         else:
             if self.released_at:
                 self.resuming_released = True
+            fading_in = (
+                fade
+                and self.fade_on_pause
+                and not self.released_at
+                and (not was_playing or self._fade_timer is not None)
+            )
+            if not (fading_in and self._fade_to(1.0)):
+                self._reset_fade()
             if self._stream_expires_soon():
                 # Resuming after a long pause: get new stream urls (or play the track
                 # from the cache) now, instead of failing to download the rest of it
                 logger.info("Stream urls expire soon, reloading track")
+                self._reset_fade()
                 self._reload_track()
                 return
             self.pipeline.set_state(Gst.State.PLAYING)
@@ -708,13 +857,36 @@ class PlayerObject(GObject.GObject):
             GLib.source_remove(self.update_timer)
         self.update_timer = GLib.timeout_add(1000, self._update_slider_callback)
 
-    def pause(self) -> None:
-        """Pause playback of the current track."""
+    def pause(self, fade=False) -> None:
+        """Pause playback of the current track.
+
+        Args:
+            fade: fade the music out first (when the user presses pause), if turned on
+        """
+        was_playing = self.playing
         self.playing = False
+        self._cancel_release()
         if self.renderer:
             self._remote_command(self.renderer.pause)
+        elif (
+            fade
+            and self.fade_on_pause
+            and was_playing
+            and self._fade_to(0.0, self._pause_after_fade)
+        ):
+            # Paused once the fade is heard
+            return
         else:
+            self._cancel_fade()
             self.pipeline.set_state(Gst.State.PAUSED)
+        self._paused()
+
+    def _pause_after_fade(self) -> None:
+        if not self.playing:
+            self.pipeline.set_state(Gst.State.PAUSED)
+            self._paused()
+
+    def _paused(self) -> None:
         self._cancel_release()
         if self.sink_type == AudioSink.ALSA and not self.renderer:
             self.release_timer = GLib.timeout_add_seconds(
@@ -744,11 +916,11 @@ class PlayerObject(GObject.GObject):
         return False
 
     def play_pause(self) -> None:
-        """Toggle between play and pause states."""
+        """Toggle between play and pause states (the user's play/pause button)."""
         if self.playing:
-            self.pause()
+            self.pause(fade=True)
         else:
-            self.play()
+            self.play(fade=True)
 
     def play_track(self, track: Track, gapless=False) -> None:
         """Play a specific track immediately or enqueue it for gapless playback

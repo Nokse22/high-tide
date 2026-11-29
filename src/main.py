@@ -233,6 +233,13 @@ class HighTideApplication(Adw.Application):
                 "notify::active", self.on_normalize_changed
             )
 
+            fade_row = builder.get_object("_fade_on_pause_row")
+            fade_row.set_active(self.settings.get_boolean("fade-on-pause"))
+            fade_row.connect(
+                "notify::active",
+                lambda row, *_: self.win.change_fade_on_pause(row.get_active()),
+            )
+
             builder.get_object("_quadratic_volume_row").set_active(
                 self.settings.get_boolean("quadratic-volume")
             )
