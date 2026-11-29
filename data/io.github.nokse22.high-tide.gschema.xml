@@ -177,6 +177,11 @@
       <default>false</default>
       <summary>Always show a My Tracks button on Home</summary>
     </key>
+	  <key name="hidden-albums" type="a(ssss)">
+      <default>[]</default>
+      <summary>Albums hidden from an artist's page</summary>
+      <description>Artist id, album id, album name and artist name of each album hidden from that artist's page</description>
+    </key>
 	  <key name="home-hidden-rows" type="a{ss}">
       <default>{}</default>
       <summary>Home rows turned off in Customize Home</summary>

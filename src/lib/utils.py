@@ -35,7 +35,7 @@ from typing import Any, Callable, Dict, List
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 import tidalapi
 from tidalapi.album import Album
@@ -427,6 +427,49 @@ def get_mix(mix_id: str) -> Mix:
     return cache.get_mix(mix_id)
 
 
+class HiddenAlbums(GObject.Object):
+    """Albums hidden from an artist's page (#98), for albums TIDAL lists under
+    the wrong artist. Saved on this computer: TIDAL can't hide albums. Each is
+    (artist id, album id, album name, artist name); "changed" when one is hidden
+    or shown again."""
+
+    __gsignals__ = {"changed": (GObject.SignalFlags.RUN_FIRST, None, ())}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._settings = None
+
+    def _store(self) -> Gio.Settings:
+        if self._settings is None:
+            self._settings = Gio.Settings.new("io.github.nokse22.high-tide")
+        return self._settings
+
+    def entries(self) -> list:
+        return list(self._store().get_value("hidden-albums").unpack())
+
+    def ids_for(self, artist_id) -> set:
+        return {album for artist, album, *_ in self.entries() if artist == str(artist_id)}
+
+    def is_hidden(self, artist_id, album_id) -> bool:
+        return str(album_id) in self.ids_for(artist_id)
+
+    def hide(self, artist: Artist, album: Album) -> None:
+        if not self.is_hidden(artist.id, album.id):
+            entry = (str(artist.id), str(album.id), album.name or "", artist.name or "")
+            self._save(self.entries() + [entry])
+
+    def show(self, artist_id, album_id) -> None:
+        key = (str(artist_id), str(album_id))
+        self._save([e for e in self.entries() if (e[0], e[1]) != key])
+
+    def _save(self, entries: list) -> None:
+        self._store().set_value("hidden-albums", GLib.Variant("a(ssss)", entries))
+        self.emit("changed")
+
+
+hidden_albums = HiddenAlbums()
+
+
 def album_release_key(album: Album) -> tuple:
     """Albums with the same name and version that came out the same day are one
     release: TIDAL lists editions with a bonus song as separate albums"""
@@ -459,10 +502,12 @@ class AlbumVersionFilter:
 
     page_size = 50
 
-    def __init__(self, function, exclude=()) -> None:
+    def __init__(self, function, exclude=(), artist_id=None) -> None:
         self.function = function
         # Releases (album_release_key) shown elsewhere, left out of this list
         self.exclude = set(exclude)
+        # The artist whose page this is: albums hidden from it are left out
+        self.artist_id = artist_id
         self._reset()
 
     def _reset(self) -> None:
@@ -490,15 +535,22 @@ class AlbumVersionFilter:
                     albums = albums[:complete]
             self.api_offset += len(albums)
 
+            hidden = (
+                hidden_albums.ids_for(self.artist_id) if self.artist_id is not None else set()
+            )
             best = {}
+            hidden_keys = set()
             for album in albums:
                 key = album_release_key(album)
                 if key in self.seen or key in self.exclude:
                     continue
+                if str(album.id) in hidden:
+                    # Every version of a hidden release stays hidden
+                    hidden_keys.add(key)
                 if key not in best or _album_version_rank(album) > _album_version_rank(best[key]):
                     best[key] = album
             self.seen.update(best)
-            self.pending.extend(best.values())
+            self.pending.extend(a for k, a in best.items() if k not in hidden_keys)
 
         albums, self.pending = self.pending[:limit], self.pending[limit:] if limit else []
         return albums

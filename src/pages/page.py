@@ -386,7 +386,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
         carousel_content,
         more_function=None,
         context=None,
-        album_details=False,
+        artist_row=None,
     ):
         """Create and append a carousel widget with content.
 
@@ -395,6 +395,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
             carousel_content: List of items to display in the carousel
             more_function: Optional function to call when "See More" is clicked
             context: Optional item the row is about ("Because you listened to")
+            artist_row: The artist whose own albums the row holds, on their page
         """
         carousel_content = utils.filter_ai_items(carousel_content)
         if len(carousel_content) == 0 or all(
@@ -403,7 +404,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
             return
 
         carousel = HTCarouselWidget(carousel_title)
-        carousel.album_details = album_details
+        carousel.artist_row = artist_row
         carousel.set_items(carousel_content)
         if context is not None:
             carousel.set_context(context)

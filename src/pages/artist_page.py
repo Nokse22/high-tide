@@ -64,7 +64,7 @@ class HTArtistPage(Page):
 
         try:
             self.get_albums_ep_singles = utils.AlbumVersionFilter(
-                self.artist.get_albums_ep_singles
+                self.artist.get_albums_ep_singles, artist_id=self.artist.id
             )
             self.albums_ep_singles = self.get_albums_ep_singles(limit=10)
         except Exception as e:
@@ -123,7 +123,7 @@ class HTArtistPage(Page):
                 rows.append((name, None))
 
         self.get_albums = utils.AlbumVersionFilter(
-            self.artist.get_albums, exclude=in_other_rows
+            self.artist.get_albums, exclude=in_other_rows, artist_id=self.artist.id
         )
         try:
             self.albums = self.get_albums(limit=10)
@@ -243,22 +243,25 @@ class HTArtistPage(Page):
         for name, row in self.rows:
             if name == "albums":
                 self.new_carousel_for(
-                    _("Albums"), self.albums, self.get_albums, album_details=True
+                    _("Albums"), self.albums, self.get_albums, artist_row=self.artist
                 )
             elif name == "ep":
                 self.new_carousel_for(
                     _("EP & Singles"),
                     self.albums_ep_singles,
                     self.get_albums_ep_singles,
-                    album_details=True,
+                    artist_row=self.artist,
                 )
             elif name == "similar":
                 self.new_carousel_for(_("Similar Artists"), self.similar)
             else:
                 items, full = row
-                self.new_carousel_for(
-                    name, items, full, album_details=self._own_albums(items)
-                )
+                if self._own_albums(items):
+                    # Compilations, Live albums: albums can be hidden there too
+                    items, full = self._unhidden(items), self._unhidden_function(full)
+                    self.new_carousel_for(name, items, full, artist_row=self.artist)
+                else:
+                    self.new_carousel_for(name, items, full)
 
         builder.get_object("_radio_button").set_action_target_value(
             GLib.Variant("s", str(self.artist.id))
@@ -289,6 +292,17 @@ class HTArtistPage(Page):
         )
         self.append(label)
         self.signals.append((label, label.connect("activate-link", utils.open_uri)))
+
+    def _unhidden(self, albums) -> list:
+        """Leave out the albums hidden from this artist's page (#98)"""
+        hidden = utils.hidden_albums.ids_for(self.artist.id)
+        return [a for a in albums if str(getattr(a, "id", "")) not in hidden]
+
+    def _unhidden_function(self, function):
+        def unhidden(*args, **kwargs):
+            return self._unhidden(function(*args, **kwargs))
+
+        return unhidden
 
     def _own_albums(self, items) -> bool:
         """Whether a row holds only this artist's own albums (Compilations, Live
