@@ -41,6 +41,17 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def album_details_text(album) -> str | None:
+    """An album's year and kind, as TIDAL shows them on an artist's page:
+    "2026 • Album", "2022 • EP", "2026 • Single" """
+    kinds = {"ALBUM": _("Album"), "EP": _("EP"), "SINGLE": _("Single")}
+    kind = kinds.get(getattr(album, "type", None) or "", _("Album"))
+    year = getattr(album, "year", None) or getattr(
+        getattr(album, "release_date", None), "year", None
+    )
+    return f"{year} • {kind}" if year else kind
+
+
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/widgets/card_widget.ui")
 class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
     """A card widget that adapts to display different types of TIDAL content.
@@ -66,12 +77,19 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
 
     track_artist_label = Gtk.Template.Child()
 
-    def __init__(self, item: Union[Track, Album, Artist, Playlist, Mix, MixV2]) -> None:
+    def __init__(
+        self,
+        item: Union[Track, Album, Artist, Playlist, Mix, MixV2],
+        album_details: bool = False,
+    ) -> None:
         """Initialize the card widget with a TIDAL item.
 
         Args:
             item: A TIDAL object (Track, Album, Artist, Playlist, or Mix) to display
+            album_details: For an album, show its year and kind ("2026 • EP")
+                instead of its artists, as on an artist's own page (#476)
         """
+        self.album_details = album_details
         IDisconnectable.__init__(self)
         super().__init__()
 
@@ -242,8 +260,14 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         """Configure the card to display an Album item"""
         self.title_label.set_label(self.item.name)
         self.title_label.set_tooltip_text(self.item.name)
-        self.track_artist_label.set_artists(self.item.artists)
-        self.detail_label.set_visible(False)
+        details = album_details_text(self.item) if self.album_details else None
+        if details:
+            self.track_artist_label.set_visible(False)
+            self.detail_label.set_label(details)
+            self.detail_label.set_visible(True)
+        else:
+            self.track_artist_label.set_artists(self.item.artists)
+            self.detail_label.set_visible(False)
         self._add_queue_menu(Gio.Menu(), _("Album Options"))
 
         threading.Thread(target=utils.add_image, args=(self.image, self.item)).start()

@@ -242,18 +242,23 @@ class HTArtistPage(Page):
 
         for name, row in self.rows:
             if name == "albums":
-                self.new_carousel_for(_("Albums"), self.albums, self.get_albums)
+                self.new_carousel_for(
+                    _("Albums"), self.albums, self.get_albums, album_details=True
+                )
             elif name == "ep":
                 self.new_carousel_for(
                     _("EP & Singles"),
                     self.albums_ep_singles,
                     self.get_albums_ep_singles,
+                    album_details=True,
                 )
             elif name == "similar":
                 self.new_carousel_for(_("Similar Artists"), self.similar)
             else:
                 items, full = row
-                self.new_carousel_for(name, items, full)
+                self.new_carousel_for(
+                    name, items, full, album_details=self._own_albums(items)
+                )
 
         builder.get_object("_radio_button").set_action_target_value(
             GLib.Variant("s", str(self.artist.id))
@@ -284,6 +289,16 @@ class HTArtistPage(Page):
         )
         self.append(label)
         self.signals.append((label, label.connect("activate-link", utils.open_uri)))
+
+    def _own_albums(self, items) -> bool:
+        """Whether a row holds only this artist's own albums (Compilations, Live
+        albums): their cards show year and kind like TIDAL's, while rows like
+        Appears On keep showing whose albums they are"""
+        return bool(items) and all(
+            isinstance(item, Album)
+            and getattr(getattr(item, "artist", None), "id", None) == self.artist.id
+            for item in items
+        )
 
     def _update_block_button(self, button, blocked: bool) -> None:
         if blocked:
