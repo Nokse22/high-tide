@@ -381,7 +381,12 @@ class Page(Adw.NavigationPage, IDisconnectable):
         carousel.scroll_to(next_page, True)
 
     def new_carousel_for(
-        self, carousel_title, carousel_content, more_function=None, context=None
+        self,
+        carousel_title,
+        carousel_content,
+        more_function=None,
+        context=None,
+        album_details=False,
     ):
         """Create and append a carousel widget with content.
 
@@ -398,6 +403,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
             return
 
         carousel = HTCarouselWidget(carousel_title)
+        carousel.album_details = album_details
         carousel.set_items(carousel_content)
         if context is not None:
             carousel.set_context(context)

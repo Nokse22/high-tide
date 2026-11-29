@@ -75,6 +75,9 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         # before are dropped
         self.generation = 0
 
+        # Album cards show their year and kind instead of artists (artist pages)
+        self.album_details = False
+
         # Returns whether to head each volume of an album with "Volume N", as
         # TIDAL does (#213): set by album pages with more than one volume
         self.show_volumes = None
@@ -289,7 +292,7 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
             self.content.set_child(self.parent)
 
         for index, item in enumerate(new_items):
-            card = HTCardWidget(item)
+            card = HTCardWidget(item, album_details=self.album_details)
             self.disconnectables.append(card)
             self.parent.append(card)
 
