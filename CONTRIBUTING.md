@@ -29,6 +29,12 @@ If you've made an update that moves translations around, or you added translatio
 xgettext --files-from=po/POTFILES --output=po/high-tide.pot --from-code=UTF-8 --add-comments --keyword=_ --keyword=C_:1c,2
 ```
 
+## Commits and Pull Requests
+
+- Keep a pull request to one change, ideally one commit. Squash fix-ups before asking for review.
+- Write the title as what the commit does, starting with a verb: "Fix the queue jumping after removing a song", "Add a fade on pause and play".
+- Link the issue in the description ("Fixes #123").
+
 ## Coding Style and Best Practices
 
 This project follows a specific coding style. Please adhere to these guidelines when contributing code.
