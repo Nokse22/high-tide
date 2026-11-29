@@ -366,7 +366,9 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         popover.connect(
             "closed", lambda p: GLib.idle_add(lambda: (p.unparent(), False)[1])
         )
-        popover.popup()
+        # GTK adds the line between the menu's sections a moment after it's made:
+        # opened at once, it's sized without it and has to scroll
+        GLib.idle_add(lambda: (popover.popup(), False)[1])
 
     def _make_artist_card(self) -> None:
         """Configure the card to display an Artist item"""
