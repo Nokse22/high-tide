@@ -519,7 +519,7 @@ template $HighTideWindow: Adw.ApplicationWindow {
                   AspectFrame {
                     height-request: 280;
 
-                    child: Overlay {
+                    child: Overlay cover_overlay {
                       child: Picture playing_track_picture {
                         overflow: hidden;
                         hexpand: true;
@@ -540,6 +540,35 @@ template $HighTideWindow: Adw.ApplicationWindow {
                         visible: false;
                         hexpand: true;
                         vexpand: true;
+                      }
+
+                      [overlay]
+                      Revealer cover_volume_revealer {
+                        transition-type: crossfade;
+                        reveal-child: false;
+                        can-target: false;
+                        halign: center;
+                        valign: center;
+
+                        Box {
+                          spacing: 8;
+
+                          styles [
+                            "osd",
+                            "cover-volume",
+                          ]
+
+                          Image cover_volume_icon {
+                            icon-name: "audio-volume-high-symbolic";
+                          }
+
+                          Label cover_volume_label {
+                            styles [
+                              "title-3",
+                              "numeric",
+                            ]
+                          }
+                        }
                       }
                     };
                   }

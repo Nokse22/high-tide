@@ -76,6 +76,10 @@ class HighTideWindow(Adw.ApplicationWindow):
     miniplayer_title_label = Gtk.Template.Child()
     sidebar_title_label = Gtk.Template.Child()
     playing_track_picture = Gtk.Template.Child()
+    cover_overlay = Gtk.Template.Child()
+    cover_volume_revealer = Gtk.Template.Child()
+    cover_volume_icon = Gtk.Template.Child()
+    cover_volume_label = Gtk.Template.Child()
     playing_track_image = Gtk.Template.Child()
     artist_label = Gtk.Template.Child()
     miniplayer_artist_label = Gtk.Template.Child()
@@ -285,6 +289,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         self._volume_save_timer: int | None = None
         self.volume_button.get_adjustment().set_value(volume)
         self._setup_volume_button()
+        self._setup_cover_scroll()
         self._setup_tab_shortcuts()
         self._setup_playback_shortcuts()
         # The slider shows the volume in use: this app's, or the device's while
@@ -1426,6 +1431,53 @@ class HighTideWindow(Adw.ApplicationWindow):
                 popover.popdown()
             popover.set_autohide(True)
             popover.set_can_focus(True)
+        return False
+
+    def _setup_cover_scroll(self) -> None:
+        """Scrolling on the player's cover changes the volume (#257), 1 % per
+        wheel step, and shows it over the cover until a second after the last
+        step."""
+        self._cover_volume_hide_id = 0
+        scroll = Gtk.EventControllerScroll(
+            flags=Gtk.EventControllerScrollFlags.VERTICAL
+        )
+        scroll.connect("scroll", self._on_cover_scroll)
+        self.cover_overlay.add_controller(scroll)
+
+    def _on_cover_scroll(self, controller, _dx, dy) -> bool:
+        if not self.volume_button.get_sensitive():
+            # Playing on a device whose volume can't be set: scroll the sidebar
+            return False
+        if controller.get_unit() == Gdk.ScrollUnit.WHEEL:
+            step = -dy * 0.01
+        else:
+            # Touchpads scroll in pixels: 1 % per 10 px
+            step = -dy * 0.001
+        adjustment = self.volume_button.get_adjustment()
+        adjustment.set_value(min(max(adjustment.get_value() + step, 0), 1))
+        self._show_cover_volume(adjustment.get_value())
+        return True
+
+    def _show_cover_volume(self, value: float) -> None:
+        percent = round(value * 100)
+        if percent == 0:
+            icon = "audio-volume-muted-symbolic"
+        elif percent < 34:
+            icon = "audio-volume-low-symbolic"
+        elif percent < 67:
+            icon = "audio-volume-medium-symbolic"
+        else:
+            icon = "audio-volume-high-symbolic"
+        self.cover_volume_icon.set_from_icon_name(icon)
+        self.cover_volume_label.set_label(f"{percent}%")
+        self.cover_volume_revealer.set_reveal_child(True)
+        if self._cover_volume_hide_id:
+            GLib.source_remove(self._cover_volume_hide_id)
+        self._cover_volume_hide_id = GLib.timeout_add(1000, self._hide_cover_volume)
+
+    def _hide_cover_volume(self) -> bool:
+        self._cover_volume_hide_id = 0
+        self.cover_volume_revealer.set_reveal_child(False)
         return False
 
     def _setup_volume_button(self) -> None:
