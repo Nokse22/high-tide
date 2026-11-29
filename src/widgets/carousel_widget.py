@@ -80,8 +80,9 @@ class HTCarouselWidget(Gtk.Box, IDisconnectable):
         self.title_label.set_label(self.title)
 
         self.more_function = None
-        # Album cards show their year and kind instead of artists (artist pages)
-        self.album_details = False
+        # The artist whose own albums these are (artist pages): album cards show
+        # their year and kind instead of artists, and can be hidden from the page
+        self.artist_row = None
         # What the songs on the More page are played from (see play_this's source)
         self.more_source = None
         # (placeholder, page size) to let the More page be searched, see
@@ -173,7 +174,7 @@ class HTCarouselWidget(Gtk.Box, IDisconnectable):
             if index >= 8:
                 self.more_button.set_visible(True)
                 break
-            card = HTCardWidget(item, album_details=self.album_details)
+            card = HTCardWidget(item, artist_row=self.artist_row)
             self.disconnectables.append(card)
             self.cards_box.append(card)
             cards_added += 1
@@ -213,7 +214,7 @@ class HTCarouselWidget(Gtk.Box, IDisconnectable):
         else:
             page = HTFromFunctionPage(self.title)
             page.set_function(self.more_function)
-        page.auto_load.album_details = self.album_details
+        page.auto_load.artist_row = self.artist_row
         if self.more_source is not None:
             page.auto_load.source = self.more_source
             page.enable_play(self.more_source)

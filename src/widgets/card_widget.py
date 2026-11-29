@@ -80,16 +80,17 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
     def __init__(
         self,
         item: Union[Track, Album, Artist, Playlist, Mix, MixV2],
-        album_details: bool = False,
+        artist_row: Artist | None = None,
     ) -> None:
         """Initialize the card widget with a TIDAL item.
 
         Args:
             item: A TIDAL object (Track, Album, Artist, Playlist, or Mix) to display
-            album_details: For an album, show its year and kind ("2026 • EP")
-                instead of its artists, as on an artist's own page (#476)
+            artist_row: On an artist's page, the artist whose own albums the row
+                holds: an album shows its year and kind ("2026 • EP") instead of
+                its artists (#476), and can be hidden from that page (#98)
         """
-        self.album_details = album_details
+        self.artist_row = artist_row
         IDisconnectable.__init__(self)
         super().__init__()
 
@@ -260,7 +261,7 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         """Configure the card to display an Album item"""
         self.title_label.set_label(self.item.name)
         self.title_label.set_tooltip_text(self.item.name)
-        details = album_details_text(self.item) if self.album_details else None
+        details = album_details_text(self.item) if self.artist_row else None
         if details:
             self.track_artist_label.set_visible(False)
             self.detail_label.set_label(details)
@@ -268,9 +269,55 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         else:
             self.track_artist_label.set_artists(self.item.artists)
             self.detail_label.set_visible(False)
-        self._add_queue_menu(Gio.Menu(), _("Album Options"))
+        menu = Gio.Menu()
+        if self.artist_row is not None:
+            menu.append(_("Hide from this artist"), "album.hide")
+            actions = Gio.SimpleActionGroup()
+            hide = Gio.SimpleAction.new("hide", None)
+            hide.connect("activate", self._on_hide_album)
+            actions.add_action(hide)
+            self.insert_action_group("album", actions)
+            # Hidden or shown again from elsewhere (Undo, Preferences, another page)
+            self.signals.append(
+                (
+                    utils.hidden_albums,
+                    utils.hidden_albums.connect("changed", self._update_hidden),
+                )
+            )
+            self._update_hidden()
+        self._add_queue_menu(menu, _("Album Options"))
 
         threading.Thread(target=utils.add_image, args=(self.image, self.item)).start()
+
+    def _on_hide_album(self, *_args) -> None:
+        """Hide the album from this artist's page (#98), with Undo"""
+        artist, album = self.artist_row, self.item
+        utils.hidden_albums.hide(artist, album)
+        toast = Adw.Toast(
+            title=_("“{}” hidden from {}").format(album.name, artist.name),
+            button_label=_("Undo"),
+            timeout=5,
+            use_markup=False,
+        )
+        toast.connect(
+            "button-clicked",
+            lambda *_: utils.hidden_albums.show(artist.id, album.id),
+        )
+        utils.toast_overlay.add_toast(toast)
+
+    def _update_hidden(self, *_args) -> None:
+        hidden = utils.hidden_albums.is_hidden(self.artist_row.id, self.item.id)
+        if self.get_visible() == hidden:
+            self.set_visible(not hidden)
+            # On a View All page, its slot too, or an empty one stays. Afterwards:
+            # a new card isn't in its slot yet
+            GLib.idle_add(self._update_slot)
+
+    def _update_slot(self) -> bool:
+        parent = self.get_parent()
+        if isinstance(parent, Gtk.FlowBoxChild):
+            parent.set_visible(self.get_visible())
+        return False
 
     def _make_playlist_card(self) -> None:
         """Configure the card to display a Playlist item"""

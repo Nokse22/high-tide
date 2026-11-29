@@ -213,4 +213,17 @@ Adw.PreferencesDialog _preference_window {
       title: _("Videos");
     }
   }
+
+  Adw.PreferencesPage {
+    title: _("Hidden");
+    icon-name: "view-conceal-symbolic";
+
+    Adw.PreferencesGroup {
+      description: _("Albums hidden from an artist's page with “Hide from this artist”. They still show in search, on their own page and in your collection.");
+    }
+
+    Adw.PreferencesGroup _hidden_albums_group {
+      title: _("Albums");
+    }
+  }
 }

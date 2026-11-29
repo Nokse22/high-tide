@@ -374,9 +374,16 @@ class HighTideApplication(Adw.Application):
             ]
             self.blocked_rows = []
 
+            self.hidden_albums_group = builder.get_object("_hidden_albums_group")
+            self.hidden_album_rows = []
+            utils.hidden_albums.connect(
+                "changed", lambda *_: self.update_hidden_album_rows()
+            )
+
             self.preferences = builder.get_object("_preference_window")
 
         self.update_blocked_rows()
+        self.update_hidden_album_rows()
         self.preferences.present(self.win)
         # Its contents are only there once it's shown
         utils.fix_theme_icons(self.preferences)
@@ -412,6 +419,29 @@ class HighTideApplication(Adw.Application):
 
                 group.add(row)
                 self.blocked_rows.append((group, row))
+
+    def update_hidden_album_rows(self) -> None:
+        """Fill the Hidden preferences page with the albums hidden from artist
+        pages (#98)"""
+        group = self.hidden_albums_group
+        for row in self.hidden_album_rows:
+            group.remove(row)
+        self.hidden_album_rows = []
+
+        entries = utils.hidden_albums.entries()
+        group.set_visible(len(entries) > 0)
+        for artist_id, album_id, album_name, artist_name in entries:
+            row = Adw.ActionRow(title=album_name, subtitle=artist_name, use_markup=False)
+            button = Gtk.Button(
+                label=_("Show"), valign=Gtk.Align.CENTER, css_classes=["flat"]
+            )
+            button.connect(
+                "clicked",
+                lambda _btn, a=artist_id, b=album_id: utils.hidden_albums.show(a, b),
+            )
+            row.add_suffix(button)
+            group.add(row)
+            self.hidden_album_rows.append(row)
 
     def on_quality_changed(self, widget: Any, *args) -> None:
         self.win.select_quality(widget.get_selected())
