@@ -35,6 +35,7 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
                   ListenBrainzSecretStore, PlayerObject, RepeatType, SecretStore,
                   ai, utils)
 from .lib import cast, dlna
+from .lib.cover_video import CoverVideo
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink
 from .widgets.track_menu import TrackMenu
@@ -48,6 +49,9 @@ from .widgets import (HTGenericTrackWidget, HTLinkLabelWidget, HTLyricsWidget,
 
 import logging
 logger = logging.getLogger(__name__)
+
+# Milliseconds a song must stay before its album's moving cover loads (#475)
+VIDEO_COVER_WAIT = 1500
 
 # from .new_playlist import NewPlaylistWindow
 
@@ -364,7 +368,11 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.queued_uri = None
         self.is_logged_in = False
 
-        self.videoplayer = Gtk.MediaFile.new()
+        self.videoplayer = CoverVideo()
+        # The album whose moving cover the player holds
+        self.video_cover_album = None
+        # Waits before loading a new album's moving cover (_show_cover)
+        self.video_cover_timer = 0
 
         self.video_covers_enabled = self.settings.get_boolean("video-covers")
         self.in_background = False
@@ -671,30 +679,18 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         self.save_last_playing_thing()
 
-        if self.image_canc:
-            self.image_canc.cancel()
-        self.image_canc = Gio.Cancellable.new()
-
-        # Remove old video cover should maybe be threaded
-        if self.video_covers_enabled:
-            self.videoplayer.pause()
-            self.videoplayer.clear()
-
-        dimensions = utils.get_best_dimensions(self.playing_track_picture)
-
-        self.video_cover_pending = None
-        if self.video_covers_enabled and album.video_cover and not self.in_background:
-            self._load_video_cover(album)
+        if (
+            self.video_covers_enabled
+            and album.video_cover
+            and not self.in_background
+            and self.video_cover_album == album.id
+            and self.playing_track_picture.get_paintable() is self.videoplayer.paintable
+        ):
+            # The same album: its moving cover keeps playing. Loading it again
+            # for every song used up memory each time (#475)
+            self.video_cover_pending = None
         else:
-            if self.video_covers_enabled and album.video_cover:
-                # Loading a video makes GTK decode it on the graphics card even
-                # while paused, so the moving cover waits until the window is in
-                # front again and the still cover is shown meanwhile
-                self.video_cover_pending = album
-            threading.Thread(
-                target=utils.add_picture,
-                args=(self.playing_track_picture, album, dimensions, self.image_canc),
-            ).start()
+            self._show_cover(album)
 
         threading.Thread(
             target=utils.add_image, args=(self.playing_track_image, album)
@@ -711,6 +707,47 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.queue_widget.follow_playing()
         else:
             self.queue_widget_updated = False
+
+    def _show_cover(self, album) -> None:
+        """Show the album's cover in the player: moving if it has one and they're
+        on and the window is in front, the still one otherwise"""
+        if self.image_canc:
+            self.image_canc.cancel()
+        self.image_canc = Gio.Cancellable.new()
+
+        if self.video_covers_enabled:
+            self.videoplayer.pause()
+            self.videoplayer.clear()
+            self.video_cover_album = None
+
+        dimensions = utils.get_best_dimensions(self.playing_track_picture)
+
+        self.video_cover_pending = None
+        if self.video_cover_timer:
+            GLib.source_remove(self.video_cover_timer)
+            self.video_cover_timer = 0
+        if self.video_covers_enabled and album.video_cover and not self.in_background:
+            # The still cover first; the moving one once the song stayed a moment.
+            # Each moving cover GTK loads keeps some memory for good (#475): songs
+            # only skipped past don't load theirs
+            self.video_cover_timer = GLib.timeout_add(
+                VIDEO_COVER_WAIT, self._load_video_cover_if_still_playing, album
+            )
+            threading.Thread(
+                target=utils.add_picture,
+                args=(self.playing_track_picture, album, dimensions, self.image_canc),
+            ).start()
+        else:
+            if self.video_covers_enabled and album.video_cover:
+                # Loading a video makes GTK decode it on the graphics card even
+                # while paused, so the moving cover waits until the window is in
+                # front again and the still cover is shown meanwhile
+                self.video_cover_pending = album
+            threading.Thread(
+                target=utils.add_picture,
+                args=(self.playing_track_picture, album, dimensions, self.image_canc),
+            ).start()
+
 
     @staticmethod
     def _source_ref(source) -> tuple:
@@ -905,7 +942,18 @@ class HighTideWindow(Adw.ApplicationWindow):
         order = [str(t.id) for t in upcoming] if player.shuffle else []
         self.settings.set_strv("last-playing-shuffle-order", order)
 
+    def _load_video_cover_if_still_playing(self, album) -> bool:
+        self.video_cover_timer = 0
+        playing = self.player_object.song_album
+        if playing is not None and playing.id == album.id and not self.in_background:
+            # The still cover may still be loading: it mustn't replace the video
+            self.image_canc.cancel()
+            self.image_canc = Gio.Cancellable.new()
+            self._load_video_cover(album)
+        return False
+
     def _load_video_cover(self, album) -> None:
+        self.video_cover_album = album.id
         threading.Thread(
             target=utils.add_video_cover,
             args=(
@@ -1792,10 +1840,12 @@ class HighTideWindow(Adw.ApplicationWindow):
 
             self.videoplayer.pause()
             self.videoplayer.clear()
+            self.video_cover_album = None
 
             dimensions = utils.get_best_dimensions(self.playing_track_picture)
 
             if self.video_covers_enabled and album.video_cover:
+                self.video_cover_album = album.id
                 threading.Thread(
                     target=utils.add_video_cover,
                     args=(
