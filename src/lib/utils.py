@@ -428,13 +428,17 @@ def get_mix(mix_id: str) -> Mix:
 
 
 def album_release_key(album: Album) -> tuple:
-    return (album.name.casefold(), album.version or "", album.num_tracks)
+    """Albums with the same name and version that came out the same day are one
+    release: TIDAL lists editions with a bonus song as separate albums"""
+    released = album.release_date or album.num_tracks
+    return (album.name.casefold(), album.version or "", released)
 
 
 def _album_version_rank(album: Album) -> tuple:
     return (
         bool(album.explicit) != prefer_clean_versions,
         "STEREO" in (album.audio_modes or []),
+        album.num_tracks or 0,
         "HIRES_LOSSLESS" in (album.media_metadata_tags or []),
     )
 
@@ -443,7 +447,8 @@ class AlbumVersionFilter:
     """Wraps an artist album request (like Artist.get_albums) so each release
     is listed once, picking the version TIDAL shows on its own artist page:
     explicit over clean (or the other way around with the prefer-clean-versions
-    setting), then stereo over Dolby Atmos only, then hi-res. TIDAL streams
+    setting), then stereo over Dolby Atmos only, then the edition with the most
+    songs (bonus tracks), then hi-res. TIDAL streams
     Dolby Atmos versions to High Tide in stereo, so an explicit version that only
     exists in Dolby Atmos still plays like the others.
 
