@@ -81,6 +81,11 @@ class HighTideApplication(Adw.Application):
             win.play_reporter.flush()
         if utils.player_object:
             utils.player_object.stop_caching()
+        for window in self.get_windows():
+            if getattr(window, "videoplayer", None) is not None:
+                # Stopped while the graphics are still there: a moving cover still
+                # decoding when they went away crashed on the way out
+                window.videoplayer.clear()
 
     def do_open(self, files: List[Gio.File], n_files: int, hint: str) -> None:
         self.win: HighTideWindow | None = self.props.active_window

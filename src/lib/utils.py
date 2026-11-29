@@ -2381,7 +2381,7 @@ def add_video_cover(
         if not cancellable.is_cancelled() and file_path:
             videoplayer.set_loop(True)
             videoplayer.set_filename(file_path)
-            widget.set_paintable(videoplayer)
+            widget.set_paintable(getattr(videoplayer, "paintable", videoplayer))
             if not in_bg:
                 videoplayer.play()
 
