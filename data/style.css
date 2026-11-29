@@ -90,6 +90,11 @@
   border-radius: 12px;
 }
 
+.cover-volume {
+  padding: 10px 18px;
+  border-radius: 999px;
+}
+
 .explicit-label {
   padding: 0px;
   padding-left: 3px;
