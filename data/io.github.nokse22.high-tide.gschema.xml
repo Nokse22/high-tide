@@ -131,6 +131,10 @@
 	  <key name="quadratic-volume" type="b">
       <default>false</default>
     </key>
+	  <key name="fade-on-pause" type="b">
+      <default>false</default>
+      <summary>Fade the music out when pausing and back in when playing</summary>
+    </key>
 	  <key name="app-id-change-understood" type="b">
       <default>false</default>
     </key>

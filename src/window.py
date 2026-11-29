@@ -223,6 +223,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.settings.get_boolean("quadratic-volume"),
             self.settings.get_int("output-rate"),
             self.settings.get_string("jack-connect"),
+            self.settings.get_boolean("fade-on-pause"),
         )
         utils.player_object = self.player_object
 
@@ -1390,6 +1391,11 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.player_object.change_audio_sink(
                 self.settings.get_int("preferred-sink")
             )
+
+    def change_fade_on_pause(self, state):
+        if self.settings.get_boolean("fade-on-pause") != state:
+            self.player_object.fade_on_pause = state
+            self.settings.set_boolean("fade-on-pause", state)
 
     def change_quadratic_volume(self, state):
         if self.settings.get_boolean("quadratic-volume") != state:

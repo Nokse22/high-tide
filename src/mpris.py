@@ -252,11 +252,11 @@ class MPRIS(Server):
 
     def Play(self):
         """Start or resume playback"""
-        self.player.play()
+        self.player.play(fade=True)
 
     def Pause(self):
         """Pause the current playback"""
-        self.player.pause()
+        self.player.pause(fade=True)
 
     def Stop(self):
         """Stop playback (implemented as pause for TIDAL streams)"""
