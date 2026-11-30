@@ -2191,10 +2191,13 @@ class PlayerObject(GObject.GObject):
     def _remote_load(self, renderer, track, position, token, switching) -> None:
         """Get a track ready and send it to the device"""
         try:
-            path = self._prepare_remote_file(track)
+            audio_format = self._remote_format(renderer)
+            path = self._prepare_remote_file(track, audio_format)
             if token != self._remote_token:
                 return
-            url = self._media_server.add(path, "audio/flac", renderer.host, "flac")
+            url = self._media_server.add(
+                path, audio_format.mime, renderer.host, audio_format.extension
+            )
             cover_url = self._remote_cover_url(renderer, track)
 
             def load():
@@ -2202,7 +2205,7 @@ class PlayerObject(GObject.GObject):
                     return
                 self._remote_loaded_at = time.monotonic()
                 self._remote_url = url
-                renderer.load(url, "audio/flac", track, cover_url)
+                renderer.load(url, audio_format.mime, track, cover_url)
                 if self.playing:
                     renderer.play()
                     if position > 1:
@@ -2253,12 +2256,15 @@ class PlayerObject(GObject.GObject):
         ).start()
 
         # Get the next track ready, so it starts without waiting
-        keep = [self._remote_file_path(track)]
+        audio_format = self._remote_format(renderer, ask=False)
+        keep = [self._remote_file_path(track, audio_format)]
         next_track = self._peek_next_track()
         if next_track and next_track is not track:
-            keep.append(self._remote_file_path(next_track))
+            keep.append(self._remote_file_path(next_track, audio_format))
             threading.Thread(
-                target=self._prepare_next_remote_file, args=(next_track,), daemon=True
+                target=self._prepare_next_remote_file,
+                args=(next_track, audio_format),
+                daemon=True,
             ).start()
         self._media_server.remove_all_but(keep)
         return False
@@ -2399,19 +2405,28 @@ class PlayerObject(GObject.GObject):
             self.play_next()
         return False
 
-    def _remote_file_path(self, track: Track) -> Path:
-        quality = utils.session.audio_quality if utils.session else ""
-        return Path(utils.CACHE_DIR, "dlna", f"{track.id}_{quality}.flac")
+    @staticmethod
+    def _remote_format(renderer, ask=True) -> "dlna.AudioFormat":
+        """The format the device gets songs in. ask: may ask the device (a network
+        call, so not on the main thread); else the answer it gave before"""
+        if isinstance(renderer, dlna.Renderer):
+            return renderer.audio_format() if ask else renderer.known_audio_format()
+        return dlna.FLAC
 
-    def _prepare_next_remote_file(self, track: Track) -> None:
+    def _remote_file_path(self, track: Track, audio_format=dlna.FLAC) -> Path:
+        quality = utils.session.audio_quality if utils.session else ""
+        name = f"{track.id}_{quality}.{audio_format.extension}"
+        return Path(utils.CACHE_DIR, "dlna", name)
+
+    def _prepare_next_remote_file(self, track: Track, audio_format=dlna.FLAC) -> None:
         try:
-            self._prepare_remote_file(track)
+            self._prepare_remote_file(track, audio_format)
         except Exception:
             logger.exception("Couldn't get the next track ready for the DLNA device")
 
-    def _prepare_remote_file(self, track: Track) -> Path:
-        """Turn a track into a FLAC file the device can play"""
-        path = self._remote_file_path(track)
+    def _prepare_remote_file(self, track: Track, audio_format=dlna.FLAC) -> Path:
+        """Turn a track into a file the device can play (FLAC, unless it can't)"""
+        path = self._remote_file_path(track, audio_format)
         lock = self._remote_prepare_locks.setdefault(str(track.id), threading.Lock())
         with lock:
             if path.exists():
@@ -2432,7 +2447,7 @@ class PlayerObject(GObject.GObject):
                     source = urls[0] if isinstance(urls, list) else urls
             start = time.monotonic()
             try:
-                dlna.prepare_flac(source, path)
+                dlna.prepare(source, path, audio_format)
             finally:
                 if manifest_path:
                     manifest_path.unlink(missing_ok=True)
