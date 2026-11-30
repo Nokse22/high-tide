@@ -64,6 +64,7 @@ template $HTQueueWidget: Box {
 
           ListBox playing_song_list {
             selection-mode: none;
+            row-activated => $on_playing_song_activated();
 
             styles [
               "tracks-list-box",
