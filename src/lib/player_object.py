@@ -2424,7 +2424,7 @@ class PlayerObject(GObject.GObject):
 
     def _remote_file_path(self, track: Track, audio_format=dlna.FLAC) -> Path:
         quality = utils.session.audio_quality if utils.session else ""
-        name = f"{track.id}_{quality}.{audio_format.extension}"
+        name = f"{track.id}_{quality}.{audio_format.file_suffix}"
         return Path(utils.CACHE_DIR, "dlna", name)
 
     def _prepare_next_remote_file(self, track: Track, audio_format=dlna.FLAC) -> None:
