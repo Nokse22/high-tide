@@ -419,6 +419,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.connect("notify::is-active", self.stop_video_in_background)
 
         threading.Thread(target=utils.evict_cache, args=(utils.MUSIC_DIR, 5)).start()
+        # Album covers and moving covers: least recently used ones go above 500 MB
+        threading.Thread(target=utils.evict_cache, args=(utils.IMG_DIR, 0.5)).start()
 
     def set_see_through(self, amount: float) -> None:
         """How see-through the window is with "Blur behind the window" on,
