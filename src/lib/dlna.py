@@ -38,6 +38,34 @@ PORT = 24879
 RENDERER_TYPE = "urn:schemas-upnp-org:device:MediaRenderer:1"
 AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport"
 RENDERING_CONTROL = "urn:schemas-upnp-org:service:RenderingControl"
+CONNECTION_MANAGER = "urn:schemas-upnp-org:service:ConnectionManager"
+
+
+@dataclass(frozen=True)
+class AudioFormat:
+    """A file format songs are sent to devices in"""
+
+    extension: str
+    # The content type, as the device spells it when it listed it
+    mime: str
+    # GStreamer elements that make it from decoded audio
+    encoder: str
+
+
+FLAC = AudioFormat("flac", "audio/flac", "flacenc")
+# Lossless first; MP3 for devices that play neither
+FALLBACKS = [
+    (FLAC, ("audio/flac", "audio/x-flac")),
+    (AudioFormat("wav", "audio/wav", "wavenc"), ("audio/wav", "audio/x-wav", "audio/wave")),
+    (
+        AudioFormat(
+            "mp3",
+            "audio/mpeg",
+            "audioresample ! audio/x-raw,rate=44100 ! lamemp3enc target=bitrate bitrate=320 cbr=true",
+        ),
+        ("audio/mpeg", "audio/mp3", "audio/x-mpeg"),
+    ),
+]
 # Seconds after a load before a track this app didn't send counts as another app's
 LOAD_GRACE = 10
 # Seconds a device gets to fetch anything from this computer after being told to
@@ -66,6 +94,9 @@ class Renderer:
     location: str
     av_transport_url: str
     rendering_control_url: str | None
+    # Where to ask which formats it plays (see audio_format), if it says
+    connection_manager_url: str | None = field(default=None, compare=False)
+    _audio_format: AudioFormat | None = field(default=None, compare=False, repr=False)
     # The address of the track loaded here, and the one the device last reported
     _loaded_url: str | None = field(default=None, compare=False, repr=False)
     # Every address sent: right after a new one, some devices (Kodi) still report the
@@ -138,6 +169,40 @@ class Renderer:
     def load(self, url: str, mime: str, track, cover_url: str | None = None) -> None:
         """Load a track, play() starts it"""
         self.set_uri(url, track_metadata(track, url, mime, cover_url))
+
+    def audio_format(self) -> AudioFormat:
+        """The format to send songs in: FLAC if the device plays it (or says it
+        plays anything, or doesn't say), else WAV, else MP3. Asked once."""
+        if self._audio_format is None:
+            self._audio_format = pick_format(self._accepted_types())
+            logger.info(f"{self.name}: sending {self._audio_format.extension}")
+        return self._audio_format
+
+    def known_audio_format(self) -> AudioFormat:
+        """audio_format's answer if it was asked already, without asking"""
+        return self._audio_format or FLAC
+
+    def _accepted_types(self) -> list[str] | None:
+        """The content types the device lists as playable, None if it doesn't say"""
+        if not self.connection_manager_url:
+            return None
+        try:
+            reply = self._call(
+                self.connection_manager_url,
+                f"{CONNECTION_MANAGER}:1",
+                "GetProtocolInfo",
+                {},
+            )
+        except DlnaError as e:
+            logger.info(f"{self.name} didn't say which formats it plays: {e}")
+            return None
+        # "http-get:*:audio/x-flac:*,http-get:*:audio/mpeg:DLNA.ORG_PN=MP3,..."
+        types = []
+        for entry in (reply.get("Sink") or "").split(","):
+            parts = entry.strip().split(":")
+            if len(parts) >= 3 and parts[0] in ("http-get", "*"):
+                types.append(parts[2].strip())
+        return types or None
 
     def play(self) -> None:
         self._transport("Play", Speed=1)
@@ -231,7 +296,7 @@ class Renderer:
             for service in device.iter(f"{DEVICE_NS}service"):
                 service_type = service.findtext(f"{DEVICE_NS}serviceType") or ""
                 control = service.findtext(f"{DEVICE_NS}controlURL") or ""
-                for name in (AV_TRANSPORT, RENDERING_CONTROL):
+                for name in (AV_TRANSPORT, RENDERING_CONTROL, CONNECTION_MANAGER):
                     if service_type.startswith(name) and name not in urls:
                         urls[name] = urllib.parse.urljoin(base, control)
             if AV_TRANSPORT not in urls:
@@ -242,6 +307,7 @@ class Renderer:
                 location=location,
                 av_transport_url=urls[AV_TRANSPORT],
                 rendering_control_url=urls.get(RENDERING_CONTROL),
+                connection_manager_url=urls.get(CONNECTION_MANAGER),
             )
         return None
 
@@ -359,6 +425,21 @@ def local_address_for(host: str) -> str:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.connect((host, 1900))
         return sock.getsockname()[0]
+
+
+def pick_format(types: list[str] | None) -> AudioFormat:
+    """The best format among the content types a device listed"""
+    if not types:
+        return FLAC
+    listed = {t.split(";")[0].strip().lower(): t.split(";")[0].strip() for t in types}
+    if "*" in listed or "audio/*" in listed:
+        return FLAC
+    for audio_format, names in FALLBACKS:
+        for name in names:
+            if name in listed:
+                # The device's own spelling: strict ones compare it as text
+                return AudioFormat(audio_format.extension, listed[name], audio_format.encoder)
+    return FLAC
 
 
 def track_metadata(track, url: str, mime: str, cover_url: str | None = None) -> str:
@@ -522,18 +603,17 @@ class MediaServer:
                         pass
 
 
-def prepare_flac(source_uri: str, destination: Path) -> None:
-    """Decode a track (a DASH manifest, stream address or file) into a FLAC file.
-
-    FLAC is lossless and what nearly every DLNA device plays, whatever TIDAL sent.
-    """
+def prepare(source_uri: str, destination: Path, audio_format: AudioFormat = FLAC) -> None:
+    """Decode a track (a DASH manifest, stream address or file) into a file the
+    device plays: FLAC, lossless and what nearly every DLNA device plays, unless
+    the device said it doesn't (Renderer.audio_format)."""
     from gi.repository import Gst
 
     tmp = destination.with_suffix(".tmp")
     pipeline = Gst.Pipeline.new("dlna-prepare")
     decode = Gst.ElementFactory.make("uridecodebin", None)
     convert = Gst.ElementFactory.make("audioconvert", None)
-    encode = Gst.ElementFactory.make("flacenc", None)
+    encode = Gst.parse_bin_from_description(audio_format.encoder, True)
     sink = Gst.ElementFactory.make("filesink", None)
     decode.set_property("uri", source_uri)
     sink.set_property("location", str(tmp))
