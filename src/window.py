@@ -1564,7 +1564,11 @@ class HighTideWindow(Adw.ApplicationWindow):
                         renderers += future.result()
                     except Exception:
                         logger.exception("Couldn't search for devices")
-            renderers.sort(key=lambda r: r.name.lower())
+            # A device that does both shows up twice under one name: Chromecast
+            # first, it shows the song on the device and reports back better
+            renderers.sort(
+                key=lambda r: (r.name.lower(), not isinstance(r, cast.CastDevice))
+            )
             GLib.idle_add(self._on_outputs_found, renderers)
 
         threading.Thread(target=search, daemon=True).start()
@@ -1589,14 +1593,27 @@ class HighTideWindow(Adw.ApplicationWindow):
                     icon_name="audio-speakers-symbolic" if renderer else "computer-symbolic"
                 )
             )
-            box.append(
+            names = Gtk.Box(
+                orientation=Gtk.Orientation.VERTICAL,
+                hexpand=True,
+                valign=Gtk.Align.CENTER,
+            )
+            names.append(
                 Gtk.Label(
                     label=renderer.name if renderer else _("This Computer"),
                     xalign=0,
-                    hexpand=True,
                     ellipsize=Pango.EllipsizeMode.END,
                 )
             )
+            if renderer:
+                # Which way it plays there: devices that do both are listed twice
+                kind = "Chromecast" if isinstance(renderer, cast.CastDevice) else "DLNA"
+                names.append(
+                    Gtk.Label(
+                        label=kind, xalign=0, css_classes=["caption", "dim-label"]
+                    )
+                )
+            box.append(names)
             check = Gtk.Image(icon_name="object-select-symbolic")
             check.set_visible(renderer == current)
             box.append(check)
