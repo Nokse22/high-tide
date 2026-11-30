@@ -716,6 +716,42 @@ template $HighTideWindow: Adw.ApplicationWindow {
                               ]
                             }
                           }
+
+                          Box output_empty_box {
+                            orientation: vertical;
+                            spacing: 6;
+                            margin-start: 6;
+                            margin-end: 6;
+                            margin-bottom: 6;
+                            visible: false;
+
+                            Label {
+                              label: _("No devices found");
+                              xalign: 0.0;
+
+                              styles [
+                                "heading",
+                              ]
+                            }
+
+                            Label {
+                              label: _("Speakers and TVs need to be on the same network as this computer. A firewall can also hide them.");
+                              wrap: true;
+                              xalign: 0.0;
+                              max-width-chars: 30;
+
+                              styles [
+                                "dim-label",
+                                "caption",
+                              ]
+                            }
+
+                            Button {
+                              label: _("Help");
+                              halign: start;
+                              clicked => $on_output_help_clicked();
+                            }
+                          }
                         };
                       };
                     }

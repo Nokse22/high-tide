@@ -18,6 +18,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from . import dlna
+
 logger = logging.getLogger(__name__)
 
 MDNS_ADDRESS = ("224.0.0.251", 5353)
@@ -37,6 +39,10 @@ class CastError(Exception):
 
 class TakenOver(CastError):
     """Another app is using the device now"""
+
+
+class Refused(CastError):
+    """The device answered that it couldn't load or do something"""
 
 
 # CastMessage protobuf, written and read by hand: 1 protocol_version, 2 source_id,
@@ -154,7 +160,7 @@ class _Connection:
             raise CastError(f"{payload.get('type')} got no answer")
         reply = self.waiting.pop(request_id)[1]
         if reply.get("type") in ("LOAD_FAILED", "LOAD_CANCELLED", "INVALID_REQUEST"):
-            raise CastError(f"{payload.get('type')} failed: {reply}")
+            raise Refused(f"{payload.get('type')} failed: {reply}")
         return reply
 
     def connect(self, destination: str) -> None:
@@ -502,28 +508,33 @@ def _query(name: str, kind: int) -> bytes:
 def discover(timeout: float = 3.0) -> list[CastDevice]:
     """Find the Google Cast devices on the local network"""
     found: dict[str, dict] = {}
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as sock:
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
-        sock.settimeout(0.5)
+    # From a random port devices answer that socket directly (RFC 6762 6.7); from
+    # 5353 they answer everyone on 5353, which most firewalls let in already
+    sockets = dlna.search_sockets(MDNS_ADDRESS[1], MDNS_ADDRESS[0])
+    try:
+        for sock in sockets:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
         end = time.monotonic() + timeout
         next_query = 0.0
         while time.monotonic() < end:
             if time.monotonic() >= next_query:
-                # Sent from a port other than 5353, so devices answer this socket
-                # directly (RFC 6762 6.7)
-                try:
-                    sock.sendto(_query(SERVICE, 12), MDNS_ADDRESS)
-                    for device in found.values():
-                        if not device.get("host") and device.get("target"):
-                            sock.sendto(_query(device["target"], 1), MDNS_ADDRESS)
-                except OSError as e:
-                    logger.warning(f"Couldn't search for Cast devices: {e}")
+                sent = False
+                for sock in sockets:
+                    try:
+                        sock.sendto(_query(SERVICE, 12), MDNS_ADDRESS)
+                        for device in found.values():
+                            if not device.get("host") and device.get("target"):
+                                sock.sendto(_query(device["target"], 1), MDNS_ADDRESS)
+                        sent = True
+                    except OSError as e:
+                        logger.warning(f"Couldn't search for Cast devices: {e}")
+                if not sent:
                     return []
                 next_query = time.monotonic() + 1
-            try:
-                data, address = sock.recvfrom(9000)
-            except socket.timeout:
+            message = dlna.receive(sockets, 0.5, 9000)
+            if message is None:
                 continue
+            data, address = message
             try:
                 devices = parse_mdns(data)
             except (IndexError, struct.error, UnicodeError):
@@ -533,6 +544,9 @@ def discover(timeout: float = 3.0) -> list[CastDevice]:
                 known.update({k: v for k, v in device.items() if v})
                 # The answer comes from the device itself
                 known.setdefault("source", address[0])
+    finally:
+        for sock in sockets:
+            sock.close()
     devices = [
         CastDevice(
             uuid=d["uuid"],

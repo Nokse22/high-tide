@@ -87,6 +87,7 @@ class HighTideWindow(Adw.ApplicationWindow):
     output_button = Gtk.Template.Child()
     output_popover = Gtk.Template.Child()
     output_list = Gtk.Template.Child()
+    output_empty_box = Gtk.Template.Child()
     output_searching_box = Gtk.Template.Child()
     in_my_collection_button = Gtk.Template.Child()
     explicit_label = Gtk.Template.Child()
@@ -1564,6 +1565,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             return
         self._searching_outputs = True
         self.output_searching_box.set_visible(True)
+        self.output_empty_box.set_visible(False)
         self._fill_output_list(getattr(self, "_found_renderers", []))
 
         def search():
@@ -1588,8 +1590,17 @@ class HighTideWindow(Adw.ApplicationWindow):
         self._searching_outputs = False
         self._found_renderers = renderers
         self.output_searching_box.set_visible(False)
+        # Nothing answered: often a firewall (#221), see the README
+        self.output_empty_box.set_visible(
+            not renderers and self.player_object.renderer is None
+        )
         self._fill_output_list(renderers)
         return False
+
+    @Gtk.Template.Callback("on_output_help_clicked")
+    def on_output_help_clicked(self, *args):
+        self.output_popover.popdown()
+        Gio.AppInfo.launch_default_for_uri(dlna.HELP_URL, None)
 
     def _fill_output_list(self, renderers):
         current = self.player_object.renderer

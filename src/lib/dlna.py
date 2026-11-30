@@ -14,6 +14,7 @@ import logging
 import os
 import re
 import secrets
+import select
 import socket
 import threading
 import time
@@ -29,17 +30,31 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 SSDP_ADDRESS = ("239.255.255.250", 1900)
+# High Tide's own port, always the same so a firewall can let it in (README: High
+# Tide doesn't find my speaker or TV): devices fetch songs from it (TCP), and DLNA
+# devices answer searches to it (UDP). Below the range Linux hands out as random
+# ports, and clear of known ones (8009 Chromecast, 8096 Jellyfin...)
+PORT = 24879
 RENDERER_TYPE = "urn:schemas-upnp-org:device:MediaRenderer:1"
 AV_TRANSPORT = "urn:schemas-upnp-org:service:AVTransport"
 RENDERING_CONTROL = "urn:schemas-upnp-org:service:RenderingControl"
 # Seconds after a load before a track this app didn't send counts as another app's
 LOAD_GRACE = 10
+# Seconds a device gets to fetch anything from this computer after being told to
+# play: nothing by then is a firewall or another network, not a slow start
+REACH_TIMEOUT = 12
+# README section on devices not found or not reaching this computer
+HELP_URL = "https://github.com/Nokse22/high-tide#high-tide-doesnt-find-my-speaker-or-tv"
 DEVICE_NS = "{urn:schemas-upnp-org:device-1-0}"
 TIMEOUT = 5
 
 
 class DlnaError(Exception):
     pass
+
+
+class Refused(DlnaError):
+    """The device answered, with an error: it can be reached from here"""
 
 
 @dataclass
@@ -93,7 +108,7 @@ class Renderer:
             reply = e.read()
             code = re.search(rb"<errorCode>(\d+)</errorCode>", reply)
             text = re.search(rb"<errorDescription>([^<]*)<", reply)
-            raise DlnaError(
+            raise Refused(
                 f"{action} failed: {code.group(1).decode() if code else e.code} "
                 f"{text.group(1).decode() if text else ''}".strip()
             ) from e
@@ -231,6 +246,39 @@ class Renderer:
         return None
 
 
+def search_sockets(port: int, group: str | None = None) -> list[socket.socket]:
+    """Sockets to ask the network from: one on a random port, as usual, and one
+    on a fixed port, unless another program holds it alone. A firewall can only
+    be told to let in answers to a port it knows in advance."""
+    sockets = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)]
+    standard = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        # Shared with others listening there (the system's own mDNS service on 5353)
+        standard.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        standard.bind(("", port))
+        if group:
+            membership = socket.inet_aton(group) + socket.inet_aton("0.0.0.0")
+            standard.setsockopt(
+                socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership
+            )
+        sockets.append(standard)
+    except OSError as e:
+        logger.info(f"Not searching from port {port}: {e}")
+        standard.close()
+    return sockets
+
+
+def receive(sockets: list[socket.socket], wait: float, size: int):
+    """The next message on any of sockets, as (data, address), or None"""
+    ready, _, _ = select.select(sockets, [], [], wait)
+    for sock in ready:
+        try:
+            return sock.recvfrom(size)
+        except OSError:
+            continue
+    return None
+
+
 def discover(timeout: float = 3.0) -> list[Renderer]:
     """Find the devices on the local network that can play media"""
     search = (
@@ -241,27 +289,37 @@ def discover(timeout: float = 3.0) -> list[Renderer]:
         f"ST: {RENDERER_TYPE}\r\n\r\n"
     ).encode()
     locations = set()
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP) as sock:
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        sock.settimeout(0.5)
+    # Not from 1900 itself: DLNA devices answer straight to the asker, and a media
+    # server on this computer (Rygel, MiniDLNA) holding 1900 could get them instead
+    sockets = search_sockets(PORT)
+    try:
+        for sock in sockets:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
         end = time.monotonic() + timeout
         next_search = 0.0
         while time.monotonic() < end:
             if time.monotonic() >= next_search:
                 # Sent a few times, as UDP can get lost
-                try:
-                    sock.sendto(search, SSDP_ADDRESS)
-                except OSError as e:
-                    logger.warning(f"Couldn't search for DLNA devices: {e}")
+                sent = False
+                for sock in sockets:
+                    try:
+                        sock.sendto(search, SSDP_ADDRESS)
+                        sent = True
+                    except OSError as e:
+                        logger.warning(f"Couldn't search for DLNA devices: {e}")
+                if not sent:
                     return []
                 next_search = time.monotonic() + 1
-            try:
-                data, _address = sock.recvfrom(8192)
-            except socket.timeout:
+            message = receive(sockets, 0.5, 8192)
+            if message is None:
                 continue
-            match = re.search(rb"(?im)^location:\s*(\S+)", data)
-            if match:
+            match = re.search(rb"(?im)^location:\s*(\S+)", message[0])
+            # Only answers: the port also gets other computers' searches
+            if match and message[0].startswith(b"HTTP/"):
                 locations.add(match.group(1).decode(errors="replace"))
+    finally:
+        for sock in sockets:
+            sock.close()
 
     def describe(location):
         try:
@@ -336,8 +394,11 @@ class MediaServer:
         self._lock = threading.Lock()
         # Album covers, served from the image cache and never deleted here
         self._covers: dict[Path, str] = {}
+        # When each file was last fetched, by its key, see fetched_since
+        self._fetched: dict[str, float] = {}
         files = self._files
         lock = self._lock
+        fetched = self._fetched
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -355,6 +416,8 @@ class MediaServer:
                 key = self.path.lstrip("/").split("/")[0].split(".")[0]
                 with lock:
                     entry = files.get(key)
+                    if entry:
+                        fetched[key] = time.monotonic()
                 if not entry or not entry[0].exists():
                     self.send_error(404)
                     return
@@ -411,7 +474,12 @@ class MediaServer:
                 # Devices drop connections all the time, e.g. when seeking
                 logger.debug(f"DLNA server: connection from {client_address} ended")
 
-        self._server = Server(("0.0.0.0", 0), Handler)
+        try:
+            self._server = Server(("0.0.0.0", PORT), Handler)
+        except OSError as e:
+            # Taken (another program, a second High Tide): any free port instead
+            logger.warning(f"Port {PORT} isn't free ({e}), using another one")
+            self._server = Server(("0.0.0.0", 0), Handler)
         self.port = self._server.server_address[1]
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
         logger.info(f"DLNA media server on port {self.port}")
@@ -422,6 +490,14 @@ class MediaServer:
         with self._lock:
             self._files[key] = (path, mime)
         return f"http://{local_address_for(host)}:{self.port}/{key}.{extension}"
+
+    def fetched_since(self, url: str, since: float) -> bool:
+        """Whether a device fetched the file at url since then (monotonic time),
+        so it can reach this computer. By file, not by who asked: a device can
+        fetch from another address than the one it's known by"""
+        key = url.rsplit("/", 1)[-1].split(".")[0]
+        with self._lock:
+            return self._fetched.get(key, 0.0) >= since
 
     def add_cover(self, path: Path, host: str) -> str:
         """Serve an album cover, returns its address as seen from host"""
