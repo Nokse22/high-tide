@@ -442,14 +442,13 @@ template $HighTideWindow: Adw.ApplicationWindow {
                 spacing: 12;
                 margin-end: 12;
 
-                Image {
+                Image sidebar_track_image {
                   pixel-size: 50;
                   icon-name: 'emblem-music-symbolic';
                   width-request: 44;
                   margin-start: 8;
                   overflow: hidden;
                   valign: center;
-                  file: bind playing_track_image.file;
 
                   styles [
                     "small-image",
