@@ -306,7 +306,10 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         utils.toast_overlay.add_toast(toast)
 
     def _update_hidden(self, *_args) -> None:
-        hidden = utils.hidden_albums.is_hidden(self.artist_row.id, self.item.id)
+        # Hidden albums are loaded too, with their cards hidden: shown again
+        # (Undo, Preferences) they come back in place, without reloading
+        hidden_ids = utils.hidden_albums.ids_for(self.artist_row.id)
+        hidden = bool(utils.album_release_ids(self.item) & hidden_ids)
         if self.get_visible() == hidden:
             self.set_visible(not hidden)
             # On a View All page, its slot too, or an empty one stays. Afterwards:
