@@ -470,6 +470,12 @@ class HiddenAlbums(GObject.Object):
 hidden_albums = HiddenAlbums()
 
 
+def album_release_ids(album: Album) -> set:
+    """The ids of every version of a release that this album card stands for
+    (set by AlbumVersionFilter), or its own id"""
+    return getattr(album, "release_ids", None) or {str(album.id)}
+
+
 def album_release_key(album: Album) -> tuple:
     """Albums with the same name and version that came out the same day are one
     release: TIDAL lists editions with a bonus song as separate albums"""
@@ -502,12 +508,10 @@ class AlbumVersionFilter:
 
     page_size = 50
 
-    def __init__(self, function, exclude=(), artist_id=None) -> None:
+    def __init__(self, function, exclude=()) -> None:
         self.function = function
         # Releases (album_release_key) shown elsewhere, left out of this list
         self.exclude = set(exclude)
-        # The artist whose page this is: albums hidden from it are left out
-        self.artist_id = artist_id
         self._reset()
 
     def _reset(self) -> None:
@@ -535,22 +539,21 @@ class AlbumVersionFilter:
                     albums = albums[:complete]
             self.api_offset += len(albums)
 
-            hidden = (
-                hidden_albums.ids_for(self.artist_id) if self.artist_id is not None else set()
-            )
             best = {}
-            hidden_keys = set()
+            versions = {}
             for album in albums:
                 key = album_release_key(album)
                 if key in self.seen or key in self.exclude:
                     continue
-                if str(album.id) in hidden:
-                    # Every version of a hidden release stays hidden
-                    hidden_keys.add(key)
+                versions.setdefault(key, set()).add(str(album.id))
                 if key not in best or _album_version_rank(album) > _album_version_rank(best[key]):
                     best[key] = album
+            for key, album in best.items():
+                # Every version it stands for: hiding any of them hides the
+                # release (album_release_ids)
+                album.release_ids = versions[key]
             self.seen.update(best)
-            self.pending.extend(a for k, a in best.items() if k not in hidden_keys)
+            self.pending.extend(best.values())
 
         albums, self.pending = self.pending[:limit], self.pending[limit:] if limit else []
         return albums
