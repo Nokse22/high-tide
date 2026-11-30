@@ -64,22 +64,27 @@
   <screenshots>
     <screenshot type="default">
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%201.png</image>
-      <caption>High Tide in a large window format playing the `Song 2` by Blur</caption>
+      <caption>The player, an album and the queue side by side, playing `Evil's Around the Corner` by Heart Healer</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%202.png</image>
-      <caption>High Tide in a large window format playing `Sultan Of Swing` by Dire Straits</caption>
+      <caption>A large window playing `Song 2` by Blur</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%203.png</image>
-      <caption>High Tide in a small window format playing `Elenore` by The Turtles and showing the queue</caption>
+      <caption>Synced lyrics for `Hotel California` by Eagles</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%204.png</image>
-      <caption>High Tide in a small window format playing `Light My Fire` by The Doors</caption>
+      <caption>The queue in a small window, playing `Elenore` by The Turtles</caption>
+    </screenshot>
+
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%205.png</image>
+      <caption>A small window playing `Light My Fire` by The Doors</caption>
     </screenshot>
   </screenshots>
 
