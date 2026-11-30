@@ -9,7 +9,18 @@
   <name>High Tide</name>
   <summary>TIDAL client</summary>
   <description>
-    <p>Third party unofficial TIDAL music client. Listen to your favorite music from your desktop or mobile Linux device at the highest quality.</p>
+    <p>High Tide is an unofficial TIDAL client for Linux, made for GNOME and just as at home on a phone. It plays your music at the best quality your account allows, up to hi-res lossless.</p>
+    <p>What it does:</p>
+    <ul>
+      <li>Hi-res and lossless playback, with no gaps between songs</li>
+      <li>Synced lyrics that follow along with the song</li>
+      <li>A queue you can rearrange, and your own playlists to create and edit</li>
+      <li>Playing on Chromecast and DLNA speakers and TVs on your network</li>
+      <li>Scrobbling to Last.fm and ListenBrainz</li>
+      <li>Media keys, keyboard shortcuts and your desktop's media controls</li>
+      <li>Bit-perfect playback straight to your DAC, and output to JACK</li>
+    </ul>
+    <p>High Tide isn't made or endorsed by TIDAL. You need a TIDAL account to listen.</p>
   </description>
   <content_rating type="oars-1.1">
     <content_attribute id="language-profanity">intense</content_attribute>
