@@ -36,6 +36,8 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
                   ai, utils)
 from .lib import cast, dlna
 from .lib.cover_video import CoverVideo
+from .lib import scramble
+from .lib.downloads import DownloadManager
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink
 from .widgets.track_menu import TrackMenu
@@ -364,6 +366,19 @@ class HighTideWindow(Adw.ApplicationWindow):
             Path(utils.CACHE_DIR, "plays-to-report.json"),
         )
 
+        self.downloads = DownloadManager(
+            self.player_object, self.session, Path(utils.CACHE_DIR, "downloads.json")
+        )
+        utils.downloads = self.downloads
+        self.settings.connect(
+            "changed::download-my-tracks",
+            lambda *_: threading.Thread(
+                target=self.downloads.sync_my_tracks,
+                args=(utils.favourite_tracks,),
+                daemon=True,
+            ).start(),
+        )
+
         self.select_quality(self.settings.get_int("quality"))
 
         self.current_mix = None
@@ -418,9 +433,14 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         self.connect("notify::is-active", self.stop_video_in_background)
 
-        threading.Thread(target=utils.evict_cache, args=(utils.MUSIC_DIR, 5)).start()
-        # Album covers and moving covers: least recently used ones go above 500 MB
-        threading.Thread(target=utils.evict_cache, args=(utils.IMG_DIR, 0.5)).start()
+        def tidy_cache():
+            utils.evict_cache(utils.MUSIC_DIR, 5, self.downloads.kept_files())
+            # Album covers and moving covers: least recently used ones go above
+            # 500 MB, apart from the covers of downloads (needed offline)
+            utils.evict_cache(utils.IMG_DIR, 0.5, self.downloads.keeps_cover)
+            scramble.scramble_cache(utils.MUSIC_DIR)
+
+        threading.Thread(target=tidy_cache, daemon=True).start()
 
     def set_see_through(self, amount: float) -> None:
         """How see-through the window is with "Blur behind the window" on,
@@ -530,6 +550,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         threading.Thread(target=self.th_set_last_playing_song, args=()).start()
         threading.Thread(target=self.th_restore_history, args=()).start()
         threading.Thread(target=utils.get_blocked, args=()).start()
+        self.downloads.start()
 
         self.is_logged_in = True
 

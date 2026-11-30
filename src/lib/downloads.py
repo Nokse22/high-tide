@@ -1,0 +1,664 @@
+# downloads.py
+#
+# Copyright 2026 Petru101
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Downloads for offline listening, done the way TIDAL's own apps do them.
+
+This device is registered with TIDAL for offline use, each downloaded album or
+playlist is listed on it (they show on the account's devices page, at most 5
+devices), and every song is fetched in TIDAL's offline mode, which comes with
+two dates: renew by the first (about a month), and the download stops being
+allowed at the second (a week later) if it wasn't renewed.
+
+Downloads live in the music cache with the songs cached from playing, so a song
+is never stored twice: a download marks its songs as kept, which the cache
+cleanup leaves alone. Removing a download only unmarks them.
+"""
+
+import json
+import logging
+import queue
+import threading
+import time
+from gettext import gettext as _
+from gettext import ngettext
+from pathlib import Path
+from typing import Any, Dict, List
+
+import requests
+from gi.repository import Gio, GLib, GObject
+from tidalapi.album import Album
+from tidalapi.media import Stream
+from tidalapi.playlist import Playlist
+
+from . import scramble, utils
+
+logger = logging.getLogger(__name__)
+
+# Renew a few days early, like the official apps checking in when they can
+RENEW_EARLY = 3 * 24 * 3600
+# How often the downloads are checked while High Tide stays open (seconds): a
+# computer left on for weeks renews them and gets songs added to playlists too
+CHECK_EVERY = 24 * 3600
+
+
+def collection_key(item: Any) -> str | None:
+    """The key of an album or playlist in the downloads, or None if it can't be
+    downloaded"""
+    if isinstance(item, Album):
+        return f"album:{item.id}"
+    if isinstance(item, Playlist):
+        return f"playlist:{item.id}"
+    return None
+
+
+def _album_id(track: Any) -> str | None:
+    album = getattr(track, "album", None)
+    return str(album.id) if album is not None and getattr(album, "id", None) else None
+
+
+class DownloadManager(GObject.Object):
+    """Keeps the downloaded albums and playlists, and their songs, on this device"""
+
+    __gsignals__ = {
+        # Something was downloaded, removed or started downloading
+        "changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
+    }
+
+    def __init__(self, player: Any, session: Any, path: Path) -> None:
+        super().__init__()
+        self.player = player
+        self.session = session
+        self.path = path
+        self.lock = threading.RLock()
+        self.collections: Dict[str, dict] = {}
+        self.tracks: Dict[str, dict] = {}
+        self.had_record = False
+        self._load()
+        self.jobs: queue.Queue = queue.Queue()
+        # Songs waiting for or being downloaded, by id
+        self.pending: set = set()
+        self.client_id = None
+        # The albums and playlists themselves, once fetched, by key
+        self.objects: Dict[str, Any] = {}
+        # Albums and playlists the user just chose to download: a message says
+        # when each is done (not for the ones brought in line at start)
+        self.announce: set = set()
+        # Their songs, once announced: the overall report leaves them out
+        self._announced_tracks: set = set()
+        # The ids of the downloaded songs, worked out once per change (is_saved)
+        self._saved: frozenset | None = None
+        # Downloading stopped for lack of disk space (said once, see _work)
+        self.out_of_space = False
+        # The ids whose covers the image cache keeps, worked out once per change
+        self._cover_ids: frozenset | None = None
+        # The daily check and the one when the connection comes back, see start
+        self._check_timer: int | None = None
+        self._check_lock = threading.Lock()
+        self._was_online = True
+        threading.Thread(target=self._work, daemon=True).start()
+
+    # The record
+
+    def _load(self) -> None:
+        try:
+            data = json.loads(self.path.read_text())
+        except FileNotFoundError:
+            return
+        except Exception:
+            logger.exception("Couldn't read the downloads")
+            return
+        self.had_record = True
+        self.collections = data.get("collections", {})
+        self.tracks = data.get("tracks", {})
+
+    def _save(self) -> None:
+        with self.lock:
+            data = {"collections": self.collections, "tracks": self.tracks}
+            try:
+                tmp = self.path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data))
+                tmp.rename(self.path)
+                self.had_record = True
+            except Exception:
+                logger.exception("Couldn't save the downloads")
+
+    def _changed(self) -> None:
+        def emit():
+            self._saved = None
+            self._cover_ids = None
+            self.emit("changed")
+            return False
+
+        GLib.idle_add(emit)
+
+    # What's downloaded
+
+    def state(self, item: Any) -> str:
+        """"none", "downloading", "partial" (stopped with songs missing, e.g.
+        the disk was full; they're fetched at the next start or download) or
+        "downloaded", for an album or playlist"""
+        key = collection_key(item)
+        with self.lock:
+            collection = self.collections.get(key) if key else None
+            if collection is None:
+                return "none"
+            if any(t in self.pending for t in collection["tracks"]):
+                return "downloading"
+            if any(t not in self.tracks for t in collection["tracks"]):
+                return "partial"
+            return "downloaded"
+
+    def size(self) -> int:
+        """Bytes the downloaded songs take on disk"""
+        total = 0
+        for name in self.kept_files():
+            try:
+                total += (utils.MUSIC_DIR / name).stat().st_size
+            except OSError:
+                pass
+        return total
+
+    def progress(self, item: Any) -> tuple:
+        """(songs saved, songs in all) of a downloaded album or playlist"""
+        key = collection_key(item)
+        with self.lock:
+            collection = self.collections.get(key) if key else None
+            if collection is None:
+                return 0, 0
+            ids = collection["tracks"]
+            saved = sum(
+                1 for t in ids if t in self.tracks and t not in self.pending
+            )
+            return saved, len(ids)
+
+    def is_saved(self, track_id: Any) -> bool:
+        """Whether a song is downloaded (kept, and not still on its way)"""
+        if self._saved is None:
+            with self.lock:
+                self._saved = frozenset(
+                    t for t in self._kept_ids() if t in self.tracks and t not in self.pending
+                )
+        return str(track_id) in self._saved
+
+    def items(self) -> List[Any]:
+        """The downloaded albums and playlists fetched so far, newest first"""
+        with self.lock:
+            keys = sorted(
+                self.collections, key=lambda k: self.collections[k]["added"], reverse=True
+            )
+            return [self.objects[k] for k in keys if k in self.objects]
+
+    def _kept_ids(self) -> set:
+        with self.lock:
+            return {t for c in self.collections.values() for t in c["tracks"]}
+
+    def _note_albums(self, tracks: List[Any]) -> None:
+        """Remember the album of downloaded songs that don't have it yet
+        (downloaded before songs remembered it): their covers are kept"""
+        for track in tracks:
+            info = self.tracks.get(str(track.id))
+            if info is not None and not info.get("album"):
+                info["album"] = _album_id(track)
+
+    def keeps_cover(self, name: str) -> bool:
+        """Whether a file in the image cache is the cover of a download: of a
+        downloaded album or playlist, or of the album of a downloaded song.
+        Kept by the cache cleanup, as offline it couldn't be fetched again."""
+        if self._cover_ids is None:
+            with self.lock:
+                kept = self._kept_ids()
+                # Albums and playlists ("album:<id>"; My Tracks has no cover)
+                ids = {key.split(":", 1)[1] for key in self.collections if ":" in key}
+                ids.update(
+                    info["album"]
+                    for tid, info in self.tracks.items()
+                    if tid in kept and info.get("album")
+                )
+                self._cover_ids = frozenset(ids)
+        # "<id>_<size>.jpg", or .mp4 for moving covers
+        return name.rsplit("_", 1)[0] in self._cover_ids
+
+    def kept_files(self) -> set:
+        """The names of the music cache files the cache cleanup must keep"""
+        with self.lock:
+            kept = self._kept_ids()
+            return {
+                info["file"] for tid, info in self.tracks.items() if tid in kept
+            }
+
+    def file_for(self, track_id: Any) -> Path | None:
+        """The downloaded file of a song, in whatever quality it was downloaded"""
+        with self.lock:
+            info = self.tracks.get(str(track_id))
+            if not info or str(track_id) not in self._kept_ids():
+                return None
+        path = utils.MUSIC_DIR / info["file"]
+        if not path.exists() and path.suffix == ".m4a":
+            # Scrambled since it was downloaded
+            path = path.with_suffix(scramble.SUFFIX)
+            if path.exists():
+                with self.lock:
+                    info["file"] = path.name
+                    self._save()
+        return path if path.exists() else None
+
+    def is_expired(self, track_id: Any) -> bool:
+        """Whether a downloaded song went past TIDAL's last date without renewing"""
+        with self.lock:
+            info = self.tracks.get(str(track_id))
+        return bool(info) and info.get("valid_until", 0) < time.time()
+
+    # TIDAL
+
+    def _request(self, method: str, path: str, **kwargs) -> requests.Response | None:
+        try:
+            return self.session.request.request(method, path, **kwargs)
+        except requests.HTTPError as e:
+            return e.response
+        except Exception as e:
+            response = getattr(e.__cause__, "response", None)
+            if response is None:
+                logger.warning(f"{method} {path} failed: {e}")
+            return response
+
+    def _register_device(self) -> bool:
+        """Register this device for offline use, once"""
+        if self.client_id is not None:
+            return True
+        response = self._request("GET", "sessions")
+        if response is None or not response.ok:
+            return False
+        client = response.json().get("client", {})
+        client_id = client.get("id")
+        if client_id is None:
+            return False
+        if not client.get("authorizedForOffline"):
+            uid = self.session.user.id
+            response = self._request(
+                "POST", f"users/{uid}/clients/offline", data={"clientId": client_id}
+            )
+            if response is None or not response.ok:
+                logger.warning(
+                    "TIDAL didn't register this device for offline: "
+                    f"{getattr(response, 'text', '')[:200]}"
+                )
+                return False
+            logger.info("Registered this device with TIDAL for offline use")
+        self.client_id = client_id
+        return True
+
+    def _offline_path(self, kind: str) -> str:
+        return f"users/{self.session.user.id}/clients/{self.client_id}/offline/{kind}s"
+
+    def _listed(self, kind: str) -> List[str]:
+        """The ids of the albums or playlists TIDAL lists on this device"""
+        response = self._request("GET", self._offline_path(kind), params={"limit": 1000})
+        if response is None or not response.ok:
+            return []
+        items = response.json().get("items", [])
+        key = "uuid" if kind == "playlist" else "id"
+        return [str(i.get("item", {}).get(key)) for i in items]
+
+    def _list_on_tidal(self, kind: str, item_id: str) -> bool:
+        """List an album or playlist as downloaded on this device. TIDAL answers
+        fine to fields it doesn't know too, so check that it's listed."""
+        fields = ("albumId",) if kind == "album" else ("playlistUuid", "uuid")
+        for field in fields:
+            self._request("POST", self._offline_path(kind), data={field: item_id})
+            if item_id in self._listed(kind):
+                return True
+        logger.warning(f"TIDAL didn't list {kind} {item_id} as downloaded")
+        return False
+
+    def _unlist_on_tidal(self, kind: str, item_id: str) -> None:
+        self._request("DELETE", f"{self._offline_path(kind)}/{item_id}")
+
+    def _offline_stream(self, track: Any) -> tuple:
+        """The song as TIDAL hands it over for offline use, with its dates"""
+        response = self.session.request.request(
+            "GET",
+            f"tracks/{track.id}/playbackinfopostpaywall",
+            params={
+                "playbackmode": "OFFLINE",
+                "audioquality": self.session.config.quality,
+                "assetpresentation": "FULL",
+            },
+        )
+        data = response.json()
+        stream = self.session.request.map_json(data, parse=Stream().parse)
+        return stream, data.get("offlineRevalidateAt"), data.get("offlineValidUntil")
+
+    # Adding and removing
+
+    def add(self, item: Any) -> None:
+        """Download an album or playlist"""
+        # Tried again: say so again if the disk is still too full
+        self.out_of_space = False
+        threading.Thread(target=self._add, args=(item,), daemon=True).start()
+
+    def _add(self, item: Any) -> None:
+        key = collection_key(item)
+        kind, item_id = key.split(":", 1)
+        if not self._register_device():
+            GLib.idle_add(utils.send_toast, _("TIDAL didn't allow downloads on this device"), 3)
+            return
+        if not self._list_on_tidal(kind, item_id):
+            GLib.idle_add(utils.send_toast, _("Couldn't download {}").format(item.name), 3)
+            return
+        with self.lock:
+            self.announce.add(key)
+        self._fetch_collection(key, item)
+        # Everything already saved: nothing was queued, so say it here
+        self._announce_finished()
+
+    def _fetch_collection(self, key: str, item: Any) -> None:
+        try:
+            tracks = self.player.get_track_list(item) or []
+        except Exception:
+            logger.exception(f"Couldn't get the songs of {key}")
+            return
+        # Songs not available in this country can't be played or downloaded
+        tracks = [t for t in tracks if getattr(t, "available", True)]
+        with self.lock:
+            self._note_albums(tracks)
+            self.objects[key] = item
+            self.collections[key] = {
+                "title": item.name,
+                "tracks": [str(t.id) for t in tracks],
+                "added": self.collections.get(key, {}).get("added", int(time.time())),
+            }
+            self._save()
+        self._changed()
+        self._queue_missing(tracks)
+
+    def _queue_missing(self, tracks: List[Any]) -> None:
+        queued = False
+        with self.lock:
+            for track in tracks:
+                tid = str(track.id)
+                if tid in self.pending:
+                    continue
+                if self.file_for(tid) and not self._renew_due(tid):
+                    continue
+                self.pending.add(tid)
+                self.jobs.put(track)
+                queued = True
+        if queued:
+            self._changed()
+
+    def remove(self, item: Any) -> None:
+        """Remove the download of an album or playlist; its songs stay in the
+        music cache like any played song, until the cache cleanup removes them"""
+        key = collection_key(item)
+        with self.lock:
+            if self.collections.pop(key, None) is None:
+                return
+            self.objects.pop(key, None)
+            kept = self._kept_ids()
+            for tid in [t for t in self.tracks if t not in kept]:
+                del self.tracks[tid]
+            self._save()
+        self._changed()
+        kind, item_id = key.split(":", 1)
+
+        def unlist():
+            if self._register_device():
+                self._unlist_on_tidal(kind, item_id)
+
+        threading.Thread(target=unlist, daemon=True).start()
+
+    # My Tracks
+
+    def sync_my_tracks(self, tracks: List[Any]) -> None:
+        """Download the saved songs too when that's on, or stop keeping them.
+        TIDAL has no list of them per device: its apps only download them."""
+        key = "my-tracks"
+        settings = Gio.Settings.new("io.github.nokse22.high-tide")
+        if not settings.get_boolean("download-my-tracks"):
+            with self.lock:
+                if self.collections.pop(key, None) is None:
+                    return
+                kept = self._kept_ids()
+                for tid in [t for t in self.tracks if t not in kept]:
+                    del self.tracks[tid]
+                self._save()
+            self._changed()
+            return
+        tracks = [t for t in tracks if getattr(t, "available", True)]
+        if not tracks or self.player.monitor.get_network_metered():
+            return
+        with self.lock:
+            self._note_albums(tracks)
+            self.collections[key] = {
+                "title": "My Tracks",
+                "tracks": [str(t.id) for t in tracks],
+                "added": self.collections.get(key, {}).get("added", int(time.time())),
+            }
+            self._save()
+        self._changed()
+        self._queue_missing(tracks)
+
+    # Downloading and renewing
+
+    def _renew_due(self, tid: str) -> bool:
+        info = self.tracks.get(tid)
+        return not info or info.get("revalidate", 0) - RENEW_EARLY < time.time()
+
+    def _work(self) -> None:
+        while True:
+            track = self.jobs.get()
+            tid = str(track.id)
+            try:
+                if tid not in self._kept_ids():
+                    pass
+                elif not utils.disk_has_room(utils.MUSIC_DIR):
+                    # Left missing: fetched at the next start or download
+                    logger.warning(f"Not downloading {tid}: under 2 GB free on the disk")
+                    if not self.out_of_space:
+                        self.out_of_space = True
+                        GLib.idle_add(
+                            utils.send_toast,
+                            _("Not enough disk space to download more songs"),
+                            5,
+                        )
+                elif self._register_device():
+                    self._download(track)
+            except Exception:
+                logger.exception(f"Couldn't download {tid}")
+            finally:
+                with self.lock:
+                    self.pending.discard(tid)
+                    done = not self.pending
+                self._changed()
+                self._announce_finished()
+                if done:
+                    GLib.idle_add(self._report_done)
+
+    def _announce_finished(self) -> None:
+        """Say so when an album or playlist the user chose to download is done"""
+        finished = []
+        with self.lock:
+            for key in list(self.announce):
+                collection = self.collections.get(key)
+                if collection is None:
+                    self.announce.discard(key)
+                elif not any(t in self.pending for t in collection["tracks"]):
+                    self.announce.discard(key)
+                    self._announced_tracks.update(collection["tracks"])
+                    missing = sum(1 for t in collection["tracks"] if not self.file_for(t))
+                    finished.append((collection["title"], missing))
+        for title, missing in finished:
+            if missing and self.out_of_space:
+                # The disk space message already said why
+                continue
+            if missing:
+                text = ngettext(
+                    "{} song of {} couldn't be downloaded",
+                    "{} songs of {} couldn't be downloaded",
+                    missing,
+                ).format(missing, title)
+            else:
+                text = _("{} is downloaded").format(title)
+            GLib.idle_add(utils.send_toast, text, 3)
+
+    def _report_done(self) -> bool:
+        """Songs still missing after the start-up sync or a renewal (the ones
+        the user just downloaded get their own message)"""
+        with self.lock:
+            if self.announce or self.out_of_space:
+                return False
+            missing = [
+                t
+                for t in self._kept_ids()
+                if t not in self._announced_tracks and not self.file_for(t)
+            ]
+            self._announced_tracks.clear()
+        if missing:
+            text = ngettext(
+                "{} song couldn't be downloaded", "{} songs couldn't be downloaded",
+                len(missing),
+            ).format(len(missing))
+            utils.send_toast(text, 3)
+        return False
+
+    def _download(self, track: Any) -> None:
+        """Download one song, or only renew it when it's in the music cache"""
+        tid = str(track.id)
+        stream, revalidate, valid_until = self._offline_stream(track)
+        quality = str(getattr(stream.audio_quality, "value", stream.audio_quality))
+        with self.lock:
+            info = self.tracks.get(tid)
+        path = utils.MUSIC_DIR / info["file"] if info else None
+        if not (path and path.exists()):
+            path = scramble.cache_file(tid, quality)
+        if not path.exists() and not self.player.download_to_cache(track, stream, path):
+            return
+        with self.lock:
+            self.tracks[tid] = {
+                "file": path.name,
+                "revalidate": revalidate or 0,
+                "valid_until": valid_until or 0,
+                # Its cover is kept with it, see keeps_cover
+                "album": _album_id(track),
+            }
+            self._save()
+        logger.info(f"Downloaded {tid} ({path.name}), renew by {revalidate}")
+
+    def renew(self, track: Any) -> bool:
+        """Renew one downloaded song now, e.g. before playing it past its last
+        date. Returns whether it worked."""
+        try:
+            _, revalidate, valid_until = self._offline_stream(track)
+        except Exception as e:
+            logger.warning(f"Couldn't renew {track.id}: {e}")
+            return False
+        with self.lock:
+            info = self.tracks.get(str(track.id))
+            if info:
+                info["revalidate"] = revalidate or 0
+                info["valid_until"] = valid_until or 0
+                self._save()
+        return True
+
+    # After logging in
+
+    def start(self) -> None:
+        """Bring the downloads in line with TIDAL and renew what's due, now, once
+        a day while High Tide stays open, and when the connection comes back"""
+        self._check()
+        if self._check_timer is None:
+            self._check_timer = GLib.timeout_add_seconds(CHECK_EVERY, self._on_check_timer)
+            self._was_online = self.player.monitor.get_network_available()
+            self.player.monitor.connect("network-changed", self._on_network_changed)
+
+    def _check(self) -> None:
+        threading.Thread(target=self._run_check, daemon=True).start()
+
+    def _run_check(self) -> None:
+        # One at a time: a reconnect can come while the one at start still runs
+        if not self._check_lock.acquire(blocking=False):
+            return
+        try:
+            self._start()
+            if self.collections.get("my-tracks") is not None:
+                # Saved songs: renew what's due (the favourites list as loaded)
+                self.sync_my_tracks(list(utils.favourite_tracks))
+        except Exception:
+            logger.exception("Couldn't check the downloads")
+        finally:
+            self._check_lock.release()
+
+    def _on_check_timer(self) -> bool:
+        logger.info("Checking the downloads (daily)")
+        self._check()
+        return True
+
+    def _on_network_changed(self, monitor, available: bool) -> None:
+        was_online, self._was_online = self._was_online, available
+        if available and not was_online:
+            logger.info("Back online: checking the downloads")
+            self._check()
+
+    def _start(self) -> None:
+        with self.lock:
+            # Albums and playlists: TIDAL has no list of the saved songs (My Tracks),
+            # which sync with the favourites instead
+            have = {k: c for k, c in self.collections.items() if ":" in k}
+        if not have and self.had_record:
+            return
+        if not self._register_device():
+            return
+        listed = {
+            f"{kind}:{i}" for kind in ("album", "playlist") for i in self._listed(kind)
+        }
+        if not self.had_record:
+            # First start, or the cache was cleared: TIDAL knows what's downloaded
+            for key in listed:
+                kind, item_id = key.split(":", 1)
+                try:
+                    item = (
+                        self.session.album(item_id)
+                        if kind == "album"
+                        else self.session.playlist(item_id)
+                    )
+                except Exception:
+                    logger.warning(f"Couldn't get {key} that TIDAL lists as downloaded")
+                    continue
+                self._fetch_collection(key, item)
+            return
+        for key, collection in have.items():
+            kind, item_id = key.split(":", 1)
+            if key not in listed:
+                self._list_on_tidal(kind, item_id)
+        for key in listed - set(have):
+            kind, item_id = key.split(":", 1)
+            self._unlist_on_tidal(kind, item_id)
+        # Songs added to a playlist since, or not downloaded yet, or due to renew
+        for key, collection in have.items():
+            kind, item_id = key.split(":", 1)
+            try:
+                item = (
+                    self.session.album(item_id)
+                    if kind == "album"
+                    else self.session.playlist(item_id)
+                )
+            except Exception:
+                logger.warning(f"Couldn't get {key} to check its download")
+                continue
+            self._fetch_collection(key, item)

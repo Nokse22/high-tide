@@ -91,6 +91,16 @@ class HTCollectionPage(Page):
         # the collection again after it changed
         self._carousels = []
 
+        downloads = utils.downloads
+        self._add_carousel(
+            _("Downloads"),
+            downloads.items,
+            lambda limit=50, offset=0: downloads.items()[offset : offset + limit],
+        )
+        self.signals.append(
+            (downloads, downloads.connect("changed", lambda *_: self.update_items()))
+        )
+
         mixes_carousel = self._add_carousel(
             _("My Mixes and Radios"),
             lambda: utils.favourite_mixes,

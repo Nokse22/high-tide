@@ -169,6 +169,18 @@ class HighTideApplication(Adw.Application):
                 Gio.SettingsBindFlags.DEFAULT,
             )
 
+            self.settings.bind(
+                "download-my-tracks",
+                builder.get_object("_download_my_tracks_row"),
+                "active",
+                Gio.SettingsBindFlags.DEFAULT,
+            )
+            self.downloads_size_label = builder.get_object("_downloads_size_label")
+            if utils.downloads is not None:
+                utils.downloads.connect(
+                    "changed", lambda *_: self.update_downloads_size()
+                )
+
             blur_row = builder.get_object("_background_blur_row")
             self.settings.bind(
                 "background-blur", blur_row, "active", Gio.SettingsBindFlags.DEFAULT
@@ -383,10 +395,24 @@ class HighTideApplication(Adw.Application):
             self.preferences = builder.get_object("_preference_window")
 
         self.update_blocked_rows()
+        self.update_downloads_size()
         self.update_hidden_album_rows()
         self.preferences.present(self.win)
         # Its contents are only there once it's shown
         utils.fix_theme_icons(self.preferences)
+
+    def update_downloads_size(self) -> None:
+        """How much disk space the downloads take, in Preferences"""
+        downloads = utils.downloads
+        if downloads is None:
+            return
+        label = self.downloads_size_label
+
+        def measure():
+            size = downloads.size()
+            GLib.idle_add(lambda: (label.set_label(GLib.format_size(size)), False)[1])
+
+        threading.Thread(target=measure, daemon=True).start()
 
     def update_blocked_rows(self) -> None:
         """Fill the Blocked preferences page with the blocked items"""

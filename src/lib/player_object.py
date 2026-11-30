@@ -43,7 +43,7 @@ from tidalapi.playlist import Playlist
 from tidalapi.media import Track, ManifestMimeType
 
 from . import jack
-from . import cast, discord_rpc, dlna, utils
+from . import cast, discord_rpc, dlna, scramble, utils
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +141,8 @@ class PlayerObject(GObject.GObject):
         self.use_about_to_finish = True
 
         self.pipeline.add(self.playbin)
+        # Scrambled songs of the music cache play through an appsrc
+        self.playbin.connect("source-setup", self._on_source_setup)
 
         self.normalize = normalize
         self.quadratic_volume = quadratic_volume
@@ -582,7 +584,9 @@ class PlayerObject(GObject.GObject):
         if not self.playing_track or not self.stream_loaded_at or self.next_track:
             return False
         uri = self.playbin.get_property("current-uri") or ""
-        if uri.startswith("file://") and not uri.endswith(".mpd"):
+        if uri.startswith("appsrc://") or (
+            uri.startswith("file://") and not uri.endswith(".mpd")
+        ):
             # Playing from the music cache
             return False
         # They last about an hour, but very long tracks would never finish in time,
@@ -969,6 +973,14 @@ class PlayerObject(GObject.GObject):
         self.stream = None
         self.manifest = None
 
+        downloads = getattr(utils, "downloads", None)
+        if downloads and downloads.is_expired(track.id) and not downloads.renew(track):
+            GLib.idle_add(
+                utils.send_toast,
+                _("The download of {} expired, connect to renew it").format(track.name),
+                3,
+            )
+
         cached_music = self._cached_music_path(track)
         if cached_music:
             self._play_cached_track(track, cached_music, gapless, request)
@@ -1034,7 +1046,7 @@ class PlayerObject(GObject.GObject):
             logger.warning(f"Playing {track.id} from the music cache without its stream info")
         logger.info(f"Playing from music cache: {track.id}")
         GLib.idle_add(
-            self._play_track_url, track, f"file://{cached_music}", gapless, request
+            self._play_track_url, track, self.cached_uri(cached_music), gapless, request
         )
 
     def _set_late_stream_info(self, track, info) -> None:
@@ -1042,19 +1054,75 @@ class PlayerObject(GObject.GObject):
             self.stream, self.manifest = info["stream"], info["manifest"]
             self.apply_replaygain_tags()
 
+    @staticmethod
+    def cached_uri(cached_music: Path) -> str:
+        """The uri that plays a file of the music cache: scrambled ones through
+        an appsrc (_on_source_setup), older plain ones as they are"""
+        if scramble.is_scrambled(cached_music):
+            return f"appsrc://{cached_music}"
+        return f"file://{cached_music}"
+
+    def _on_source_setup(self, playbin, source) -> None:
+        uri = source.get_uri() if hasattr(source, "get_uri") else None
+        if not uri or not uri.startswith("appsrc://"):
+            return
+        path = Path(uri[len("appsrc://"):])
+        try:
+            reader = scramble.ScrambledReader(path)
+        except Exception:
+            logger.exception(f"Couldn't open {path.name} from the music cache")
+            return
+        source.set_property("stream-type", 2)  # GST_APP_STREAM_TYPE_RANDOM_ACCESS
+        source.set_property("format", Gst.Format.BYTES)
+        source.set_property("size", reader.size)
+        lock = threading.Lock()
+
+        def need_data(src, length):
+            # Read and push together: a seek in between would put the data read
+            # before it after it
+            with lock:
+                data = reader.read(length if length > 0 else 1 << 16)
+                if data:
+                    src.emit("push-buffer", Gst.Buffer.new_wrapped(data))
+                else:
+                    src.emit("end-of-stream")
+
+        def seek_data(src, offset):
+            with lock:
+                reader.seek(offset)
+            return True
+
+        source.connect("need-data", need_data)
+        source.connect("seek-data", seek_data)
+        # The reader closes with the source
+        source.reader = reader
+
     def _cached_music_path(self, track) -> Path | None:
-        """Get the track's file in the music cache, if it's there."""
+        """Get the track's file in the music cache, if it's there. A downloaded
+        song plays in the quality it was downloaded in, and not at all from the
+        cache once its download expired (TIDAL's offline rules)."""
         if not track or not getattr(utils, "MUSIC_DIR", None):
             return None
-        cached_music = utils.MUSIC_DIR / f"{track.id}_{utils.session.audio_quality}.m4a"
-        return cached_music if cached_music.exists() else None
+        downloads = getattr(utils, "downloads", None)
+        if downloads:
+            if downloads.is_expired(track.id):
+                return None
+            downloaded = downloads.file_for(track.id)
+            if downloaded:
+                return downloaded
+        cached_music = scramble.cache_file(track.id, utils.session.audio_quality)
+        if cached_music.exists():
+            return cached_music
+        # Cached before the cache was scrambled, not scrambled yet
+        older = cached_music.with_suffix(".m4a")
+        return older if older.exists() else None
 
     def _get_cached_or_stream_url(self, track, gapless=False):
         """Get URL from cache or stream, caching if not cached."""
         cached_music = self._cached_music_path(track)
         if cached_music:
             logger.info(f"Playing from music cache: {track.id}")
-            return f"file://{cached_music}"
+            return self.cached_uri(cached_music)
 
         return self._get_stream_url(track, gapless)
 
@@ -1101,7 +1169,10 @@ class PlayerObject(GObject.GObject):
     def _start_caching(self, track, download, source) -> None:
         """Download a track into the music cache in the background, unless it's
         already being downloaded (playing it again while it downloads, e.g. repeat)."""
-        cached_music = utils.MUSIC_DIR / f"{track.id}_{utils.session.audio_quality}.m4a"
+        cached_music = scramble.cache_file(track.id, utils.session.audio_quality)
+        if not utils.disk_has_room(utils.MUSIC_DIR):
+            logger.warning(f"Not caching {track.id}: under 2 GB free on the disk")
+            return
         with self._cache_lock:
             if self._closing or cached_music in self._cache_downloads:
                 return
@@ -1116,6 +1187,32 @@ class PlayerObject(GObject.GObject):
 
         # Daemon, so a download never keeps the app running after it closes
         threading.Thread(target=run, daemon=True).start()
+
+    def download_to_cache(self, track, stream, cached_music) -> bool:
+        """Download a track into the music cache now, from a stream TIDAL gave for
+        offline use (downloads). Returns whether the file is there afterwards."""
+        while True:
+            with self._cache_lock:
+                if self._closing:
+                    return False
+                if cached_music not in self._cache_downloads:
+                    self._cache_downloads[cached_music] = None
+                    break
+            # Being cached from playing it: wait for that instead
+            time.sleep(1)
+        try:
+            if cached_music.exists():
+                return True
+            if stream.manifest_mime_type == ManifestMimeType.MPD:
+                self._cache_mpd_track(track, stream.get_manifest_data(), cached_music)
+            else:
+                urls = stream.get_stream_manifest().get_urls()
+                url = urls[0] if isinstance(urls, list) else urls
+                self._cache_bts_track(track, url, cached_music)
+        finally:
+            with self._cache_lock:
+                self._cache_downloads.pop(cached_music, None)
+        return cached_music.exists()
 
     def stop_caching(self) -> None:
         """Stop the music cache downloads, e.g. when the app closes."""
@@ -1176,7 +1273,8 @@ class PlayerObject(GObject.GObject):
                 logger.warning(f"Not caching {track.id}, {missing}: {errors}")
                 tmp.unlink(missing_ok=True)
             else:
-                tmp.rename(cached_music)
+                scramble.scramble_file(tmp, cached_music)
+                tmp.unlink(missing_ok=True)
                 logger.info(f"Cached MPD track: {track.id}")
         except Exception as e:
             logger.warning(f"Failed to cache MPD track {track.id}: {e}")
@@ -1233,7 +1331,8 @@ class PlayerObject(GObject.GObject):
                 if self._closing:
                     tmp.unlink(missing_ok=True)
                     return
-                tmp.rename(cached_music)
+                scramble.scramble_file(tmp, cached_music)
+                tmp.unlink(missing_ok=True)
                 logger.info(f"Cached BTS track: {track.id}")
             else:
                 logger.warning(f"BTS download failed for {track.id}: HTTP {response.status_code}")
@@ -2016,7 +2115,7 @@ class PlayerObject(GObject.GObject):
             return
         cached_music = self._cached_music_path(self.playing_track)
         uri = self.playbin.get_property("current-uri") or ""
-        if not cached_music or uri == f"file://{cached_music}":
+        if not cached_music or uri == self.cached_uri(cached_music):
             return
 
         self.position_stuck_since = now
@@ -2027,7 +2126,7 @@ class PlayerObject(GObject.GObject):
         if duration and position > 0:
             self.seek_after_sink_reload = position / duration
         logger.warning("Stream stuck, continuing from the music cache")
-        self._play_track_url(self.playing_track, f"file://{cached_music}")
+        self._play_track_url(self.playing_track, self.cached_uri(cached_music))
 
     def query_duration(self):
         """Get the duration of the current track.
@@ -2443,7 +2542,12 @@ class PlayerObject(GObject.GObject):
             path.parent.mkdir(parents=True, exist_ok=True)
             manifest_path = None
             cached = self._cached_music_path(track)
-            if cached:
+            if cached and scramble.is_scrambled(cached):
+                # ffmpeg reads a plain copy, removed with the manifest below
+                manifest_path = path.with_suffix(".plain.m4a")
+                scramble.unscramble_file(cached, manifest_path)
+                source = manifest_path.as_uri()
+            elif cached:
                 source = cached.as_uri()
             else:
                 stream = utils.get_stream(track)

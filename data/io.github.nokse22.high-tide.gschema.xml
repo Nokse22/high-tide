@@ -158,6 +158,10 @@
 	  <key name="video-covers" type="b">
       <default>true</default>
     </key>
+	  <key name="download-my-tracks" type="b">
+      <default>false</default>
+      <summary>Download every saved song for offline listening</summary>
+    </key>
 	  <key name="background-blur" type="b">
       <default>false</default>
       <summary>Make the window see-through with the desktop blurred behind it</summary>
