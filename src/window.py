@@ -1893,7 +1893,11 @@ class HighTideWindow(Adw.ApplicationWindow):
         dialog.add(page)
 
         def add_row(module_id, title, subtitle=None):
-            row = Adw.SwitchRow(title=title or module_id, active=module_id not in hidden)
+            row = Adw.SwitchRow(
+                title=title or module_id,
+                use_markup=False,
+                active=module_id not in hidden,
+            )
             if subtitle:
                 row.set_subtitle(subtitle)
             row.connect("notify::active", on_toggled, module_id, title)
