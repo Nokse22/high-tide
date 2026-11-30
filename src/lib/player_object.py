@@ -1701,6 +1701,15 @@ class PlayerObject(GObject.GObject):
         self.playing = True
         self.play_track(track)
 
+    def play_from_start(self) -> None:
+        """Play the current song again from its start, as clicking a song does
+        anywhere else. After a list ends, that's the song that just finished."""
+        if not self.playing_track:
+            return
+        self.seek(0)
+        if not self.playing:
+            self.play()
+
     def play_from_played_songs(self, index: int) -> None:
         """Play a song from the history now. The history stays as it is (the
         current song joins it) and so do the songs to play next."""

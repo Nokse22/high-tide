@@ -66,6 +66,10 @@ class HTQueueWidget(Gtk.Box):
         player = utils.player_object
         self._play_row(row, player.played_songs, player.play_from_played_songs)
 
+    @Gtk.Template.Callback("on_playing_song_activated")
+    def _on_playing_song_activated(self, list_box, row) -> None:
+        utils.player_object.play_from_start()
+
     @Gtk.Template.Callback("on_queued_song_activated")
     def _on_queued_song_activated(self, list_box, row) -> None:
         player = utils.player_object
@@ -325,7 +329,6 @@ class HTQueueWidget(Gtk.Box):
         if track is not None:
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()
-            listing.set_activatable(False)
             listing.hide_playing_icon()
             self.playing_song_list.append(listing)
 
