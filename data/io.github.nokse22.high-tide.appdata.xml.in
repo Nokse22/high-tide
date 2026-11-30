@@ -89,6 +89,29 @@
   </screenshots>
 
   <releases>
+    <release version="1.13.0" date="2026-11-30">
+      <description translate="no">
+        <p>Offline playback for albums and playlists</p>
+        <p>Keyboard shortcuts for playback, like TIDAL's: Space, Ctrl+arrows, Ctrl+R and Ctrl+S</p>
+        <p>Search suggestions under Explore's search field</p>
+        <p>Artist pages show each album's year and kind, and albums can be hidden from an artist's page</p>
+        <p>Albums with several volumes are split into them, like on TIDAL</p>
+        <p>A fade on pause and play, turned on in Preferences</p>
+        <p>Scroll on the cover to change the volume. The volume buttons move it 10%, and 1% while playing on a device</p>
+        <p>Quadratic volume is on by default</p>
+        <p>Play On shows whether a device is Chromecast or DLNA, works through firewalls, says when no device is found or a device can't reach this computer, and sends songs in a format the device plays</p>
+        <p>A Play button for your saved songs in Collection, and the rows' More button is now View All</p>
+        <p>Click the playing song in the queue to play it again</p>
+        <p>The album cover cache is kept under 500 MB</p>
+        <p>With blur on, the player side is as see-through as the pages</p>
+        <p>Fix albums showing twice on artist pages when an edition has a bonus song</p>
+        <p>Fix the queue panel jumping after removing a song</p>
+        <p>Fix crashes and memory use of moving covers</p>
+        <p>Fix card menus that needed a scroll</p>
+        <p>Fix the song card on the Lyrics and Queue tabs missing the first song's cover</p>
+        <p>Fix Customize Home rows with an &amp; in their name showing no title</p>
+      </description>
+    </release>
     <release version="1.12.0" date="2026-11-27">
       <description translate="no">
         <p>Play history: Back goes through what you played, across albums and after a restart, and repeat plays the list again</p>
