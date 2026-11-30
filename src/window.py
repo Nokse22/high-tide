@@ -81,6 +81,7 @@ class HighTideWindow(Adw.ApplicationWindow):
     cover_volume_icon = Gtk.Template.Child()
     cover_volume_label = Gtk.Template.Child()
     playing_track_image = Gtk.Template.Child()
+    sidebar_track_image = Gtk.Template.Child()
     artist_label = Gtk.Template.Child()
     miniplayer_artist_label = Gtk.Template.Child()
     volume_button = Gtk.Template.Child()
@@ -700,9 +701,11 @@ class HighTideWindow(Adw.ApplicationWindow):
         else:
             self._show_cover(album)
 
-        threading.Thread(
-            target=utils.add_image, args=(self.playing_track_image, album)
-        ).start()
+        # Each its own: GTK doesn't announce an image's first file, so the small
+        # card on the Lyrics and Queue tabs, bound to the other, missed the cover
+        # of the first song after starting
+        for image in (self.playing_track_image, self.sidebar_track_image):
+            threading.Thread(target=utils.add_image, args=(image, album)).start()
 
         threading.Thread(target=self.th_add_lyrics_to_page, args=()).start()
 
