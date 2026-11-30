@@ -50,6 +50,16 @@ class AudioFormat:
     mime: str
     # GStreamer elements that make it from decoded audio
     encoder: str
+    # Sample rates the device named for it, none: any
+    rates: tuple = ()
+
+    @property
+    def file_suffix(self) -> str:
+        """For the prepared files: a song converted for a device that names rates
+        isn't the same file as one at its own rate"""
+        if not self.rates:
+            return self.extension
+        return f"{max(self.rates) // 1000}k.{self.extension}"
 
 
 FLAC = AudioFormat("flac", "audio/flac", "flacenc")
@@ -437,9 +447,31 @@ def pick_format(types: list[str] | None) -> AudioFormat:
     for audio_format, names in FALLBACKS:
         for name in names:
             if name in listed:
+                rates = _listed_rates(types, names)
+                encoder = audio_format.encoder
+                if rates:
+                    # Only the rates it named ("audio/wav;rate=48000"): audioresample
+                    # picks the closest one and leaves a song alone already at one
+                    choices = ",".join(str(r) for r in rates)
+                    encoder = f"audioresample ! audio/x-raw,rate={{{choices}}} ! {encoder}"
                 # The device's own spelling: strict ones compare it as text
-                return AudioFormat(audio_format.extension, listed[name], audio_format.encoder)
+                return AudioFormat(audio_format.extension, listed[name], encoder, rates)
     return FLAC
+
+
+def _listed_rates(types: list[str], names) -> tuple:
+    """The sample rates a device named for any of these content types, e.g.
+    "audio/wav;rate=48000;channels=2"; empty when it named none"""
+    rates = set()
+    for entry in types:
+        base, *params = entry.split(";")
+        if base.strip().lower() not in names:
+            continue
+        for param in params:
+            key, _, value = param.partition("=")
+            if key.strip().lower() == "rate" and value.strip().isdigit():
+                rates.add(int(value.strip()))
+    return tuple(sorted(rates))
 
 
 def track_metadata(track, url: str, mime: str, cover_url: str | None = None) -> str:
