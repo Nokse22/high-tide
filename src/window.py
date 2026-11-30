@@ -289,6 +289,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         self._volume_save_timer: int | None = None
         self.volume_button.get_adjustment().set_value(volume)
         self._setup_volume_button()
+        self._set_volume_steps()
         self._setup_cover_scroll()
         self._setup_tab_shortcuts()
         self._setup_playback_shortcuts()
@@ -1480,6 +1481,16 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.cover_volume_revealer.set_reveal_child(False)
         return False
 
+    def _set_volume_steps(self) -> None:
+        """The volume slider's + / − buttons move it 10 % here (GTK's 20 % was too
+        much) and the wheel 2 %. Devices' own volume curves are steep at the low
+        end (a TV went from silent to very loud in one press), so both move 1 %
+        while playing on one."""
+        on_device = self.player_object.renderer is not None
+        adjustment = self.volume_button.get_adjustment()
+        adjustment.set_step_increment(0.01 if on_device else 0.02)
+        adjustment.set_page_increment(0.01 if on_device else 0.1)
+
     def _setup_volume_button(self) -> None:
         """Let the volume slider move in 1% steps (GTK rounds it to tenths), open it
         when the pointer rests on its button for a moment, as tidal.com does, and
@@ -1628,6 +1639,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def on_renderer_changed(self, *args):
         renderer = self.player_object.renderer
+        self._set_volume_steps()
         if renderer:
             self.output_button.add_css_class("accent")
             self.output_button.set_tooltip_text(_("Playing on {}").format(renderer.name))
