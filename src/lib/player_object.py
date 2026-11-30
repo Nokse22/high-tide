@@ -193,6 +193,11 @@ class PlayerObject(GObject.GObject):
         # with the radio they come from
         self._autoplay_loading_for = None
         self._autoplay_sources: dict = {}
+        # Turned on during the list's last song: carry on from it too
+        self.connect(
+            "notify::autoplay",
+            lambda *_: self.playing and self._autoplay_if_ending(),
+        )
         self.playing_from_queue = False
         self._last_queued_track = None
         self._tracks_to_play: List[Track] = []
@@ -1808,6 +1813,8 @@ class PlayerObject(GObject.GObject):
         self.seek(0)
         if not self.playing:
             self.play()
+        # The list ended on this song: with autoplay on, carry on from it
+        self._autoplay_if_ending()
 
     def play_from_played_songs(self, index: int) -> None:
         """Play a song from the history now. The history stays as it is (the
