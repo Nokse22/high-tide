@@ -43,6 +43,7 @@ src/lib/utils.py
 src/lib/player_object.py
 src/lib/lastfm.py
 src/lib/listenbrainz.py
+src/lib/downloads.py
 src/pages/from_function_page.py
 src/pages/generic_page.py
 src/pages/track_list_page.py
