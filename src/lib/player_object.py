@@ -34,7 +34,7 @@ import gi
 
 gi.require_version("GstController", "1.0")
 
-from gi.repository import GLib, GObject, Gst, Gio, GstController  # noqa: E402
+from gi.repository import Adw, GLib, GObject, Gst, Gio, GstController  # noqa: E402
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
@@ -252,6 +252,10 @@ class PlayerObject(GObject.GObject):
         self._closing = False
 
         self._media_server: dlna.MediaServer | None = None
+        # When the playing track was last sent to the device, and its address
+        # there, see _remote_reached
+        self._remote_loaded_at: float | None = None
+        self._remote_url: str | None = None
         # Commands to the device, sent in order and off the main thread
         self._remote_commands = ThreadPoolExecutor(max_workers=1)
         # Changes with every track sent to the device, so late results are ignored
@@ -2196,6 +2200,8 @@ class PlayerObject(GObject.GObject):
             def load():
                 if token != self._remote_token:
                     return
+                self._remote_loaded_at = time.monotonic()
+                self._remote_url = url
                 renderer.load(url, "audio/flac", track, cover_url)
                 if self.playing:
                     renderer.play()
@@ -2203,9 +2209,11 @@ class PlayerObject(GObject.GObject):
                         renderer.seek_when_playing(position)
 
             self._remote_commands.submit(load).result()
-        except Exception:
+        except Exception as e:
             logger.exception("Couldn't play on the DLNA device")
-            GLib.idle_add(self._remote_failed, renderer, token)
+            # It answered (refused the track) rather than not answering at all
+            answered = isinstance(e, (dlna.Refused, cast.Refused))
+            GLib.idle_add(self._remote_failed, renderer, token, answered)
             return
         GLib.idle_add(self._remote_started, renderer, track, position, token, switching)
 
@@ -2255,11 +2263,46 @@ class PlayerObject(GObject.GObject):
         self._media_server.remove_all_but(keep)
         return False
 
-    def _remote_failed(self, renderer, token) -> bool:
+    def _remote_failed(self, renderer, token, answered=False) -> bool:
         if token == self._remote_token:
             self.playing = False
-            utils.send_toast(_("Couldn't play on {}").format(renderer.name), 5)
+            if answered and not self._remote_reached(renderer):
+                # It refused the track without fetching it: often it couldn't
+                self._show_unreachable(renderer)
+            else:
+                utils.send_toast(_("Couldn't play on {}").format(renderer.name), 5)
         return False
+
+    def _remote_reached(self, renderer) -> bool:
+        """Whether the device fetched the track from this computer since it was
+        sent. Never: a firewall, or the device is on another network"""
+        loaded_at, url = self._remote_loaded_at, self._remote_url
+        if loaded_at is None or url is None or self._media_server is None:
+            return True
+        return self._media_server.fetched_since(url, loaded_at)
+
+    def _remote_unreachable(self, renderer, token) -> bool:
+        if token == self._remote_token:
+            logger.warning(f"{renderer.name} fetched nothing from this computer")
+            self.playing = False
+            self._remote_command(renderer.stop)
+            self._show_unreachable(renderer)
+        return False
+
+    def _show_unreachable(self, renderer) -> None:
+        toast = Adw.Toast(
+            title=_("{} couldn't reach this computer. A firewall may be blocking it").format(
+                renderer.name
+            ),
+            button_label=_("Help"),
+            timeout=10,
+            use_markup=False,
+        )
+        toast.connect(
+            "button-clicked",
+            lambda *_: Gio.AppInfo.launch_default_for_uri(dlna.HELP_URL, None),
+        )
+        utils.toast_overlay.add_toast(toast)
 
     def _poll_remote(self, renderer, token) -> None:
         """Follow the position on the device, play the next track at the end, and
@@ -2267,6 +2310,9 @@ class PlayerObject(GObject.GObject):
         was_playing = False
         # Kodi starts a loaded track by itself, also when it was loaded paused
         settle_until = time.monotonic() + dlna.LOAD_GRACE
+        # When the device was told to play this track, to check it fetched it
+        play_sent_at = self._remote_loaded_at if self.playing else None
+        reach_checked = False
         while token == self._remote_token:
             try:
                 position, duration = renderer.get_position()
@@ -2289,6 +2335,15 @@ class PlayerObject(GObject.GObject):
             if state == "TAKEN_OVER":
                 GLib.idle_add(self._remote_taken_over, renderer, token)
                 return
+            if not reach_checked and self.playing:
+                play_sent_at = play_sent_at or time.monotonic()
+                if time.monotonic() - play_sent_at > dlna.REACH_TIMEOUT:
+                    reach_checked = True
+                    # Not by its state: some devices (gmrender) say PLAYING even
+                    # when they couldn't fetch the song
+                    if not self._remote_reached(renderer):
+                        GLib.idle_add(self._remote_unreachable, renderer, token)
+                        return
             if (
                 state == "PLAYING"
                 and not self.playing

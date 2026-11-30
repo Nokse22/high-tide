@@ -127,6 +127,29 @@ High Tide's quality label shows what TIDAL sends, for example 24-bit/96 kHz. You
 
 With either of the two ways above, the sound card switches rate whenever two songs in a row have different rates, and many cards and DACs make a pop when they do. To stop it, set *Convert Songs To* in Preferences to a rate, for example 96 kHz: High Tide then converts every song to that rate, so with either way above the card stays at it. Songs at other rates are then no longer bit-perfect. Without either way above, PipeWire still runs the card at its own rate, so this setting changes nothing there.
 
+### High Tide doesn't find my speaker or TV
+
+*Play On* lists the speakers, TVs and streamers on your network that can play over Chromecast or DLNA. If yours doesn't show up:
+
+- Make sure the device and your computer are on the same network. Guest Wi-Fi networks usually keep devices from seeing each other.
+- Make sure the device allows playing from other apps. Some TVs have this turned off in their settings, often under a name like *Media renderer*, *DLNA* or *Cast*.
+- Check your firewall. High Tide finds devices by asking the network (Chromecast devices answer on port 5353, DLNA devices on port 24879), and the device then connects to High Tide on port 24879 to fetch the song. Your firewall has to let those in:
+  - **firewalld** (Fedora, GNOME OS, openSUSE and others): the *FedoraWorkstation*, *trusted* and GNOME OS's default *lax* zones already do. In other zones, such as *home* or *public*, run these, with your network's zone in place of `home` (`firewall-cmd --get-active-zones` shows it):
+
+    ```sh
+    sudo firewall-cmd --permanent --zone=home --add-service=mdns --add-port=24879/tcp --add-port=24879/udp
+    sudo firewall-cmd --reload
+    ```
+
+  - **ufw** (Ubuntu and others, if you turned it on):
+
+    ```sh
+    sudo ufw allow 5353/udp
+    sudo ufw allow 24879
+    ```
+
+  If another program already uses port 24879, High Tide picks another port and says so in its log. Allowing your whole home network instead also works: for example `nmcli connection modify "<network name>" connection.zone trusted` with firewalld, or `sudo ufw allow from 192.168.1.0/24` with your network's range from `ip route`. Only do that for a network you trust, such as your own home Wi-Fi.
+
 ## ❌ Uninstallation
 We're sorry to see you go! If you want to remove the High Tide flatpak package from your system, here's how to do so:
 
