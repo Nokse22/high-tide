@@ -253,7 +253,13 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         full.append_section(None, queue)
         if menu.get_n_items():
             full.append_section(None, menu)
-        self._add_options_menu(full, tooltip, before_show)
+
+        def refresh():
+            utils.refresh_queue_menu(actions, self.item)
+            if before_show:
+                before_show()
+
+        self._add_options_menu(full, tooltip, refresh)
         # The ⋮ is on the right: the play button moves to the left, like TIDAL's
         self.play_revealer.set_halign(Gtk.Align.START)
 

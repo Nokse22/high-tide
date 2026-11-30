@@ -20,6 +20,7 @@
 import html
 import os
 import re
+import shutil
 import subprocess
 import threading
 import base64
@@ -49,6 +50,9 @@ from . import ai
 from .cache import HTCache
 
 logger = logging.getLogger(__name__)
+
+# The DownloadManager, set by the window
+downloads = None
 
 favourite_mixes: List[Mix] = []
 favourite_tracks: List[Track] = []
@@ -121,8 +125,10 @@ def init() -> None:
     global player_object
     global toast_overlay
     global cache
+    global downloads
     session = None
     cache = HTCache(session)
+    downloads = None
 
 
 COLOR_SCHEMES = {
@@ -593,6 +599,8 @@ def get_favourites() -> None:
     get_playlists()
 
     favourites_loaded.set()
+    if downloads is not None:
+        downloads.sync_my_tracks(favourite_tracks)
 
     logger.info(f"Favorite Artists: {len(favourite_artists)}")
     logger.info(f"Favorite Tracks: {len(favourite_tracks)}")
@@ -1249,7 +1257,34 @@ def queue_menu(item) -> tuple:
         action = Gio.SimpleAction.new(name, None)
         action.connect("activate", lambda *_args, w=where: queue_whole(item, w))
         actions.add_action(action)
+    if downloads is not None and isinstance(item, (Album, Playlist)):
+        section = Gio.Menu()
+        section.append(_("Download"), "queue.download")
+        menu.append_section(None, section)
+        action = Gio.SimpleAction.new_stateful(
+            "download", None, GLib.Variant.new_boolean(downloads.state(item) != "none")
+        )
+        action.connect("change-state", _on_download_changed, item)
+        actions.add_action(action)
     return menu, actions
+
+
+def refresh_queue_menu(actions, item) -> None:
+    """Show the current download state in a menu from queue_menu, before it opens
+    (a download can start or end elsewhere meanwhile)"""
+    action = actions.lookup_action("download")
+    if action is not None:
+        action.set_state(GLib.Variant.new_boolean(downloads.state(item) != "none"))
+
+
+def _on_download_changed(action, value, item) -> None:
+    action.set_state(value)
+    if value.get_boolean():
+        downloads.add(item)
+        send_toast(_("Downloading {}").format(item.name), 2)
+    else:
+        downloads.remove(item)
+        send_toast(_("Removed the download of {}").format(item.name), 2)
 
 
 def queue_whole(item, where: str) -> None:
@@ -2542,13 +2577,30 @@ def setup_logging():
         handlers=handlers,
     )
 
-def evict_cache(cache_dir, max_gb):
+# Free space to leave on the disk: below it nothing more is downloaded or cached,
+# so High Tide never fills the disk the whole system uses
+DISK_MARGIN = 2 * 1024 ** 3
+
+
+def disk_has_room(path) -> bool:
+    """Whether the disk holding path has more than DISK_MARGIN free"""
+    try:
+        return shutil.disk_usage(path).free >= DISK_MARGIN
+    except OSError:
+        return True
+
+
+def evict_cache(cache_dir, max_gb, keep=()):
+    """Remove the least recently used files over max_gb, apart from the ones
+    kept for downloads, which don't count towards it either: keep holds their
+    names, or is a function that says whether a name is kept"""
     if not cache_dir or not cache_dir.exists():
         return
 
+    kept = keep if callable(keep) else (lambda name: name in keep)
     max_bytes = max_gb * 1024 ** 3
     files = sorted(
-        cache_dir.iterdir(),
+        (f for f in cache_dir.iterdir() if not kept(f.name)),
         key=lambda f: f.stat().st_atime
     )
     total = sum(f.stat().st_size for f in files)

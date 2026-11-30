@@ -113,12 +113,47 @@ class TrackListPage(Page):
             threading.Thread(target=utils.add_image, args=(image, self.item)).start()
 
         self._setup_page_menu(builder)
+        self._setup_download_status(builder)
 
         sort_dropdown = builder.get_object("_sort_by_dropdown")
         sort_dropdown.connect("notify::selected", self.on_sort_changed)
         self.sort_dropdown = sort_dropdown
 
         self._setup_search(builder)
+
+    def _setup_download_status(self, builder) -> None:
+        """The download icon with "3 of 10" while downloading (short: the header
+        is narrow), then "Downloaded", next to the track count"""
+        item = getattr(self, "item", None)
+        downloads = utils.downloads
+        if item is None or downloads is None:
+            return
+        box = builder.get_object("_download_status")
+        label = builder.get_object("_download_status_label")
+
+        def update(*_args):
+            state = downloads.state(item)
+            box.set_visible(state != "none")
+            if state == "downloading":
+                saved, total = downloads.progress(item)
+                label.set_label(_("{} of {}").format(saved, total))
+                box.set_tooltip_text(
+                    _("Downloading: {} of {} songs saved").format(saved, total)
+                )
+            elif state == "partial":
+                saved, total = downloads.progress(item)
+                label.set_label(_("{} of {}").format(saved, total))
+                box.set_tooltip_text(
+                    _("{} of {} songs saved. The rest will be downloaded later").format(
+                        saved, total
+                    )
+                )
+            elif state == "downloaded":
+                label.set_label(_("Downloaded"))
+                box.set_tooltip_text(None)
+
+        update()
+        self.signals.append((downloads, downloads.connect("changed", update)))
 
     def _setup_page_menu(self, builder) -> None:
         """The ⋮ menu: Play next and Add to queue for the whole album, playlist
@@ -134,6 +169,16 @@ class TrackListPage(Page):
         builder.get_object("_main").insert_action_group("queue", actions)
         menu_button = builder.get_object("_playlist_menu_button")
         menu_button.set_menu_model(self.page_menu)
+        self.signals.append(
+            (
+                menu_button,
+                menu_button.connect(
+                    "notify::active",
+                    lambda b, _p: b.get_active()
+                    and utils.refresh_queue_menu(actions, item),
+                ),
+            )
+        )
         menu_button.set_tooltip_text(
             {
                 "album": _("Album Options"),

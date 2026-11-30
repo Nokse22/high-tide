@@ -59,6 +59,7 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
     _grid = Gtk.Template.Child()
     explicit_label = Gtk.Template.Child()
     ai_label = Gtk.Template.Child()
+    downloaded_icon = Gtk.Template.Child()
 
     artist_label = Gtk.Template.Child()
     artist_label_2 = Gtk.Template.Child()
@@ -117,6 +118,11 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
 
         self.explicit_label.set_visible(self.track.explicit)
         self.ai_label.set_visible(ai.is_ai(self.track))
+        if utils.downloads is not None:
+            self._update_downloaded()
+            self.signals.append(
+                (utils.downloads, utils.downloads.connect("changed", self._update_downloaded))
+            )
 
         self.track_duration_label.set_label(utils.pretty_duration(self.track.duration))
 
@@ -162,6 +168,9 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
         of it (the queue panel), not the one playing"""
         self.marks_playing = False
         self._update_now_playing()
+
+    def _update_downloaded(self, *_args) -> None:
+        self.downloaded_icon.set_visible(utils.downloads.is_saved(self.track.id))
 
     def _update_now_playing(self):
         is_now = (

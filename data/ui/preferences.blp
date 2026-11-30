@@ -93,6 +93,25 @@ Adw.PreferencesDialog _preference_window {
     }
 
     Adw.PreferencesGroup {
+      title: _("Downloads");
+      Adw.SwitchRow _download_my_tracks_row {
+        title: _("Download My Tracks");
+        subtitle: _("Keep every saved song on this device to play offline. Not on metered connections");
+      }
+      Adw.ActionRow _downloads_size_row {
+        title: _("Space Used by Downloads");
+        subtitle: _("Downloading stops when less than 2 GB is free on the disk");
+
+        [suffix]
+        Label _downloads_size_label {
+          styles [
+            "dim-label",
+          ]
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("App");
       Adw.SwitchRow _background_row {
         title: _("Run in the background");

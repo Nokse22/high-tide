@@ -269,6 +269,27 @@ Box _main {
           valign: center;
           visible: false;
         }
+
+        Box _download_status {
+          spacing: 4;
+          valign: center;
+          visible: false;
+
+          styles [
+            "dim-label",
+          ]
+
+          Image {
+            icon-name: "folder-download-symbolic";
+            pixel-size: 14;
+          }
+
+          Label _download_status_label {
+            styles [
+              "caption",
+            ]
+          }
+        }
       }
 
       [artist-button]

@@ -112,6 +112,19 @@ template $HTGenericTrackWidget: ListBoxRow {
             margin-start: 6;
           }
 
+          Image downloaded_icon {
+            icon-name: "folder-download-symbolic";
+            pixel-size: 14;
+            visible: false;
+            valign: center;
+            margin-start: 6;
+            tooltip-text: _("Downloaded");
+
+            styles [
+              "dim-label",
+            ]
+          }
+
           Label ai_label {
             label: "AI";
 
