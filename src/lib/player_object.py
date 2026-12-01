@@ -2316,8 +2316,12 @@ class PlayerObject(GObject.GObject):
         if volume is None:
             self.volume_available = False
             return False
-        if self._remote_volume_pending or read_at - self._remote_volume_set_at < 2:
-            # Read before a volume being sent had reached it
+        if not first and (
+            self._remote_volume_pending or read_at - self._remote_volume_set_at < 2
+        ):
+            # Read before a volume being sent had reached it. Not the first reading
+            # after a switch: nothing was sent to this device yet, and a change still
+            # on its way to the previous one kept the slider at that one's level
             self.volume_available = True
             return False
         changed = abs(volume / 100 - self.remote_volume) > 0.005
