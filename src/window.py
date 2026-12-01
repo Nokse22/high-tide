@@ -146,6 +146,19 @@ class HighTideWindow(Adw.ApplicationWindow):
         )
         self.settings.connect("changed::background-blur", self._apply_background_blur)
         self._apply_background_blur()
+        # GTK can leave the tops of letters on screen when text changes (GTK issue
+        # 8340). A background one shade off on every label and text field makes it
+        # repaint each one's whole old and new area. Below the theme, so labels the
+        # theme gives a background of their own keep it.
+        self.repaint_text_css = Gtk.CssProvider()
+        self.repaint_text_css.load_from_string(
+            "label, text { background-color: rgb(0 0 0 / 0.4%); }"
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(),
+            self.repaint_text_css,
+            Gtk.STYLE_PROVIDER_PRIORITY_THEME - 100,
+        )
 
         ai.set_hidden(self.settings.get_boolean("hide-ai-music"))
         self.settings.connect(
