@@ -270,6 +270,10 @@ class PlayerObject(GObject.GObject):
         # Music cache downloads in progress, by cache file: one per track at a time
         self._cache_downloads: dict = {}
         self._cache_lock = threading.Lock()
+        # Music cache downloads started by playing a song (not Downloads): its id by
+        # file, and the files of those stopped because the song was skipped past
+        self._play_caching: dict = {}
+        self._cache_stopped: set = set()
         self._closing = False
 
         self._media_server: dlna.MediaServer | None = None
@@ -1004,8 +1008,13 @@ class PlayerObject(GObject.GObject):
         return True
 
     def _play_track_thread(self, track: Track, gapless=False, request=None) -> None:
+        if request is not None and request != self.play_request:
+            # Already skipped past (Next pressed again): don't ask TIDAL for it
+            return
         self.stream = None
         self.manifest = None
+        if not gapless:
+            self._stop_skipped_caching(track)
 
         downloads = getattr(utils, "downloads", None)
         if downloads and downloads.is_expired(track.id) and not downloads.renew(track):
@@ -1227,6 +1236,8 @@ class PlayerObject(GObject.GObject):
             if self._closing or cached_music in self._cache_downloads:
                 return
             self._cache_downloads[cached_music] = None
+            self._play_caching[cached_music] = track.id
+            self._cache_stopped.discard(cached_music)
 
         def run():
             try:
@@ -1234,6 +1245,7 @@ class PlayerObject(GObject.GObject):
             finally:
                 with self._cache_lock:
                     self._cache_downloads.pop(cached_music, None)
+                    self._play_caching.pop(cached_music, None)
 
         # Daemon, so a download never keeps the app running after it closes
         threading.Thread(target=run, daemon=True).start()
@@ -1247,6 +1259,8 @@ class PlayerObject(GObject.GObject):
                     return False
                 if cached_music not in self._cache_downloads:
                     self._cache_downloads[cached_music] = None
+                    # A download, even if caching it from playing was stopped
+                    self._cache_stopped.discard(cached_music)
                     break
             # Being cached from playing it: wait for that instead
             time.sleep(1)
@@ -1263,6 +1277,21 @@ class PlayerObject(GObject.GObject):
             with self._cache_lock:
                 self._cache_downloads.pop(cached_music, None)
         return cached_music.exists()
+
+    def _stop_skipped_caching(self, track) -> None:
+        """Another song was asked for: stop downloading the songs played before it
+        into the music cache. Skipping through songs fast started a whole download
+        of each, all competing with the one playing. Downloads aren't stopped."""
+        with self._cache_lock:
+            skipped = [
+                (cached_music, self._cache_downloads.get(cached_music))
+                for cached_music, track_id in self._play_caching.items()
+                if track_id != track.id
+            ]
+            self._cache_stopped.update(cached_music for cached_music, _p in skipped)
+        for cached_music, process in skipped:
+            if process:
+                process.kill()
 
     def stop_caching(self) -> None:
         """Stop the music cache downloads, e.g. when the app closes."""
@@ -1305,12 +1334,15 @@ class PlayerObject(GObject.GObject):
             )
             with self._cache_lock:
                 self._cache_downloads[cached_music] = process
-                closing = self._closing
+                closing = self._closing or cached_music in self._cache_stopped
             if closing:
                 process.kill()
             _, stderr = process.communicate()
 
             if self._closing:
+                tmp.unlink(missing_ok=True)
+            elif cached_music in self._cache_stopped:
+                logger.info(f"Stopped caching {track.id}: skipped past")
                 tmp.unlink(missing_ok=True)
             elif process.returncode != 0:
                 logger.warning(f"ffmpeg failed for {track.id}: {stderr.decode()}")
@@ -1375,11 +1407,13 @@ class PlayerObject(GObject.GObject):
             if response.status_code == 200:
                 with open(tmp, "wb") as f:
                     for chunk in response.iter_content(chunk_size=8192):
-                        if self._closing:
+                        if self._closing or cached_music in self._cache_stopped:
                             break
                         f.write(chunk)
-                if self._closing:
+                if self._closing or cached_music in self._cache_stopped:
                     tmp.unlink(missing_ok=True)
+                    if not self._closing:
+                        logger.info(f"Stopped caching {track.id}: skipped past")
                     return
                 scramble.scramble_file(tmp, cached_music)
                 tmp.unlink(missing_ok=True)
