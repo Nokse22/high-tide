@@ -327,6 +327,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.player_object.connect(
             "remote-format-changed", lambda *_: self._set_device_quality_tooltip()
         )
+        self.player_object.connect(
+            "stream-info-changed", lambda *_: self.set_quality_label()
+        )
         self.player_object.connect("song-added-to-queue", self.on_song_added_to_queue)
         self.player_object.connect("next-songs-changed", self.on_next_songs_changed)
         self.player_object.connect("history-changed", self.on_history_changed)

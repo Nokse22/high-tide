@@ -106,6 +106,8 @@ class PlayerObject(GObject.GObject):
         "buffering": (GObject.SignalFlags.RUN_FIRST, None, (int,)),
         # Playing moved to another device or back here, see set_renderer
         "renderer-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        # The playing song's stream info (quality, loudness) came after it started
+        "stream-info-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
         # What the device gets the playing song in is known (remote_sent)
         "remote-format-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
@@ -1053,37 +1055,53 @@ class PlayerObject(GObject.GObject):
         up a track that's on disk, so it plays without it after a short wait.
         """
         info = {}
+        lock = threading.Lock()
 
         def get_info():
             try:
                 stream = utils.get_stream(track)
-                info["manifest"] = stream.get_stream_manifest()
-                info["stream"] = stream
+                manifest = stream.get_stream_manifest()
             except Exception:
                 logger.warning(f"Couldn't get the stream info of {track.id}")
                 return
-            if info.get("late"):
-                GLib.idle_add(self._set_late_stream_info, track, info)
+            with lock:
+                info["stream"], info["manifest"] = stream, manifest
+                late = info.get("late")
+            if late:
+                GLib.idle_add(self._set_late_stream_info, track, info, request)
 
         thread = threading.Thread(target=get_info, daemon=True)
         thread.start()
-        thread.join(2)
+        if self.normalize:
+            # Its loudness must be known before it starts; without normalizing, only
+            # the quality label needs it, and that can come a moment later (TIDAL
+            # sometimes took most of the 2 s to answer, for every song)
+            thread.join(2)
         if self._is_outdated(track, request):
             return
-        if "stream" in info:
-            self.stream, self.manifest = info["stream"], info["manifest"]
-        else:
-            info["late"] = True
+        with lock:
+            if "stream" in info:
+                self.stream, self.manifest = info["stream"], info["manifest"]
+            else:
+                info["late"] = True
+        if info.get("late") and self.normalize:
             logger.warning(f"Playing {track.id} from the music cache without its stream info")
         logger.info(f"Playing from music cache: {track.id}")
         GLib.idle_add(
             self._play_track_url, track, self.cached_uri(cached_music), gapless, request
         )
 
-    def _set_late_stream_info(self, track, info) -> None:
-        if self.playing_track is track and not self.stream:
+    def _set_late_stream_info(self, track, info, request=None) -> None:
+        """The stream info of a song from the music cache came after it was sent to
+        play: before it starts, its start applies it; once it plays, apply it now"""
+        if self.stream:
+            return
+        if self.playing_track is track:
             self.stream, self.manifest = info["stream"], info["manifest"]
             self.apply_replaygain_tags()
+            self.emit("stream-info-changed")
+        elif request is not None and request == self.play_request:
+            self.stream, self.manifest = info["stream"], info["manifest"]
 
     @staticmethod
     def cached_uri(cached_music: Path) -> str:
