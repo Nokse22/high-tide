@@ -33,7 +33,9 @@ xgettext --files-from=po/POTFILES --output=po/high-tide.pot --from-code=UTF-8 --
 
 - Keep a pull request to one change, ideally one commit. Squash fix-ups before asking for review.
 - Write the title as what the commit does, starting with a verb: "Fix the queue jumping after removing a song", "Add a fade on pause and play".
+- Make the commit message descriptive: say what was wrong or missing and what changed.
 - Link the issue in the description ("Fixes #123").
+- Feel free to add yourself among the contributors in `main.py` -> `on_about_action` -> `developers`.
 
 ## Coding Style and Best Practices
 
@@ -137,9 +139,3 @@ Use comment blocks to separate major sections of functionality for long files li
 #   SECTION NAME
 #
 ```
-
-### Commit messages and pull requests
-
-For commit messages be descriptive. Once you have made a contribution open a pull request.
-
-Feel free to add yourself among the contributors in `main.py` -> `on_about_action` -> `developers`
