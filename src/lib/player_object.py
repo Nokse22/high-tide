@@ -285,6 +285,9 @@ class PlayerObject(GObject.GObject):
         # Volumes waiting to be sent (behind other commands, like loading a track)
         self._remote_volume_pending = 0
         self._remote_volume_lock = threading.Lock()
+        # The newest volume not sent yet (renderer, 0-100), and whether a send runs
+        self._remote_volume_target = None
+        self._remote_volume_sending = False
         # Where to continue when play is pressed, after switching to it while paused
         self._remote_resume_at = 0.0
         self._remote_prepare_locks: dict[str, threading.Lock] = {}
@@ -2087,9 +2090,7 @@ class PlayerObject(GObject.GObject):
         if self.renderer:
             # The device's own volume, which has its own curve
             self.remote_volume = value
-            with self._remote_volume_lock:
-                self._remote_volume_pending += 1
-            self._remote_command(self._set_remote_volume, self.renderer, round(value * 100))
+            self._send_remote_volume(self.renderer, round(value * 100))
         elif self.quadratic_volume:
             self.playbin.set_property("volume", value**2)
         else:
@@ -2256,11 +2257,33 @@ class PlayerObject(GObject.GObject):
                 self.seek_after_sink_reload = position / self.playing_track.duration
             self.play_track(self.playing_track)
 
-    def _set_remote_volume(self, renderer, volume: int) -> None:
+    def _send_remote_volume(self, renderer, volume: int) -> None:
+        """Send the volume to the device, only the newest one: a device can take a
+        second to answer each change, so sending every step of a drag or of the
+        buttons one after another left it far behind"""
+        with self._remote_volume_lock:
+            self._remote_volume_target = (renderer, volume)
+            if self._remote_volume_sending:
+                return
+            self._remote_volume_sending = True
+            self._remote_volume_pending += 1
+        self._remote_command(self._set_remote_volume)
+
+    def _set_remote_volume(self) -> None:
         try:
-            renderer.set_volume(volume)
+            while True:
+                with self._remote_volume_lock:
+                    target = self._remote_volume_target
+                    self._remote_volume_target = None
+                    if target is None:
+                        self._remote_volume_sending = False
+                        return
+                renderer, volume = target
+                if renderer is self.renderer:
+                    renderer.set_volume(volume)
         finally:
             with self._remote_volume_lock:
+                self._remote_volume_sending = False
                 self._remote_volume_set_at = time.monotonic()
                 self._remote_volume_pending -= 1
 
