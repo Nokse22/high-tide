@@ -41,7 +41,7 @@ class HTAlbumPage(TrackListPage):
         subtitle = "{} - {}".format(
             self.item.artist.name,
             (
-                self.item.release_date.strftime("%d-%m-%Y")
+                utils.format_date(self.item.release_date)
                 if self.item.release_date
                 else _("Unknown")
             ),

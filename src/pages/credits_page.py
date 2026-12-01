@@ -164,7 +164,7 @@ class HTCreditsPage(Page):
         rows = [
             (
                 _("Released"),
-                release_date.strftime("%d-%m-%Y") if release_date else None,
+                utils.format_date(release_date) if release_date else None,
             ),
             (
                 _("Tracks"),
