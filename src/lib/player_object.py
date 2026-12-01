@@ -1843,13 +1843,22 @@ class PlayerObject(GObject.GObject):
         self._autoplay_if_ending()
 
     def play_from_played_songs(self, index: int) -> None:
-        """Play a song from the history now. The history stays as it is (the
-        current song joins it) and so do the songs to play next."""
+        """Go back to a song from the history, as Back several times: it plays now,
+        and the songs played after it and the current one come next again, in
+        order (on song 5, clicking 2 plays 2, 3, 4, 5, 6...). Each keeps what it
+        was played from."""
         if not 0 <= index < len(self.played_songs):
             return
         track = self.played_songs[index]
+        again = self.played_songs[index + 1 :]
+        del self.played_songs[index:]
         if self.playing_track:
-            self._add_to_history(self.playing_track)
+            self._remember_source(self.playing_track)
+            again.append(self.playing_track)
+        track_list = (
+            self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        )
+        track_list[0:0] = again
         self.playing = True
         self.play_track(track)
 
