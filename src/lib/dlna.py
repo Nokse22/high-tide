@@ -635,6 +635,27 @@ class MediaServer:
                         pass
 
 
+def file_details(path: Path) -> dict:
+    """The sample rate, bit depth and bitrate of a prepared file, as the device
+    gets it; empty when it can't be read"""
+    import gi
+
+    gi.require_version("GstPbutils", "1.0")
+    from gi.repository import Gst, GstPbutils
+
+    try:
+        info = GstPbutils.Discoverer.new(5 * Gst.SECOND).discover_uri(path.as_uri())
+        audio = info.get_audio_streams()[0]
+    except Exception as e:
+        logger.warning(f"Couldn't read the format of {path.name}: {e}")
+        return {}
+    return {
+        "rate": audio.get_sample_rate(),
+        "depth": audio.get_depth(),
+        "bitrate": audio.get_bitrate() or audio.get_max_bitrate(),
+    }
+
+
 def prepare(source_uri: str, destination: Path, audio_format: AudioFormat = FLAC) -> None:
     """Decode a track (a DASH manifest, stream address or file) into a file the
     device plays: FLAC, lossless and what nearly every DLNA device plays, unless
