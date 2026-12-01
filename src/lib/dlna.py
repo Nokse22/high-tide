@@ -360,8 +360,10 @@ def receive(sockets: list[socket.socket], wait: float, size: int):
     return None
 
 
-def discover(timeout: float = 3.0) -> list[Renderer]:
-    """Find the devices on the local network that can play media"""
+def discover(timeout: float = 5.0) -> list[Renderer]:
+    """Find the devices on the local network that can play media. Devices may wait
+    up to MX (2 s) before answering and sometimes miss a search, so it's sent three
+    times a second apart, and answers to the last one can come after 4 s"""
     search = (
         "M-SEARCH * HTTP/1.1\r\n"
         f"HOST: {SSDP_ADDRESS[0]}:{SSDP_ADDRESS[1]}\r\n"
@@ -378,8 +380,10 @@ def discover(timeout: float = 3.0) -> list[Renderer]:
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
         end = time.monotonic() + timeout
         next_search = 0.0
+        searches = 0
         while time.monotonic() < end:
-            if time.monotonic() >= next_search:
+            if searches < 3 and time.monotonic() >= next_search:
+                searches += 1
                 # Sent a few times, as UDP can get lost
                 sent = False
                 for sock in sockets:
