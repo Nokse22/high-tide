@@ -77,6 +77,10 @@ class AudioSink(IntEnum):
     # gapless. Automatic plays through PipeWire too, via its PulseAudio server
 
 
+# Seconds between seeks sent to a device while the progress slider is dragged
+SEEK_SPACING = 0.25
+
+
 class PlayerObject(GObject.GObject):
     """Handles player logic, queue, and shuffle functionality."""
 
@@ -290,8 +294,13 @@ class PlayerObject(GObject.GObject):
         self._remote_volume_sending = False
         # Where to continue when play is pressed, after switching to it while paused
         self._remote_resume_at = 0.0
-        # (position, until when) while the device is seeking there after play
+        # (position, until when) while the device is getting there: after play, or
+        # after a seek; the slider shows it meanwhile
         self._remote_resuming = None
+        # The newest seek not sent yet (renderer, seconds), and whether a send runs
+        self._remote_seek_target = None
+        self._remote_seeking = False
+        self._remote_seek_sent_at = 0.0
         self._remote_sent_from = 0.0
         self._remote_prepare_locks: dict[str, threading.Lock] = {}
 
@@ -2196,11 +2205,12 @@ class PlayerObject(GObject.GObject):
         position = min(position, max(duration - Gst.SECOND, 0))
         if self.renderer:
             self.remote_position = position / Gst.SECOND
-            self._remote_resuming = None
             if self._remote_resume_at:
+                self._remote_resuming = None
                 self._remote_resume_at = self.remote_position
             else:
-                self._remote_command(self.renderer.seek, self.remote_position)
+                self._remote_resuming = (self.remote_position, time.monotonic() + 8)
+                self._send_remote_seek(self.renderer, self.remote_position)
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return
         if self.released_at:
@@ -2265,6 +2275,40 @@ class PlayerObject(GObject.GObject):
             if self.playing_track.duration:
                 self.seek_after_sink_reload = position / self.playing_track.duration
             self.play_track(self.playing_track)
+
+    def _send_remote_seek(self, renderer, seconds: float) -> None:
+        """Seek on the device, only to the newest position: dragging the slider
+        makes dozens of seeks a second, and a device answering each in turn
+        played bits of every one of them"""
+        with self._remote_volume_lock:
+            self._remote_seek_target = (renderer, seconds)
+            if self._remote_seeking:
+                return
+            self._remote_seeking = True
+        self._remote_command(self._run_remote_seeks)
+
+    def _run_remote_seeks(self) -> None:
+        try:
+            while True:
+                # At most one seek every SEEK_SPACING: each one breaks up the sound
+                # (Kodi took all 30 seeks of a fast drag). A single seek goes at once,
+                # and the newest position is the one sent
+                wait = self._remote_seek_sent_at + SEEK_SPACING - time.monotonic()
+                if wait > 0:
+                    time.sleep(wait)
+                with self._remote_volume_lock:
+                    target = self._remote_seek_target
+                    self._remote_seek_target = None
+                    if target is None:
+                        self._remote_seeking = False
+                        return
+                renderer, seconds = target
+                if renderer is self.renderer:
+                    renderer.seek(seconds)
+                    self._remote_seek_sent_at = time.monotonic()
+        finally:
+            with self._remote_volume_lock:
+                self._remote_seeking = False
 
     def _send_remote_volume(self, renderer, volume: int) -> None:
         """Send the volume to the device, only the newest one: a device can take a
@@ -2590,7 +2634,7 @@ class PlayerObject(GObject.GObject):
             return self._remote_resume_at
         if self._remote_resuming:
             target, until = self._remote_resuming
-            if position < target - 2 and time.monotonic() < until:
+            if abs(position - target) > 2 and time.monotonic() < until:
                 return target
             self._remote_resuming = None
         return position

@@ -1753,8 +1753,9 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.output_button.set_tooltip_text(_("Play On"))
 
     @Gtk.Template.Callback("on_slider_seek")
-    def on_slider_seek(self, *args):
-        seek_fraction = self.progress_bar.get_value()
+    def on_slider_seek(self, _range, _scroll, value):
+        # change-value comes before the slider takes the new value
+        seek_fraction = min(max(value, 0.0), 1.0)
 
         if abs(seek_fraction - self.previous_fraction) == 0.0:
             return
