@@ -52,17 +52,24 @@ class AudioFormat:
     encoder: str
     # Sample rates the device named for it, none: any
     rates: tuple = ()
+    # FLAC from the music cache may be copied out as it is (copy_flac): DLNA devices
+    # play it, but the Google TV receiver crashed on a seek in such a file
+    copy: bool = False
 
     @property
     def file_suffix(self) -> str:
         """For the prepared files: a song converted for a device that names rates
-        isn't the same file as one at its own rate"""
-        if not self.rates:
-            return self.extension
-        return f"{max(self.rates) // 1000}k.{self.extension}"
+        isn't the same file as one at its own rate, nor is a copied one"""
+        if self.rates:
+            return f"{max(self.rates) // 1000}k.{self.extension}"
+        if self.copy:
+            return f"copy.{self.extension}"
+        return self.extension
 
 
 FLAC = AudioFormat("flac", "audio/flac", "flacenc")
+# For DLNA devices (pick_format): cached FLAC copied out instead of encoded again
+FLAC_COPY = AudioFormat("flac", "audio/flac", "flacenc", copy=True)
 # Lossless first; MP3 for devices that play neither
 FALLBACKS = [
     (FLAC, ("audio/flac", "audio/x-flac")),
@@ -190,7 +197,7 @@ class Renderer:
 
     def known_audio_format(self) -> AudioFormat:
         """audio_format's answer if it was asked already, without asking"""
-        return self._audio_format or FLAC
+        return self._audio_format or FLAC_COPY
 
     def _accepted_types(self) -> list[str] | None:
         """The content types the device lists as playable, None if it doesn't say"""
@@ -449,10 +456,10 @@ def local_address_for(host: str) -> str:
 def pick_format(types: list[str] | None) -> AudioFormat:
     """The best format among the content types a device listed"""
     if not types:
-        return FLAC
+        return FLAC_COPY
     listed = {t.split(";")[0].strip().lower(): t.split(";")[0].strip() for t in types}
     if "*" in listed or "audio/*" in listed:
-        return FLAC
+        return FLAC_COPY
     for audio_format, names in FALLBACKS:
         for name in names:
             if name in listed:
@@ -464,8 +471,14 @@ def pick_format(types: list[str] | None) -> AudioFormat:
                     choices = ",".join(str(r) for r in rates)
                     encoder = f"audioresample ! audio/x-raw,rate={{{choices}}} ! {encoder}"
                 # The device's own spelling: strict ones compare it as text
-                return AudioFormat(audio_format.extension, listed[name], encoder, rates)
-    return FLAC
+                return AudioFormat(
+                    audio_format.extension,
+                    listed[name],
+                    encoder,
+                    rates,
+                    copy=audio_format.extension == "flac",
+                )
+    return FLAC_COPY
 
 
 def _listed_rates(types: list[str], names) -> tuple:
@@ -665,11 +678,69 @@ def file_details(path: Path) -> dict:
     }
 
 
+def copy_flac(source_uri: str, destination: Path) -> bool:
+    """Take the FLAC audio out of a song file of the music cache as it is, without
+    decoding and encoding it again (0.1 s instead of 1.5 s for a 7-minute song).
+    False when the file holds something else (AAC), or it didn't work."""
+    from gi.repository import Gst
+
+    tmp = destination.with_suffix(".tmp")
+    pipeline = Gst.Pipeline.new("dlna-copy")
+    source = Gst.Element.make_from_uri(Gst.URIType.SRC, source_uri, None)
+    demux = Gst.ElementFactory.make("qtdemux", None)
+    parse = Gst.ElementFactory.make("flacparse", None)
+    sink = Gst.ElementFactory.make("filesink", None)
+    if not all((source, demux, parse, sink)):
+        return False
+    sink.set_property("location", str(tmp))
+    for element in (source, demux, parse, sink):
+        pipeline.add(element)
+    source.link(demux)
+    parse.link(sink)
+    found = {}
+
+    def on_pad_added(_demux, pad):
+        caps = pad.get_current_caps() or pad.query_caps(None)
+        if caps.to_string().startswith("audio/x-flac") and "pad" not in found:
+            found["pad"] = pad.link(parse.get_static_pad("sink")) == Gst.PadLinkReturn.OK
+
+    demux.connect("pad-added", on_pad_added)
+    # Not FLAC: qtdemux finds no pad to link and the pipeline stops with an error
+    demux.connect("no-more-pads", lambda *_: found.setdefault("pad", False))
+    pipeline.set_state(Gst.State.PLAYING)
+    try:
+        message = pipeline.get_bus().timed_pop_filtered(
+            60 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR
+        )
+    finally:
+        pipeline.set_state(Gst.State.NULL)
+    ok = bool(found.get("pad")) and message is not None and message.type == Gst.MessageType.EOS
+    if ok and tmp.exists():
+        with open(tmp, "rb") as f:
+            ok = f.read(4) == b"fLaC"
+    if ok:
+        tmp.rename(destination)
+        return True
+    tmp.unlink(missing_ok=True)
+    return False
+
+
 def prepare(source_uri: str, destination: Path, audio_format: AudioFormat = FLAC) -> None:
     """Decode a track (a DASH manifest, stream address or file) into a file the
     device plays: FLAC, lossless and what nearly every DLNA device plays, unless
-    the device said it doesn't (Renderer.audio_format)."""
+    the device said it doesn't (Renderer.audio_format). A FLAC song from the music
+    cache going to a DLNA device as FLAC at any rate is copied out instead
+    (copy_flac, AudioFormat.copy)."""
     from gi.repository import Gst
+
+    if (
+        audio_format.copy
+        and source_uri.startswith("file:")
+        and audio_format.extension == "flac"
+        and not audio_format.rates
+        and copy_flac(source_uri, destination)
+    ):
+        return
 
     tmp = destination.with_suffix(".tmp")
     pipeline = Gst.Pipeline.new("dlna-prepare")
