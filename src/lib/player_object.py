@@ -304,6 +304,7 @@ class PlayerObject(GObject.GObject):
         self._remote_seeking = False
         self._remote_seek_sent_at = 0.0
         self._remote_sent_from = 0.0
+        self._remote_wanted = None
         self._remote_prepare_locks: dict[str, threading.Lock] = {}
 
     # False while playing on a device whose volume can't be read or set
@@ -2411,6 +2412,8 @@ class PlayerObject(GObject.GObject):
 
     def _play_remote(self, track: Track, position: float = 0, switching=False) -> None:
         self._remote_token += 1
+        # The newest track asked for: getting an earlier one ready stops
+        self._remote_wanted = track
         self._remote_resuming = None
         # Where the song was when it was sent, for going back if the device can't
         # get it (it may still report a position of its own)
@@ -2425,7 +2428,13 @@ class PlayerObject(GObject.GObject):
         """Get a track ready and send it to the device"""
         try:
             audio_format = self._remote_format(renderer)
-            path = self._prepare_remote_file(track, audio_format)
+            path = self._prepare_remote_file(
+                track,
+                audio_format,
+                # Skipped past (Next pressed again): stop, so the song wanted
+                # gets the connection and the processor
+                cancelled=lambda: self._remote_wanted is not track,
+            )
             if token != self._remote_token:
                 return
             sent = {"track": track, "format": audio_format, **dlna.file_details(path)}
@@ -2455,6 +2464,9 @@ class PlayerObject(GObject.GObject):
                         renderer.seek_when_playing(position)
 
             self._remote_commands.submit(load).result()
+        except dlna.Cancelled:
+            logger.info(f"Stopped getting {track.id} ready: skipped past")
+            return
         except Exception as e:
             logger.exception("Couldn't play on the DLNA device")
             # It answered (refused the track) rather than not answering at all
@@ -2722,7 +2734,9 @@ class PlayerObject(GObject.GObject):
         except Exception:
             logger.exception("Couldn't get the next track ready for the DLNA device")
 
-    def _prepare_remote_file(self, track: Track, audio_format=dlna.FLAC) -> Path:
+    def _prepare_remote_file(
+        self, track: Track, audio_format=dlna.FLAC, cancelled=None
+    ) -> Path:
         """Turn a track into a file the device can play (FLAC, unless it can't)"""
         path = self._remote_file_path(track, audio_format)
         lock = self._remote_prepare_locks.setdefault(str(track.id), threading.Lock())
@@ -2751,7 +2765,7 @@ class PlayerObject(GObject.GObject):
                     source = urls[0] if isinstance(urls, list) else urls
             start = time.monotonic()
             try:
-                dlna.prepare(source, path, audio_format)
+                dlna.prepare(source, path, audio_format, cancelled)
             finally:
                 if manifest_path:
                     manifest_path.unlink(missing_ok=True)
