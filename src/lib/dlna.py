@@ -242,6 +242,11 @@ class Renderer:
             return "TAKEN_OVER"
         return state
 
+    def plays_ours(self) -> bool:
+        """Whether the track the device last reported is one this app sent: right
+        after a load, Kodi still reports the one it had before for a moment"""
+        return not self._track_uri or html.unescape(self._track_uri) in self._sent_urls
+
     def seek_when_playing(self, seconds: float, timeout: float = 10) -> None:
         """Seek once playback has started, devices ignore a seek before that.
 

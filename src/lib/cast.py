@@ -31,6 +31,8 @@ NS_RECEIVER = "urn:x-cast:com.google.cast.receiver"
 NS_MEDIA = "urn:x-cast:com.google.cast.media"
 SENDER = "sender-0"
 TIMEOUT = 10
+# Opening the media player can take much longer (a Google TV took over 10 s at times)
+LAUNCH_TIMEOUT = 25
 
 
 class CastError(Exception):
@@ -148,14 +150,16 @@ class _Connection:
         with self.lock:
             self.sock.sendall(data)
 
-    def request(self, namespace: str, destination: str, payload: dict) -> dict:
+    def request(
+        self, namespace: str, destination: str, payload: dict, timeout: float = TIMEOUT
+    ) -> dict:
         with self.lock:
             self.request_id += 1
             request_id = self.request_id
         event = threading.Event()
         self.waiting[request_id] = [event, None]
         self.send(namespace, destination, {**payload, "requestId": request_id})
-        if not event.wait(TIMEOUT):
+        if not event.wait(timeout):
             self.waiting.pop(request_id, None)
             raise CastError(f"{payload.get('type')} got no answer")
         reply = self.waiting.pop(request_id)[1]
@@ -296,6 +300,7 @@ class CastDevice:
                         NS_RECEIVER,
                         "receiver-0",
                         {"type": "LAUNCH", "appId": DEFAULT_MEDIA_RECEIVER},
+                        timeout=LAUNCH_TIMEOUT,
                     )
                     apps = status.get("status", {}).get("applications") or []
                     app = next(
