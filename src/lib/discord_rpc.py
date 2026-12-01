@@ -226,12 +226,25 @@ def disconnect() -> None:
     _submit(_disconnect)
 
 
+# Counts set_activity calls: a queued one replaced by a newer one is skipped, so
+# skipping through songs fast sends Discord the last one, not every one (it limits
+# how often the status may change)
+_activity_count = 0
+
+
+def _set_activity_if_newest(count: int, track, offset_ms: int) -> None:
+    if count == _activity_count:
+        _set_activity(track, offset_ms)
+
+
 def set_activity(track: Track | None = None, offset_ms: int = 0) -> None:
     """Set the Discord Rich Presence activity status in the background.
 
     See _set_activity for details; this never blocks the caller.
     """
-    _submit(_set_activity, track, offset_ms)
+    global _activity_count
+    _activity_count += 1
+    _submit(_set_activity_if_newest, _activity_count, track, offset_ms)
 
 
 if has_pypresence:

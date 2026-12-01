@@ -746,10 +746,16 @@ class HighTideWindow(Adw.ApplicationWindow):
         # Each its own: GTK doesn't announce an image's first file, so the small
         # card on the Lyrics and Queue tabs, bound to the other, missed the cover
         # of the first song after starting
+        # A cover of an earlier song still downloading mustn't replace this one's
+        if getattr(self, "small_image_canc", None):
+            self.small_image_canc.cancel()
+        self.small_image_canc = Gio.Cancellable.new()
         for image in (self.playing_track_image, self.sidebar_track_image):
-            threading.Thread(target=utils.add_image, args=(image, album)).start()
+            threading.Thread(
+                target=utils.add_image, args=(image, album, self.small_image_canc)
+            ).start()
 
-        threading.Thread(target=self.th_add_lyrics_to_page, args=()).start()
+        threading.Thread(target=self.th_add_lyrics_to_page, args=(track,)).start()
 
         self.control_bar_artist = track.artist
         self.update_slider()
@@ -1900,18 +1906,24 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.progress_bar.get_adjustment().set_value(fraction)
         self.previous_fraction = fraction
 
-    def th_add_lyrics_to_page(self):
+    def th_add_lyrics_to_page(self, track=None):
+        track = track or self.player_object.playing_track
         try:
-            lyrics = self.player_object.playing_track.lyrics()
-            if lyrics:
-                if lyrics.subtitles:
-                    GLib.idle_add(self.lyrics_widget.set_lyrics, lyrics.subtitles)
-                elif lyrics.text:
-                    GLib.idle_add(self.lyrics_widget.set_lyrics, lyrics.text)
-            else:
-                GLib.idle_add(self.lyrics_widget.clear)
+            lyrics = track.lyrics()
+            text = (lyrics.subtitles or lyrics.text) if lyrics else None
         except Exception:
-            GLib.idle_add(self.lyrics_widget.clear)
+            text = None
+        GLib.idle_add(self._show_lyrics, track, text)
+
+    def _show_lyrics(self, track, text) -> bool:
+        # Skipping fast, an earlier song's lyrics can come after this one's
+        if track is not self.player_object.playing_track:
+            return False
+        if text:
+            self.lyrics_widget.set_lyrics(text)
+        else:
+            self.lyrics_widget.clear()
+        return False
 
     def select_quality(self, pos):
         match pos:
