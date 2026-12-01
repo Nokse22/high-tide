@@ -292,6 +292,7 @@ class PlayerObject(GObject.GObject):
         self._remote_resume_at = 0.0
         # (position, until when) while the device is seeking there after play
         self._remote_resuming = None
+        self._remote_sent_from = 0.0
         self._remote_prepare_locks: dict[str, threading.Lock] = {}
 
     # False while playing on a device whose volume can't be read or set
@@ -2338,6 +2339,9 @@ class PlayerObject(GObject.GObject):
     def _play_remote(self, track: Track, position: float = 0, switching=False) -> None:
         self._remote_token += 1
         self._remote_resuming = None
+        # Where the song was when it was sent, for going back if the device can't
+        # get it (it may still report a position of its own)
+        self._remote_sent_from = position
         threading.Thread(
             target=self._remote_load,
             args=(self.renderer, track, position, self._remote_token, switching),
@@ -2446,12 +2450,13 @@ class PlayerObject(GObject.GObject):
 
     def _remote_failed(self, renderer, token, answered=False) -> bool:
         if token == self._remote_token:
-            self.playing = False
             if answered and not self._remote_reached(renderer):
                 # It refused the track without fetching it: often it couldn't
                 self._show_unreachable(renderer)
+                self.remote_position = self._remote_sent_from
             else:
                 utils.send_toast(_("Couldn't play on {}").format(renderer.name), 5)
+            self._back_to_this_computer(renderer, self.playing)
         return False
 
     def _remote_reached(self, renderer) -> bool:
@@ -2465,9 +2470,10 @@ class PlayerObject(GObject.GObject):
     def _remote_unreachable(self, renderer, token) -> bool:
         if token == self._remote_token:
             logger.warning(f"{renderer.name} fetched nothing from this computer")
-            self.playing = False
+            self.remote_position = self._remote_sent_from
             self._remote_command(renderer.stop)
             self._show_unreachable(renderer)
+            self._back_to_this_computer(renderer, self.playing)
         return False
 
     def _show_unreachable(self, renderer) -> None:
@@ -2585,19 +2591,18 @@ class PlayerObject(GObject.GObject):
             self._remote_resuming = None
         return position
 
-    def _remote_taken_over(self, renderer, token) -> bool:
-        """Leave the device to the other app: pause here at the same position"""
-        if token != self._remote_token:
-            return False
-        logger.info(f"{renderer.name} was taken over by another app")
+    def _back_to_this_computer(self, renderer, keep_playing: bool) -> None:
+        """Leave the device and continue here at the same position: playing when
+        a song couldn't be played there, paused when another app took it over"""
         position = self.remote_position
         self._remote_token += 1
         self._remote_resume_at = 0.0
+        self._remote_resuming = None
         self.renderer = None
         if isinstance(renderer, cast.CastDevice):
-            # Only this app's connection: the other app keeps playing
+            # Only this app's connection: another app keeps playing
             self._remote_command(renderer.close)
-        self.playing = False
+        self.playing = keep_playing
         self.emit("renderer-changed")
         self.volume_available = True
         self.emit("volume-changed", self.query_volume())
@@ -2605,6 +2610,13 @@ class PlayerObject(GObject.GObject):
             if self.playing_track.duration:
                 self.seek_after_sink_reload = position / self.playing_track.duration
             self.play_track(self.playing_track)
+
+    def _remote_taken_over(self, renderer, token) -> bool:
+        """Leave the device to the other app: pause here at the same position"""
+        if token != self._remote_token:
+            return False
+        logger.info(f"{renderer.name} was taken over by another app")
+        self._back_to_this_computer(renderer, False)
         utils.send_toast(_("{} is playing something else").format(renderer.name), 5)
         return False
 
