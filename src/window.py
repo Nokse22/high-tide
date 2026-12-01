@@ -311,6 +311,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.player_object.connect("update-slider", self.update_slider)
         self.player_object.connect("song-changed", self.on_song_changed)
         self.player_object.connect("renderer-changed", self.on_renderer_changed)
+        self.player_object.connect(
+            "remote-format-changed", lambda *_: self._set_device_quality_tooltip()
+        )
         self.player_object.connect("song-added-to-queue", self.on_song_added_to_queue)
         self.player_object.connect("next-songs-changed", self.on_next_songs_changed)
         self.player_object.connect("history-changed", self.on_history_changed)
@@ -1073,6 +1076,70 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         self.quality_label.set_label(quality_text)
         self.quality_label.set_visible(True)
+        self._set_device_quality_tooltip()
+
+    def _set_device_quality_tooltip(self) -> None:
+        """While playing on a device, the quality label's tooltip says what the
+        device gets the song in, and why when it isn't what TIDAL sent"""
+        self.quality_label.set_tooltip_text(self._device_quality_text())
+
+    def _device_quality_text(self) -> str | None:
+        player = self.player_object
+        renderer = player.renderer
+        sent = player.remote_sent
+        if not renderer or not sent or sent["track"] is not player.playing_track:
+            return None
+        audio_format = sent["format"]
+        name = renderer.name
+        kind = audio_format.extension.upper()
+
+        def khz(rate):
+            return f"{rate / 1000:g} kHz"
+
+        if kind == "MP3":
+            bitrate = sent.get("bitrate") or 320_000
+            details = f"{round(bitrate / 1000)} kbps"
+        else:
+            parts = []
+            if sent.get("depth"):
+                parts.append(f"{sent['depth']}-bit")
+            if sent.get("rate"):
+                parts.append(khz(sent["rate"]))
+            details = " / ".join(parts)
+        sent_text = f"{kind} ({details})" if details else kind
+
+        stream = player.stream
+        source_rate = getattr(stream, "sample_rate", None)
+        source_depth = getattr(stream, "bit_depth", None)
+        manifest = player.manifest
+        source_flac = (getattr(manifest, "codecs", "") or "").upper() == "FLAC"
+        # Only the rates it listed, and the song isn't at one of them
+        rates = audio_format.rates
+        limited = bool(rates and source_rate and source_rate not in rates)
+        numbers = [f"{r / 1000:g}" for r in rates]
+        if len(numbers) > 1:
+            numbers = [_("{} and {}").format(", ".join(numbers[:-1]), numbers[-1])]
+        listed = f"{numbers[0]} kHz" if numbers else ""
+
+        if kind == "MP3":
+            return _("{} plays neither FLAC nor WAV, so it gets {}").format(name, sent_text)
+        if kind == "WAV":
+            if limited:
+                return _(
+                    "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
+                ).format(name, listed, sent_text)
+            return _("{} doesn't play FLAC, so it gets {}").format(name, sent_text)
+        if limited:
+            return _("{} lists only {} for FLAC, so it gets {}").format(
+                name, listed, sent_text
+            )
+        if (
+            source_flac
+            and sent.get("rate") == source_rate
+            and (not source_depth or sent.get("depth") == source_depth)
+        ):
+            return _("{} gets the same {}").format(name, sent_text)
+        return _("{} gets it as {}").format(name, sent_text)
 
     def update_controls(self, *args):
         """Update playback control button states based on player status"""
@@ -1677,6 +1744,7 @@ class HighTideWindow(Adw.ApplicationWindow):
     def on_renderer_changed(self, *args):
         renderer = self.player_object.renderer
         self._set_volume_steps()
+        self._set_device_quality_tooltip()
         if renderer:
             self.output_button.add_css_class("accent")
             self.output_button.set_tooltip_text(_("Playing on {}").format(renderer.name))

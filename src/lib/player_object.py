@@ -102,6 +102,8 @@ class PlayerObject(GObject.GObject):
         "buffering": (GObject.SignalFlags.RUN_FIRST, None, (int,)),
         # Playing moved to another device or back here, see set_renderer
         "renderer-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
+        # What the device gets the playing song in is known (remote_sent)
+        "remote-format-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(
@@ -121,6 +123,12 @@ class PlayerObject(GObject.GObject):
 
         # The DLNA device playing instead of this computer, see set_renderer
         self.renderer: dlna.Renderer | cast.CastDevice | None = None
+        # What the device got the playing song in: the track, the AudioFormat and
+        # dlna.file_details() of the file sent
+        self.remote_sent: dict | None = None
+        # TIDAL's stream info of songs got ready for a device, by track id, so the
+        # quality label shows the song on the device
+        self._remote_streams: dict = {}
 
         Gst.init(None)
 
@@ -2227,6 +2235,7 @@ class PlayerObject(GObject.GObject):
             shutil.rmtree(Path(utils.CACHE_DIR, "dlna"), ignore_errors=True)
             self._media_server = dlna.MediaServer()
         self.renderer = renderer
+        self.remote_sent = None
         logger.info(f"Playing on {renderer.name if renderer else 'this computer'}")
         self.emit("renderer-changed")
         if renderer:
@@ -2310,6 +2319,16 @@ class PlayerObject(GObject.GObject):
             path = self._prepare_remote_file(track, audio_format)
             if token != self._remote_token:
                 return
+            sent = {"track": track, "format": audio_format, **dlna.file_details(path)}
+            stream = self._remote_streams.pop(str(track.id), None)
+            if stream is None:
+                try:
+                    stream = utils.get_stream(track)
+                except Exception:
+                    logger.warning(f"Couldn't get the stream info of {track.id}")
+            if stream is not None:
+                sent["stream"] = stream
+                sent["manifest"] = stream.get_stream_manifest()
             url = self._media_server.add(
                 path, audio_format.mime, renderer.host, audio_format.extension
             )
@@ -2333,7 +2352,9 @@ class PlayerObject(GObject.GObject):
             answered = isinstance(e, (dlna.Refused, cast.Refused))
             GLib.idle_add(self._remote_failed, renderer, token, answered)
             return
-        GLib.idle_add(self._remote_started, renderer, track, position, token, switching)
+        GLib.idle_add(
+            self._remote_started, renderer, track, position, token, switching, sent
+        )
 
     def _remote_cover_url(self, renderer, track) -> str | None:
         """The album cover's address for the device, which can't open files here"""
@@ -2349,9 +2370,16 @@ class PlayerObject(GObject.GObject):
             return None
         return self._media_server.add_cover(Path(cover), renderer.host)
 
-    def _remote_started(self, renderer, track, position, token, switching) -> bool:
+    def _remote_started(
+        self, renderer, track, position, token, switching, sent=None
+    ) -> bool:
         if token != self._remote_token:
             return False
+        self.remote_sent = sent
+        if sent and not (switching and track is self.playing_track):
+            # What the quality label shows: this song, not the last one played here
+            self.stream, self.manifest = sent.get("stream"), sent.get("manifest")
+        self.emit("remote-format-changed")
         self.remote_position = position
         self.remote_duration = float(track.duration or 0)
         if not self.playing and position > 1:
@@ -2558,6 +2586,7 @@ class PlayerObject(GObject.GObject):
                 source = cached.as_uri()
             else:
                 stream = utils.get_stream(track)
+                self._remote_streams[str(track.id)] = stream
                 if stream.manifest_mime_type == ManifestMimeType.MPD:
                     manifest_path = path.with_suffix(".mpd")
                     manifest_path.write_text(stream.get_manifest_data())
