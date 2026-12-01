@@ -290,6 +290,8 @@ class PlayerObject(GObject.GObject):
         self._remote_volume_sending = False
         # Where to continue when play is pressed, after switching to it while paused
         self._remote_resume_at = 0.0
+        # (position, until when) while the device is seeking there after play
+        self._remote_resuming = None
         self._remote_prepare_locks: dict[str, threading.Lock] = {}
 
     # False while playing on a device whose volume can't be read or set
@@ -846,6 +848,9 @@ class PlayerObject(GObject.GObject):
             renderer = self.renderer
             resume_at = self._remote_resume_at
             self._remote_resume_at = 0.0
+            if resume_at:
+                # The slider stays there until the device gets there
+                self._remote_resuming = (resume_at, time.monotonic() + 15)
 
             def resume():
                 renderer.play()
@@ -2190,6 +2195,7 @@ class PlayerObject(GObject.GObject):
         position = min(position, max(duration - Gst.SECOND, 0))
         if self.renderer:
             self.remote_position = position / Gst.SECOND
+            self._remote_resuming = None
             if self._remote_resume_at:
                 self._remote_resume_at = self.remote_position
             else:
@@ -2237,6 +2243,8 @@ class PlayerObject(GObject.GObject):
             self._media_server = dlna.MediaServer()
         self.renderer = renderer
         self.remote_sent = None
+        # Until the device has the song, the slider stays where the song is here
+        self.remote_position = position
         logger.info(f"Playing on {renderer.name if renderer else 'this computer'}")
         self.emit("renderer-changed")
         if renderer:
@@ -2329,6 +2337,7 @@ class PlayerObject(GObject.GObject):
 
     def _play_remote(self, track: Track, position: float = 0, switching=False) -> None:
         self._remote_token += 1
+        self._remote_resuming = None
         threading.Thread(
             target=self._remote_load,
             args=(self.renderer, track, position, self._remote_token, switching),
@@ -2485,6 +2494,9 @@ class PlayerObject(GObject.GObject):
         # When the device was told to play this track, to check it fetched it
         play_sent_at = self._remote_loaded_at if self.playing else None
         reach_checked = False
+        # Asking for its volume again when the first answer failed (the slider is
+        # off until then): Kodi sometimes drops a request right after a switch
+        volume_tries, volume_tried_at = 0, time.monotonic()
         while token == self._remote_token:
             try:
                 position, duration = renderer.get_position()
@@ -2495,7 +2507,28 @@ class PlayerObject(GObject.GObject):
                 continue
             if token != self._remote_token:
                 return
-            if self.volume_available:
+            if (
+                not self.volume_available
+                and volume_tries < 5
+                and time.monotonic() - volume_tried_at > 3
+            ):
+                volume_tries += 1
+                volume_tried_at = time.monotonic()
+                try:
+                    volume = renderer.get_volume()
+                except Exception as e:
+                    logger.debug(f"Still no volume from {renderer.name}: {e}")
+                else:
+                    if volume is not None:
+                        logger.info(f"Got the volume of {renderer.name} after all")
+                        GLib.idle_add(
+                            self._on_remote_volume,
+                            renderer,
+                            volume,
+                            time.monotonic(),
+                            True,
+                        )
+            elif self.volume_available:
                 # Follows changes made on the device itself or by another app
                 read_at = time.monotonic()
                 try:
@@ -2523,9 +2556,10 @@ class PlayerObject(GObject.GObject):
             ):
                 logger.info(f"{renderer.name} started by itself, pausing it")
                 self._remote_command(renderer.pause)
-            if state in ("PLAYING", "PAUSED_PLAYBACK"):
+            ours = renderer.plays_ours() if hasattr(renderer, "plays_ours") else True
+            if state in ("PLAYING", "PAUSED_PLAYBACK") and ours:
                 was_playing = was_playing or state == "PLAYING"
-                self.remote_position = position
+                self.remote_position = self._shown_remote_position(position)
                 if duration:
                     self.remote_duration = duration
             elif state in ("STOPPED", "NO_MEDIA_PRESENT") and was_playing:
@@ -2537,6 +2571,19 @@ class PlayerObject(GObject.GObject):
                         GLib.idle_add(self._remote_ended, token)
                     return
             time.sleep(1)
+
+    def _shown_remote_position(self, position: float) -> float:
+        """Where the slider is while on a device: switched to it while paused, the
+        device starts the song at 0 and only gets to where it was paused once
+        play is pressed, so until then the slider stays where it was paused"""
+        if self._remote_resume_at and not self.playing:
+            return self._remote_resume_at
+        if self._remote_resuming:
+            target, until = self._remote_resuming
+            if position < target - 2 and time.monotonic() < until:
+                return target
+            self._remote_resuming = None
+        return position
 
     def _remote_taken_over(self, renderer, token) -> bool:
         """Leave the device to the other app: pause here at the same position"""
