@@ -2117,6 +2117,30 @@ def th_play_track(track_id: str) -> None:
     GLib.idle_add(player_object.play_this, [track])
 
 
+def format_date(date) -> str:
+    """A date as the system's region settings write it (LC_TIME), like the rest
+    of the desktop: 21.06.2026, 21/06/2026, 06/21/2026..., always with the whole
+    year. Without any region settings (the C locale, whose own format is
+    06/21/26), year first."""
+    import locale
+
+    try:
+        region = locale.setlocale(locale.LC_TIME)
+    except locale.Error:
+        region = "C"
+    if region in ("C", "POSIX") or region.startswith("C."):
+        return date.strftime("%Y-%m-%d")
+    try:
+        # The region's order and separators, with the whole year: en_GB writes
+        # 01/06/75, which could be any century for an album
+        pattern = locale.nl_langinfo(locale.D_FMT).replace("%y", "%Y")
+    except (AttributeError, locale.Error):
+        pattern = "%x"
+    return GLib.DateTime.new_local(date.year, date.month, date.day, 0, 0, 0).format(
+        pattern
+    )
+
+
 def pretty_duration(secs: int | None) -> str:
     """Format a duration in seconds to a human-readable string.
 
