@@ -1973,8 +1973,6 @@ class PlayerObject(GObject.GObject):
         self._play_order.extend(tracks)
         if self.shuffle:
             self._shuffled_tracks_to_play.extend(tracks)
-        self.can_go_next = len(self.tracks_to_play) > 0
-        self.notify("can-go-next")
         self.emit("next-songs-changed")
         self._on_upcoming_changed()
 
