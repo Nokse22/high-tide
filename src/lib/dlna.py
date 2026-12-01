@@ -725,12 +725,23 @@ def copy_flac(source_uri: str, destination: Path) -> bool:
     return False
 
 
-def prepare(source_uri: str, destination: Path, audio_format: AudioFormat = FLAC) -> None:
+class Cancelled(Exception):
+    """Getting a track ready stopped: another one was asked for meanwhile"""
+
+
+def prepare(
+    source_uri: str,
+    destination: Path,
+    audio_format: AudioFormat = FLAC,
+    cancelled=None,
+) -> None:
     """Decode a track (a DASH manifest, stream address or file) into a file the
     device plays: FLAC, lossless and what nearly every DLNA device plays, unless
     the device said it doesn't (Renderer.audio_format). A FLAC song from the music
     cache going to a DLNA device as FLAC at any rate is copied out instead
-    (copy_flac, AudioFormat.copy)."""
+    (copy_flac, AudioFormat.copy). cancelled: checked a few times a second; when
+    it says so, the work stops (a song not in the cache is downloaded whole) and
+    Cancelled is raised."""
     from gi.repository import Gst
 
     if (
@@ -764,12 +775,24 @@ def prepare(source_uri: str, destination: Path, audio_format: AudioFormat = FLAC
     decode.connect("pad-added", on_pad_added)
     pipeline.set_state(Gst.State.PLAYING)
     bus = pipeline.get_bus()
+    end = time.monotonic() + 10 * 60
+    stopped = False
+    message = None
     try:
-        message = bus.timed_pop_filtered(
-            10 * 60 * Gst.SECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR
-        )
+        while time.monotonic() < end:
+            message = bus.timed_pop_filtered(
+                200 * Gst.MSECOND, Gst.MessageType.EOS | Gst.MessageType.ERROR
+            )
+            if message is not None:
+                break
+            if cancelled is not None and cancelled():
+                stopped = True
+                break
     finally:
         pipeline.set_state(Gst.State.NULL)
+    if stopped:
+        tmp.unlink(missing_ok=True)
+        raise Cancelled(destination.name)
     if not message or message.type == Gst.MessageType.ERROR:
         tmp.unlink(missing_ok=True)
         error = message.parse_error()[0].message if message else "timed out"
