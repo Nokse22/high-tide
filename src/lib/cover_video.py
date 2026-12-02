@@ -37,7 +37,21 @@ PLAY_FLAG_VIDEO = 1 << 0
 
 class CoverVideo:
     def __init__(self) -> None:
+        self.loop = True
+        self.playing = False
+        self.has_file = False
+        self.uri = None
+        self.paintable = None
+        self.playbin = None
         sink = Gst.ElementFactory.make("gtk4paintablesink", None)
+        # Packaged outside Flatpak it can be missing (#524): still covers then
+        self.available = sink is not None
+        if not self.available:
+            logger.warning(
+                "Moving covers are off: GStreamer's GTK 4 plugin (gtk4paintablesink) "
+                "isn't installed"
+            )
+            return
         self.paintable = sink.get_property("paintable")
         video_sink = sink
         if self.paintable.get_property("gl-context") is not None:
@@ -49,10 +63,6 @@ class CoverVideo:
         self.playbin = Gst.ElementFactory.make("playbin", "cover-video")
         self.playbin.set_property("video-sink", video_sink)
         self.playbin.set_property("flags", PLAY_FLAG_VIDEO)
-        self.loop = True
-        self.playing = False
-        self.has_file = False
-        self.uri = None
         bus = self.playbin.get_bus()
         bus.add_signal_watch()
         bus.connect("message::eos", self._on_eos)
@@ -73,6 +83,8 @@ class CoverVideo:
         self.loop = loop
 
     def set_filename(self, path: str) -> None:
+        if not self.available:
+            return
         self.playbin.set_state(Gst.State.NULL)
         self.uri = Gst.filename_to_uri(path)
         self.playbin.set_property("uri", self.uri)
@@ -102,4 +114,5 @@ class CoverVideo:
     def clear(self) -> None:
         self.playing = False
         self.has_file = False
-        self.playbin.set_state(Gst.State.NULL)
+        if self.available:
+            self.playbin.set_state(Gst.State.NULL)

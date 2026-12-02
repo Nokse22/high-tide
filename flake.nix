@@ -51,6 +51,7 @@
           gst-plugins-base
           gst-plugins-good
           gst-plugins-bad
+          gst-plugins-rs # gtk4paintablesink, for moving covers
           libsecret
         ]);
 

@@ -417,7 +417,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         # Waits before loading a new album's moving cover (_show_cover)
         self.video_cover_timer = 0
 
-        self.video_covers_enabled = self.settings.get_boolean("video-covers")
+        self.video_covers_enabled = (
+            self.settings.get_boolean("video-covers") and self.videoplayer.available
+        )
         self.in_background = False
         # Album whose moving cover waits for the window to be in front again
         self.video_cover_pending = None
@@ -2077,7 +2079,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def change_video_covers_enabled(self, state):
         if self.settings.get_boolean("video-covers") != state:
-            self.video_covers_enabled = state
+            self.video_covers_enabled = state and self.videoplayer.available
             self.settings.set_boolean("video-covers", state)
 
             album = self.player_object.song_album
