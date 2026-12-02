@@ -178,18 +178,23 @@ class HTQueueWidget(Gtk.Box):
         """Let a queued or next song row be dragged to another place in the same
         list, by the whole row or by its handle"""
         source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
-        source.connect("prepare", self._on_drag_prepare, row)
-        source.connect("drag-begin", self._on_drag_begin, row)
-        source.connect("drag-end", self._on_drag_end)
+        # Kept with the row's own connections, so they go when the row does
+        row.signals += [
+            (source, source.connect("prepare", self._on_drag_prepare, row)),
+            (source, source.connect("drag-begin", self._on_drag_begin, row)),
+            (source, source.connect("drag-end", self._on_drag_end)),
+        ]
         if self.drag_whole_rows:
             row.add_controller(source)
         else:
             row.add_drag_handle().add_controller(source)
 
         target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
-        target.connect("motion", self._on_drop_motion, row)
-        target.connect("leave", self._on_drop_leave, row)
-        target.connect("drop", self._on_drop, row)
+        row.signals += [
+            (target, target.connect("motion", self._on_drop_motion, row)),
+            (target, target.connect("leave", self._on_drop_leave, row)),
+            (target, target.connect("drop", self._on_drop, row)),
+        ]
         row.add_controller(target)
 
     def _on_drag_prepare(self, source, x, y, row):
@@ -330,6 +335,18 @@ class HTQueueWidget(Gtk.Box):
         handler = clock.connect("after-paint", after_paint)
         self.queue_draw()
 
+    @staticmethod
+    def _clear(list_box) -> None:
+        """Remove the rows of a list and let them go. A row follows the player
+        (song changes, play and pause) until it's disconnected: the rows of every
+        earlier rebuild stayed alive and kept doing that, slowing each song change
+        a little more"""
+        row = list_box.get_row_at_index(0)
+        while row:
+            row.disconnect_all()
+            list_box.remove(row)
+            row = list_box.get_row_at_index(0)
+
     def update_all(self, player) -> None:
         """Updates played songs, queue and next songs"""
         self.update_played_songs(player)
@@ -340,11 +357,7 @@ class HTQueueWidget(Gtk.Box):
     def update_played_songs(self, player) -> None:
         """Updates played songs"""
         self._drop_focus_inside()
-        child = self.played_songs_list.get_row_at_index(0)
-        while child:
-            self.played_songs_list.remove(child)
-            del child
-            child = self.played_songs_list.get_row_at_index(0)
+        self._clear(self.played_songs_list)
 
         if len(player.played_songs) > 0:
             self.played_songs_box.set_visible(True)
@@ -360,11 +373,7 @@ class HTQueueWidget(Gtk.Box):
     def update_playing_song(self, player) -> None:
         """Updates the playing song"""
         self._drop_focus_inside()
-        child = self.playing_song_list.get_row_at_index(0)
-        while child:
-            child.disconnect_all()
-            self.playing_song_list.remove(child)
-            child = self.playing_song_list.get_row_at_index(0)
+        self._clear(self.playing_song_list)
 
         track = player.playing_track
         self.playing_song_box.set_visible(track is not None)
@@ -377,11 +386,7 @@ class HTQueueWidget(Gtk.Box):
     def update_queue(self, player) -> None:
         """Updates the queue"""
         self._drop_focus_inside()
-        child = self.queued_songs_list.get_row_at_index(0)
-        while child:
-            self.queued_songs_list.remove(child)
-            del child
-            child = self.queued_songs_list.get_row_at_index(0)
+        self._clear(self.queued_songs_list)
 
         if len(player.queue) > 0:
             self.queued_songs_box.set_visible(True)
@@ -399,11 +404,7 @@ class HTQueueWidget(Gtk.Box):
     def update_next_songs(self, player) -> None:
         """Updates next songs"""
         self._drop_focus_inside()
-        child = self.next_songs_list.get_row_at_index(0)
-        while child:
-            self.next_songs_list.remove(child)
-            del child
-            child = self.next_songs_list.get_row_at_index(0)
+        self._clear(self.next_songs_list)
 
         if len(player.tracks_to_play) > 0:
             self.next_songs_box.set_visible(True)
