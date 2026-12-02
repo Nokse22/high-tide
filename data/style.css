@@ -246,6 +246,15 @@ window.background-blur {
   backdrop-filter: blur(24px);
 }
 
+/* "Blur menus and dialogs too": menus blur what's behind them (they're windows of their
+   own, so the desktop blurs it), dialogs like the settings blur the app behind them
+   (GTK does it). Their see-through colours are set with the window's. */
+window.background-blur.blur-everything popover > contents,
+window.background-blur.blur-everything popover > arrow,
+window.background-blur.blur-everything dialog sheet {
+  backdrop-filter: blur(24px);
+}
+
 /* The main menu's follow system / light / dark buttons (utils.style_switcher): round
    pictures of the sea, for a thing called High Tide. Follow system is split day and night,
    light has the sun, dark the moon. The chosen one is ringed in the accent colour. */

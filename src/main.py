@@ -197,6 +197,15 @@ class HighTideApplication(Adw.Application):
                 "active", see_through_row, "sensitive",
                 GObject.BindingFlags.SYNC_CREATE,
             )
+            blur_everything_row = builder.get_object("_blur_everything_row")
+            self.settings.bind(
+                "blur-everything", blur_everything_row, "active",
+                Gio.SettingsBindFlags.DEFAULT,
+            )
+            blur_row.bind_property(
+                "active", blur_everything_row, "sensitive",
+                GObject.BindingFlags.SYNC_CREATE,
+            )
             see_through = builder.get_object("_see_through_scale")
             see_through.set_value(self.settings.get_double("background-see-through"))
             self._see_through_show = 0

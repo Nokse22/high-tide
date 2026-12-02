@@ -145,6 +145,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             lambda s, k: self.set_see_through(s.get_double(k)),
         )
         self.settings.connect("changed::background-blur", self._apply_background_blur)
+        self.settings.connect("changed::blur-everything", self._apply_background_blur)
         self._apply_background_blur()
         # GTK can leave the tops of letters on screen when text changes (GTK issue
         # 8340). A background one shade off on every label and text field makes it
@@ -477,16 +478,32 @@ class HighTideWindow(Adw.ApplicationWindow):
             "--window-bg-color": ("window_bg_color", window),
             "--sidebar-bg-color": ("sidebar_bg_color", 0),
             "--secondary-sidebar-bg-color": ("secondary_sidebar_bg_color", 0),
+            # The theme's own colours for them while the window isn't focused
+            "--sidebar-backdrop-color": ("sidebar_backdrop_color", 0),
+            "--secondary-sidebar-backdrop-color": ("secondary_sidebar_backdrop_color", 0),
             "--headerbar-bg-color": ("headerbar_bg_color", layer),
             "--headerbar-backdrop-color": ("headerbar_backdrop_color", layer),
             "--view-bg-color": ("view_bg_color", layer),
         }
-        lines = [
-            f"  {variable}: alpha(@{named}, {alpha:.3f});"
-            for variable, (named, alpha) in colours.items()
-        ]
+        # "Blur menus and dialogs too": they're as see-through as the window,
+        # and boxes (the settings' groups, the small player over the lyrics) take
+        # the share header bars and lists take
+        everything = {
+            "--popover-bg-color": ("popover_bg_color", window),
+            "--dialog-bg-color": ("dialog_bg_color", window),
+            "--card-bg-color": ("card_bg_color", layer),
+        }
+
+        def rule(selector, variables):
+            lines = [
+                f"  {variable}: alpha(@{named}, {alpha:.3f});"
+                for variable, (named, alpha) in variables.items()
+            ]
+            return selector + " {\n" + "\n".join(lines) + "\n}\n"
+
         self.see_through_css.load_from_string(
-            "window.background-blur {\n" + "\n".join(lines) + "\n}\n"
+            rule("window.background-blur", colours)
+            + rule("window.background-blur.blur-everything", everything)
         )
 
     def _apply_background_blur(self, *args) -> None:
@@ -494,6 +511,10 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.add_css_class("background-blur")
         else:
             self.remove_css_class("background-blur")
+        if self.settings.get_boolean("blur-everything"):
+            self.add_css_class("blur-everything")
+        else:
+            self.remove_css_class("blur-everything")
 
     @Gtk.Template.Callback("copy_secret_service_override_command")
     def copy_secret_service_override_command (self, *args):
