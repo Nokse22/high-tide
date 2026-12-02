@@ -224,6 +224,9 @@ class PlayerObject(GObject.GObject):
         # played from: switching albums doesn't clear it. Back goes through it.
         self.played_songs: List[Track] = []
         self.playing_track: Track | None = None
+        # The song asked for that hasn't loaded yet: playing_track only changes
+        # to it once it has
+        self._asked_track: Track | None = None
         self.song_album: Album | None = None
         self.duration = self.query_duration()
         self.manifest: Any | None = None
@@ -651,6 +654,8 @@ class PlayerObject(GObject.GObject):
         else:
             self.playing_track = self.next_track
             self.next_track = None
+        if self.playing_track is self._asked_track:
+            self._asked_track = None
         self.song_album = self.playing_track.album
         self.playing_from_queue = self.playing_track is self._last_queued_track
         self.can_go_prev = self._can_go_back()
@@ -975,6 +980,8 @@ class PlayerObject(GObject.GObject):
             track: The Track object to play
             gapless: Whether to enqueue the track for gapless playback
         """
+        if not gapless:
+            self._asked_track = track
         if self.renderer:
             # Only this computer plays tracks gaplessly, from about-to-finish
             if not gapless:
@@ -1045,6 +1052,12 @@ class PlayerObject(GObject.GObject):
             logger.exception("Error getting track URL")
             if gapless:
                 GLib.idle_add(self._on_gapless_load_failed, track)
+            else:
+                GLib.idle_add(self._on_load_failed, track)
+
+    def _on_load_failed(self, track: Track) -> None:
+        if self._asked_track is track:
+            self._asked_track = None
 
     def _on_gapless_load_failed(self, track: Track) -> None:
         self.loading_gapless = False
@@ -1985,13 +1998,16 @@ class PlayerObject(GObject.GObject):
         self.queue[0:0] = queued
         if playing and queued:
             first = self.queue.pop(0)
-            if self.playing_track is not None:
+            # At start the list's song was only just asked for and hasn't loaded:
+            # it's the one that comes after the queue
+            current = self._asked_track or self.playing_track
+            if current is not None:
                 track_list = (
                     self._shuffled_tracks_to_play
                     if self.shuffle
                     else self._tracks_to_play
                 )
-                track_list.insert(0, self.playing_track)
+                track_list.insert(0, current)
             self._last_queued_track = first
             self.play_track(first)
         self._on_upcoming_changed()
