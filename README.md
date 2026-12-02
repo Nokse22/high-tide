@@ -45,6 +45,14 @@ High Tide is made for GNOME and just as at home on a phone. It plays your music 
 <a href='https://flathub.org/apps/io.github.nokse22.high-tide'><img height='80' alt='Download on Flathub' src='https://dl.flathub.org/assets/badges/flathub-badge-en.png'/></a>
 </details>
 
+### 🦎 openSUSE
+
+High Tide is in the official openSUSE Tumbleweed repository:
+
+```sh
+sudo zypper install high-tide
+```
+
 ### 📦 From latest build
 
 Go to the [Actions page](https://github.com/Nokse22/high-tide/actions), click on the latest working build and download the Artifact for your architecture.
