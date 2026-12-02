@@ -99,6 +99,28 @@
   </screenshots>
 
   <releases>
+    <release version="1.14.0" date="2026-12-02">
+      <description translate="no">
+        <p>An option to blur menus and dialogs too, when blur is on</p>
+        <p>Clicking a song you already played in the queue goes back to it</p>
+        <p>Dates follow your system's region settings</p>
+        <p>The quality label's tooltip says what a device gets the song in</p>
+        <p>Songs from the music cache start without waiting for TIDAL, and downloaded songs are ready for DLNA devices almost at once</p>
+        <p>When a song can't be played on a device, playback goes back to this computer</p>
+        <p>New screenshots</p>
+        <p>Fix the window never loading without GStreamer's GTK 4 plugin. Moving covers stay still then</p>
+        <p>Fix clicks doing nothing after hovering the volume button with a menu like Play On open</p>
+        <p>Fix the app slowing down with each song while the queue panel is open</p>
+        <p>Fix the volume on devices lagging behind the slider and jumping on the first change</p>
+        <p>Fix glitches right after switching to a device, and seeking on a device jumping around while dragging</p>
+        <p>Fix Play On sometimes missing a DLNA device</p>
+        <p>Fix autoplay not carrying on after the finished song is played again</p>
+        <p>Fix the album skipping a song after a restart while a queued song was playing</p>
+        <p>Fix the history and next songs getting muddled by fast presses and skipping</p>
+        <p>Fix the side panels turning solid with blur on when the window isn't focused</p>
+        <p>Fix leftover specks of old text in labels and text fields</p>
+      </description>
+    </release>
     <release version="1.13.0" date="2026-11-30">
       <description translate="no">
         <p>Offline playback for albums and playlists</p>
