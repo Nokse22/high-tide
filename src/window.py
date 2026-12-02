@@ -477,6 +477,9 @@ class HighTideWindow(Adw.ApplicationWindow):
             "--window-bg-color": ("window_bg_color", window),
             "--sidebar-bg-color": ("sidebar_bg_color", 0),
             "--secondary-sidebar-bg-color": ("secondary_sidebar_bg_color", 0),
+            # The theme's own colours for them while the window isn't focused
+            "--sidebar-backdrop-color": ("sidebar_backdrop_color", 0),
+            "--secondary-sidebar-backdrop-color": ("secondary_sidebar_backdrop_color", 0),
             "--headerbar-bg-color": ("headerbar_bg_color", layer),
             "--headerbar-backdrop-color": ("headerbar_backdrop_color", layer),
             "--view-bg-color": ("view_bg_color", layer),
