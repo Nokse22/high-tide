@@ -764,9 +764,10 @@ class PlayerObject(GObject.GObject):
             source: What a list of tracks was played from (Album, Playlist, Mix,
                 Artist), for the plays reported to TIDAL
         """
-        # What the playing song was played from, before it changes to this list
-        if self.playing_track is not None:
-            self._remember_source(self.playing_track)
+        # What the current song was played from, before it changes to this list
+        current = self._current_track()
+        if current is not None:
+            self._remember_source(current)
         self.current_mix_album_playlist = thing
         self.play_source = source if source is not None else thing
         self._autoplay_sources = {}
@@ -796,9 +797,11 @@ class PlayerObject(GObject.GObject):
             else:
                 self._tracks_to_play = tracks[index + 1 :]
             self.tracks_to_play = self._tracks_to_play
-            # The song that was playing goes to the history, so Back returns to it
-            if self.playing_track is not None:
-                self._add_to_history(self.playing_track)
+            # The song that was playing goes to the history, so Back returns to it.
+            # Not the clicked song itself (a double-click, or clicking it again):
+            # Back would only replay it
+            if current is not None and current is not track:
+                self._add_to_history(current)
             # These songs are now played from this list
             for listed in tracks:
                 listed.__dict__.pop("_ht_source", None)
@@ -1527,7 +1530,12 @@ class PlayerObject(GObject.GObject):
             playbin: required by Gst
         """
         # playbin is need as arg but we access it later over self
-        if self.gapless_enabled and self.use_about_to_finish and self._has_next_track():
+        if self._loading_another():
+            # Another song was asked for and replaces this one once it has loaded
+            logger.info("Ignoring about to finish event: another song is loading")
+        elif (
+            self.gapless_enabled and self.use_about_to_finish and self._has_next_track()
+        ):
             # The current track can reach EOS soon after this signal, and then
             # a uri set later is ignored, so set it now if it's ready
             self._set_prefetched_uri()
@@ -1630,6 +1638,8 @@ class PlayerObject(GObject.GObject):
             skip: The user asked for the next track, so repeating one track
                 doesn't apply: it's only for when the track ends
         """
+        if gapless and self._loading_another():
+            return
         repeat_song = self._repeat_type == RepeatType.SONG and not skip
         if skip and self._repeat_type == RepeatType.SONG and self.next_track:
             if self.playing_track and self.next_track.id == self.playing_track.id:
@@ -1796,30 +1806,52 @@ class PlayerObject(GObject.GObject):
         """What the playing track was played from: an Album, Playlist, Mix or
         Artist, or something else (a track or a list) when it was played on its own
         or from the queue"""
-        track = self.playing_track
+        return self._source_of(self.playing_track)
+
+    def _source_of(self, track: Track | None):
+        """What the playing track, or the one asked for and still loading, is
+        played from"""
         if track is not None and "_ht_source" in track.__dict__:
             # Back or the history went to a song played from something else, it
             # was added to the end from somewhere else (add_to_end), or it was
             # queued from a list or on its own from its album (_queued)
             source = track.__dict__["_ht_source"]
             return track if source is None else source
-        if self.playing_from_queue:
-            return self.playing_track
-        return self.play_source
+        if track is self.playing_track:
+            return self.playing_track if self.playing_from_queue else self.play_source
+        # Not started yet: set_track hasn't made the radio autoplay added its source
+        autoplay_source = self._autoplay_sources.get(track.id) if track else None
+        return self.play_source if autoplay_source is None else autoplay_source
+
+    def _current_track(self) -> Track | None:
+        """The song the history and the next songs count as the current one: the
+        one asked for while it loads, else the playing one. playing_track only
+        changes once a song has loaded, so Next, Back or a click during that time
+        took the old song as the current one again: it went to the history twice,
+        or the song asked for was lost. They now act as if it had already started"""
+        return self._asked_track or self.playing_track
+
+    def _loading_another(self) -> bool:
+        """Whether a song other than the playing one was asked for and is loading"""
+        return (
+            self._asked_track is not None
+            and self._asked_track is not self.playing_track
+        )
 
     def _remember_source(self, track: Track) -> None:
-        """Keep what the playing track is played from on it, for when Back or the
+        """Keep what the current track is played from on it, for when Back or the
         history plays it again (None: on its own or from the queue)"""
-        if track is not self.playing_track:
+        if track is not self._current_track():
             return
-        source = self.get_playing_source()
+        source = self._source_of(track)
         track.__dict__["_ht_source"] = None if source is track else source
 
     def _leave_playing_track(self) -> None:
-        """The playing song is about to be replaced by another: it joins the
+        """The current song is about to be replaced by another: it joins the
         history"""
-        if self.playing_track is not None:
-            self._add_to_history(self.playing_track)
+        current = self._current_track()
+        if current is not None:
+            self._add_to_history(current)
 
     def _add_to_history(self, track: Track) -> None:
         """Add a played song to the end of the history, keeping the last
@@ -1841,8 +1873,9 @@ class PlayerObject(GObject.GObject):
 
     def play_previous(self):
         """Play the previous track or restart current track if near beginning."""
-        # if not in the first 2 seconds of the track restart song
-        if self.query_position() > 2 * Gst.SECOND:
+        # if not in the first 2 seconds of the track restart song (a song still
+        # loading hasn't started: the position is the old song's)
+        if not self._loading_another() and self.query_position() > 2 * Gst.SECOND:
             self.seek(0)
             self.can_go_prev = self._can_go_back()
             # only notify when can't go to previous
@@ -1856,12 +1889,13 @@ class PlayerObject(GObject.GObject):
         if not self.played_songs:
             return
         track = self.played_songs.pop()
-        if self.playing_track:
-            self._remember_source(self.playing_track)
+        current = self._current_track()
+        if current:
+            self._remember_source(current)
             track_list = (
                 self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
             )
-            track_list.insert(0, self.playing_track)
+            track_list.insert(0, current)
         self.play_track(track)
 
     def _can_go_back(self) -> bool:
@@ -1878,8 +1912,7 @@ class PlayerObject(GObject.GObject):
         if not 0 <= index < len(track_list):
             return
         # The skipped songs weren't played: they don't go to the history
-        if self.playing_track:
-            self._add_to_history(self.playing_track)
+        self._leave_playing_track()
         track = track_list[index]
         del track_list[: index + 1]
         # Clicking a song plays it, also when paused
@@ -1890,8 +1923,7 @@ class PlayerObject(GObject.GObject):
         """Play a queued track now, the rest of the queue stays as it is"""
         if not 0 <= index < len(self.queue):
             return
-        if self.playing_track:
-            self._add_to_history(self.playing_track)
+        self._leave_playing_track()
         track = self.queue.pop(index)
         self._last_queued_track = track
         self.playing = True
@@ -1918,9 +1950,10 @@ class PlayerObject(GObject.GObject):
         track = self.played_songs[index]
         again = self.played_songs[index + 1 :]
         del self.played_songs[index:]
-        if self.playing_track:
-            self._remember_source(self.playing_track)
-            again.append(self.playing_track)
+        current = self._current_track()
+        if current:
+            self._remember_source(current)
+            again.append(current)
         track_list = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
         )
@@ -2000,7 +2033,7 @@ class PlayerObject(GObject.GObject):
             first = self.queue.pop(0)
             # At start the list's song was only just asked for and hasn't loaded:
             # it's the one that comes after the queue
-            current = self._asked_track or self.playing_track
+            current = self._current_track()
             if current is not None:
                 track_list = (
                     self._shuffled_tracks_to_play
