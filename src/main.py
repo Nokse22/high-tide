@@ -259,9 +259,14 @@ class HighTideApplication(Adw.Application):
                 "notify::active", self.on_quadratic_volume_changed
             )
 
-            builder.get_object("_video_cover_row").set_active(
-                self.settings.get_boolean("video-covers")
-            )
+            video_cover_row = builder.get_object("_video_cover_row")
+            if self.win.videoplayer.available:
+                video_cover_row.set_active(self.settings.get_boolean("video-covers"))
+            else:
+                video_cover_row.set_sensitive(False)
+                video_cover_row.set_subtitle(
+                    _("Needs GStreamer's GTK 4 plugin, which isn't installed")
+                )
             builder.get_object("_video_cover_row").connect(
                 "notify::active", self.on_video_covers_changed
             )
