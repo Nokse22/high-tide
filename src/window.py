@@ -1661,8 +1661,29 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def _open_volume_popup(self) -> bool:
         self._volume_open_id = 0
-        if self._volume_motions[0].contains_pointer():
+        if self._volume_motions[0].contains_pointer() and not self._other_menu_open():
             self.volume_button.emit("popup")
+        return False
+
+    def _other_menu_open(self) -> bool:
+        """Whether a menu is open, like Play On. GTK refuses to open the slider
+        over it, but keeps the mouse and keyboard for the slider anyway, so no
+        menu or button worked any more until a restart."""
+        volume_popup = self.volume_button.get_popup()
+        widgets = [self]
+        while widgets:
+            widget = widgets.pop()
+            if (
+                isinstance(widget, Gtk.Popover)
+                and widget is not volume_popup
+                and widget.get_autohide()
+            ):
+                return True
+            child = widget.get_first_child()
+            while child:
+                if child.get_mapped():
+                    widgets.append(child)
+                child = child.get_next_sibling()
         return False
 
     def _close_volume_popup(self) -> bool:
