@@ -69,21 +69,31 @@
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%202.png</image>
-      <caption>A large window playing `Song 2` by Blur</caption>
+      <caption>The same view in the dark style</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%203.png</image>
-      <caption>Synced lyrics for `Hotel California` by Eagles</caption>
+      <caption>A large window playing `Song 2` by Blur</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%204.png</image>
-      <caption>The queue in a small window, playing `Elenore` by The Turtles</caption>
+      <caption>Synced lyrics for `Hotel California` by Eagles</caption>
     </screenshot>
 
     <screenshot>
       <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%205.png</image>
+      <caption>Choosing a speaker or TV to play on, next to the Gorillaz artist page</caption>
+    </screenshot>
+
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%206.png</image>
+      <caption>The queue in a small window, playing `Elenore` by The Turtles</caption>
+    </screenshot>
+
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Nokse22/high-tide/master/data/resources/screenshot%207.png</image>
       <caption>A small window playing `Light My Fire` by The Doors</caption>
     </screenshot>
   </screenshots>
