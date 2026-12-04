@@ -2373,6 +2373,21 @@ class PlayerObject(GObject.GObject):
             # Paused without the sound card: play() continues from here
             self.released_at = (position, self.released_at[1])
             return
+        if self.handed_off_track is not None or (
+            self.next_track is not None and self.next_track is self.gapless_request
+        ):
+            # The pipeline already has the next song (it's given about 3 s before
+            # this one ends), and a seek makes it go on to that song at once: Back
+            # or the slider in a song's last seconds started the next song. Load
+            # this one again instead, without the next, and continue from there
+            logger.info("Seek with the next song lined up: loading the song again")
+            self.next_track = None
+            self.gapless_request = None
+            self.handed_off_track = None
+            self.pipeline.set_state(Gst.State.NULL)
+            self.seek_after_sink_reload = seek_fraction
+            self.play_track(self.playing_track)
+            return
         flags = Gst.SeekFlags.ACCURATE if accurate else Gst.SeekFlags.KEY_UNIT
         self.last_seek_position = position
         self.playbin.seek_simple(
