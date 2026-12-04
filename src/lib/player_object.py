@@ -261,9 +261,6 @@ class PlayerObject(GObject.GObject):
         # the last track requested for gapless playback, dropped if another track
         # is played directly while it loads
         self.gapless_request: Track | None = None
-        # the next track, when loading it for gapless playback failed: it's
-        # loaded again when the current one ends
-        self.failed_next_track: Track | None = None
         # counts the tracks played directly; a track that finishes loading after
         # another one was played is dropped, so only the last one asked for plays
         self.play_request = 0
@@ -541,13 +538,17 @@ class PlayerObject(GObject.GObject):
 
     def _on_bus_eos(self, *args) -> None:
         """Handle end of stream."""
+        if self._loading_another():
+            # A song was asked for and plays once it has loaded: going on to the
+            # next one here played that instead, or the one after the song asked for
+            return
         if not self.gapless_enabled:
             GLib.idle_add(self.play_next)
         elif self.loading_gapless:
             # The next uri wasn't set in time, _play_track_url will play it
             logger.warning("Track ended before the next one was loaded")
             self.reached_eos = True
-        elif self.next_track or self.failed_next_track or self._has_next_track():
+        elif self.next_track or self._has_next_track():
             logger.warning("Track ended without switching to the next one")
             self.play_next()
         else:
@@ -696,6 +697,10 @@ class PlayerObject(GObject.GObject):
                     position,
                 )
             return
+
+        if self.next_track is not None and self.next_track is self.gapless_request:
+            if not self._start_lined_up(self.next_track):
+                return
 
         if self._faded:
             # A fade set for the last track's audio doesn't fit this one
@@ -1067,7 +1072,7 @@ class PlayerObject(GObject.GObject):
         if track is not self.gapless_request:
             return  # another track was played meanwhile
         self.gapless_request = None
-        self.failed_next_track = track
+        # It's still the next song: it's loaded again when the current one ends
         if self.reached_eos:
             # The current track already ended, so nothing would start it
             self.reached_eos = False
@@ -1487,6 +1492,8 @@ class PlayerObject(GObject.GObject):
             if self.reached_eos:
                 # Too late for gapless, the previous track already ended
                 gapless = False
+                if not self._start_lined_up(track):
+                    return
         if not gapless and track is self.reloading_track:
             # What was already downloaded keeps playing while the track loads again,
             # so continue from where it is now, not from where the reload started
@@ -1501,7 +1508,6 @@ class PlayerObject(GObject.GObject):
             # which would otherwise be shown as playing when this one starts
             self.gapless_request = None
             self.next_track = None
-            self.failed_next_track = None
             self.reached_eos = False
             self.reloading_track = None
             self.use_about_to_finish = False
@@ -1565,7 +1571,7 @@ class PlayerObject(GObject.GObject):
         self.notify("can-go-next")
 
     def _peek_next_track(self) -> Track | None:
-        """Get the track play_next(gapless=True) would play, without removing it"""
+        """Get the track that plays when the playing one ends, without removing it"""
         if self._repeat_type == RepeatType.SONG:
             return self.playing_track
         if self.queue:
@@ -1634,75 +1640,116 @@ class PlayerObject(GObject.GObject):
         """Play the next track in the queue or playlist.
 
         Args:
-            gapless: Whether to enqueue the track in gapless mode
+            gapless: Only line the track up, to start without a gap when the
+                playing one ends (from about-to-finish, about 3 s before that)
             skip: The user asked for the next track, so repeating one track
                 doesn't apply: it's only for when the track ends
         """
-        if gapless and self._loading_another():
+        if gapless:
+            self._line_up_next()
             return
-        repeat_song = self._repeat_type == RepeatType.SONG and not skip
-        if skip and self._repeat_type == RepeatType.SONG and self.next_track:
-            if self.playing_track and self.next_track.id == self.playing_track.id:
-                # The repeat queued for gapless playback: play the next track instead
-                self.next_track = None
-        if skip and self._repeat_type == RepeatType.SONG and self.failed_next_track:
-            if self.playing_track and self.failed_next_track.id == self.playing_track.id:
-                self.failed_next_track = None
-
-        if self.failed_next_track:
-            # Loading it for gapless playback failed: try it again
-            track = self.failed_next_track
-            self.failed_next_track = None
-            self.play_track(track, gapless=gapless)
+        if self._repeat_type == RepeatType.SONG and not skip:
+            if self.next_track:
+                # Lined up to start again, but the pipeline didn't go on to it
+                self.play_track(self.playing_track)
+            else:
+                self.seek(0)
+                self.apply_replaygain_tags()
             return
 
-        # A track is already enqueued from an about-to-finish
-        if self.next_track:
-            logger.info("Using already enqueued track from gapless")
-            track = self.next_track
-            self.next_track = None
-            self.play_track(track, gapless=gapless)
+        track = self._take_next()
+        if track is None:
+            # The music stops on this song: it isn't history until another starts
+            self.pause()
             return
+        self.play_track(track)
 
-        if repeat_song and not gapless:
-            self.seek(0)
-            self.apply_replaygain_tags()
-            return
-        if repeat_song:
-            self.play_track(self.playing_track, gapless=True)
-            return
-
+    def _take_next(self) -> Track | None:
+        """Take the song that comes next off the queue or the next songs, and
+        move the current one to the history. None when nothing comes next."""
         if self.queue:
             self._leave_playing_track()
             track = self.queue.pop(0)
             self._last_queued_track = track
-            self.play_track(track, gapless=gapless)
-            return
+            return track
 
-        if not self.tracks_to_play and self._repeat_type == RepeatType.LIST:
-            # The whole list again from its first song (the list's own order, not
-            # the history, which also holds what was played before it). After
-            # Clear on Next Songs, the list is only the current song.
-            self._tracks_to_play = list(self._play_order) or (
-                [self.playing_track] if self.playing_track else []
-            )
-            self._update_shuffle_queue()
-
-        if not self.tracks_to_play:
-            # The music stops on this song: it isn't history until another starts
-            self.pause()
-            return
-
+        self._restart_ended_list()
+        track_list = (
+            self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        )
+        if not self.tracks_to_play or not track_list:
+            return None
         self._leave_playing_track()
-        track_list = []
-        if self.shuffle:
-            track_list = self._shuffled_tracks_to_play
-        else:
-            track_list = self._tracks_to_play
+        return track_list.pop(0)
 
-        if track_list and len(track_list) > 0:
-            track = track_list.pop(0)
-            self.play_track(track, gapless=gapless)
+    def _restart_ended_list(self) -> bool:
+        """With repeat all, once the list has no songs left: the whole list again
+        from its first song (the list's own order, not the history, which also
+        holds what was played before it). After Clear on Next Songs, the list is
+        only the current song."""
+        if self.tracks_to_play or self._repeat_type != RepeatType.LIST:
+            return False
+        self._tracks_to_play = list(self._play_order) or (
+            [self.playing_track] if self.playing_track else []
+        )
+        self._update_shuffle_queue()
+        return True
+
+    def _line_up_next(self) -> None:
+        """Give the pipeline the song that comes next, about 3 s before the
+        playing one ends, so it starts without a gap.
+
+        Nothing else changes yet: the song stays in the queue or the next songs,
+        and the playing one out of the history, until it starts
+        (_start_lined_up). They used to change here, so for a song's last
+        seconds the lists were one song ahead of the music: "Play next" came
+        second, and a click on a played song played the current one twice and
+        lost the one lined up.
+        """
+        if self._loading_another():
+            # Another song was asked for and replaces this one once it has loaded
+            return
+        if self._repeat_type != RepeatType.SONG and not self.queue:
+            if self._restart_ended_list():
+                self.emit("next-songs-changed")
+        track = self._peek_next_track()
+        if track is not None:
+            self.play_track(track, gapless=True)
+
+    def _start_lined_up(self, track: Track) -> bool:
+        """The song lined up for the gapless change starts: now it leaves the
+        queue or the next songs and the song before it joins the history.
+
+        Returns False when it isn't the song that comes next any more (since it
+        was lined up, a song was queued, moved, removed or clicked, or shuffle or
+        repeat changed). The pipeline can't be given another one by then, so
+        the right one is played the direct way instead.
+        """
+        self.gapless_request = None
+        if self._loading_another() or track is not self._peek_next_track():
+            self.next_track = None
+            self._play_instead_of_lined_up()
+            return False
+        if self._repeat_type != RepeatType.SONG:
+            self._take_next()
+        return True
+
+    def _play_instead_of_lined_up(self) -> None:
+        """The pipeline went on to the song that was lined up, which isn't the
+        one that comes next any more: stop it and play the right one"""
+        logger.info("The song lined up isn't the next one any more")
+        if self._loading_another():
+            # The song asked for plays once it has loaded; not this one until then
+            self.pipeline.set_state(Gst.State.NULL)
+        elif self._repeat_type == RepeatType.SONG:
+            self.play_track(self.playing_track)
+        elif self._has_next_track():
+            self.play_next()
+        else:
+            # Nothing comes next any more: the music stops on the song that
+            # ended, loaded again so that play starts it and not the one lined up
+            self.pause()
+            self.play_track(self.playing_track)
 
     def skip_hidden(self) -> None:
         """Leave out hidden tracks from what is left to play.
