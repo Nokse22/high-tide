@@ -485,11 +485,13 @@ class HighTideWindow(Adw.ApplicationWindow):
             "--headerbar-backdrop-color": ("headerbar_backdrop_color", layer),
             "--view-bg-color": ("view_bg_color", layer),
         }
-        # "Blur menus and dialogs too": they're as see-through as the window,
+        # "Blur menus and dialogs too": dialogs are as see-through as the window,
         # and boxes (the settings' groups, the small player over the lyrics) take
-        # the share header bars and lists take
+        # the share header bars and lists take. Menus stay nearly solid, with only
+        # a hint of the blur: where the desktop doesn't blur behind them, a menu
+        # as see-through as the window showed what's behind it sharp
         everything = {
-            "--popover-bg-color": ("popover_bg_color", window),
+            "--popover-bg-color": ("popover_bg_color", max(window, 0.9)),
             "--dialog-bg-color": ("dialog_bg_color", window),
             "--card-bg-color": ("card_bg_color", layer),
         }
