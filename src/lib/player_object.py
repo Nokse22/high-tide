@@ -172,6 +172,9 @@ class PlayerObject(GObject.GObject):
         self.released_at: tuple[int, int] | None = None
         self.release_timer: int | None = None
         self.resuming_released = False
+        # Where to continue the track once it is ready, when it couldn't be done
+        # as it started
+        self.resume_position: int | None = None
         # Fade out when pausing and in when playing, see _fade_to
         self.fade_on_pause = fade_on_pause
         self._fade: Any = None
@@ -522,18 +525,31 @@ class PlayerObject(GObject.GObject):
         """
         self._cancel_release()
         self.use_about_to_finish = False
-        # Play the same track again after reload
-        self.next_track = self.playing_track
         was_playing: bool = self.playing
         position: int = self.query_position()
         duration: int = self.query_duration()
+        lined_up = self.next_track is not None or self.handed_off_track is not None
 
         self.pipeline.set_state(Gst.State.NULL)
+        # The pipeline forgets a song lined up to follow this one
+        self.next_track = None
+        self.gapless_request = None
+        self.handed_off_track = None
         self._setup_audio_sink(sink_type)
 
-        if was_playing and duration != 0:
-            self.pipeline.set_state(Gst.State.PLAYING)
-            self.seek_after_sink_reload = position / duration
+        if was_playing:
+            # Play the same track again after reload
+            self.next_track = self.playing_track
+            if duration != 0:
+                self.pipeline.set_state(Gst.State.PLAYING)
+                self.seek_after_sink_reload = position / duration
+        elif duration != 0 and not lined_up and not self.renderer and not self.released_at:
+            # Paused: the pipeline would start the song from its beginning on
+            # play. Keep the place, as when the sound card is let go while paused:
+            # play continues from it, and the slider still shows and moves it.
+            # Not in a song's last seconds (the next one lined up): continuing
+            # that close to the end started the song over or cut its end
+            self.released_at = (position, duration)
         self.use_about_to_finish = True
 
     def _on_bus_eos(self, *args) -> None:
@@ -689,13 +705,10 @@ class PlayerObject(GObject.GObject):
             position = self.released_at[0] if self.released_at else 0
             self.released_at = None
             logger.info(f"Continuing at {position / Gst.SECOND:.1f}s")
-            if position:
-                self.last_seek_position = position
-                self.playbin.seek_simple(
-                    Gst.Format.TIME,
-                    Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
-                    position,
-                )
+            if position and not self._seek_to(position):
+                # Too early for the pipeline at times: once the track is ready
+                logger.info("Not ready to continue yet, doing it once the track is")
+                self.resume_position = position
             return
 
         if self.next_track is not None and self.next_track is self.gapless_request:
@@ -750,7 +763,17 @@ class PlayerObject(GObject.GObject):
         self.seek(self.seek_after_sink_reload, accurate=True)
         self.seek_after_sink_reload = None
 
+    def _seek_to(self, position: int) -> bool:
+        self.last_seek_position = position
+        return self.playbin.seek_simple(
+            Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, position
+        )
+
     def _on_async_done(self, bus: Any, message: Any) -> None:
+        if self.resume_position:
+            position, self.resume_position = self.resume_position, None
+            self._seek_to(position)
+            return
         self._continue_after_reload()
 
     def play_this(
@@ -1504,6 +1527,7 @@ class PlayerObject(GObject.GObject):
             self._cancel_release()
             self.released_at = None
             self.resuming_released = False
+            self.resume_position = None
             # A track played directly replaces the one queued for gapless playback,
             # which would otherwise be shown as playing when this one starts
             self.gapless_request = None
