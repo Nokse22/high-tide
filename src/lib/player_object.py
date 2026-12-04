@@ -738,7 +738,7 @@ class PlayerObject(GObject.GObject):
         self.update_timer = GLib.timeout_add(1000, self._update_slider_callback)
 
         self.last_seek_position = None
-        self._continue_after_reload()
+        self._continue_after_reload(retry=True)
 
         self.can_go_prev = self._can_go_back()
         # Only notify to deactivate
@@ -746,7 +746,7 @@ class PlayerObject(GObject.GObject):
             self.notify("can-go-prev")
             GLib.timeout_add(2000, self.previous_timer_callback)
 
-    def _continue_after_reload(self) -> None:
+    def _continue_after_reload(self, retry=False) -> None:
         """Seek to where the track was before it was loaded again.
 
         The position to continue at is a fraction of the duration, which GStreamer
@@ -760,8 +760,12 @@ class PlayerObject(GObject.GObject):
             logger.info("Duration not known yet, continuing once the track is ready")
             return
         # Continue exactly where it was, without repeating part of the track
-        self.seek(self.seek_after_sink_reload, accurate=True)
-        self.seek_after_sink_reload = None
+        fraction, self.seek_after_sink_reload = self.seek_after_sink_reload, None
+        logger.info(f"Continuing at {fraction:.0%}")
+        if not self.seek(fraction, accurate=True) and retry:
+            # Too early for the pipeline at times, as the track starts
+            logger.info("Not ready to continue yet, doing it once the track is")
+            self.seek_after_sink_reload = fraction
 
     def _seek_to(self, position: int) -> bool:
         self.last_seek_position = position
@@ -1524,6 +1528,9 @@ class PlayerObject(GObject.GObject):
             if duration:
                 self.seek_after_sink_reload = self.query_position() / duration
         if not gapless:
+            if track is not self.playing_track:
+                # A place kept for the song before isn't this one's
+                self.seek_after_sink_reload = None
             self._cancel_release()
             self.released_at = None
             self.resuming_released = False
@@ -2366,15 +2373,21 @@ class PlayerObject(GObject.GObject):
         if self.released_at:
             return self.released_at[0]
         success, position = self.playbin.query_position(Gst.Format.TIME)
+        if not success and self.seek_after_sink_reload and not self.playing:
+            # Not started yet: where play will start it
+            return int(self.seek_after_sink_reload * self.duration)
         return position if success else default
 
-    def seek(self, seek_fraction, accurate=False):
+    def seek(self, seek_fraction, accurate=False) -> bool:
         """Seek to a position in the current track.
 
         Args:
             seek_fraction (float): Position as a fraction of total duration (0.0 to 1.0)
             accurate (bool): Seek to the exact position instead of the nearest
                 keyframe, which can be seconds earlier in a stream
+
+        Returns:
+            bool: False if the pipeline refused the seek
         """
 
         old_position = self.query_position(default=0)
@@ -2392,11 +2405,16 @@ class PlayerObject(GObject.GObject):
                 self._remote_resuming = (self.remote_position, time.monotonic() + 8)
                 self._send_remote_seek(self.renderer, self.remote_position)
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
-            return
+            return True
         if self.released_at:
             # Paused without the sound card: play() continues from here
             self.released_at = (position, self.released_at[1])
-            return
+            return True
+        if self.pipeline.get_state(0)[1] == Gst.State.NULL:
+            # Loaded but not started yet (after a restart, Next while paused):
+            # there is nothing to seek in, so play starts the song there
+            self.seek_after_sink_reload = seek_fraction
+            return True
         if self.handed_off_track is not None or (
             self.next_track is not None and self.next_track is self.gapless_request
         ):
@@ -2411,16 +2429,17 @@ class PlayerObject(GObject.GObject):
             self.pipeline.set_state(Gst.State.NULL)
             self.seek_after_sink_reload = seek_fraction
             self.play_track(self.playing_track)
-            return
+            return True
         flags = Gst.SeekFlags.ACCURATE if accurate else Gst.SeekFlags.KEY_UNIT
         self.last_seek_position = position
-        self.playbin.seek_simple(
+        done = self.playbin.seek_simple(
             Gst.Format.TIME, Gst.SeekFlags.FLUSH | flags, position
         )
         self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
 
         if self.discord_rpc_enabled:
             discord_rpc.set_activity(self.playing_track, position // 1_000_000_000)
+        return done
 
     def set_renderer(self, renderer: "dlna.Renderer | cast.CastDevice | None") -> None:
         """Play on a DLNA or Google Cast device, or on this computer with None.
