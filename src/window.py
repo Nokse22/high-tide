@@ -323,6 +323,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         self.player_object.connect("notify::shuffle", self.on_shuffle_changed)
         self.player_object.connect("update-slider", self.update_slider)
+        self.player_object.connect("seeked", self.on_player_seeked)
         self.player_object.connect("song-changed", self.on_song_changed)
         self.player_object.connect("renderer-changed", self.on_renderer_changed)
         self.player_object.connect(
@@ -796,7 +797,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         threading.Thread(target=self.th_add_lyrics_to_page, args=(track,)).start()
 
         self.control_bar_artist = track.artist
-        self.update_slider()
+        self.update_slider(new_song=True)
 
         if self.queue_widget.get_mapped():
             self.queue_widget.update_all(self.player_object)
@@ -1934,11 +1935,14 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.settings.set_boolean("shuffle", self.player_object.shuffle)
         self.save_last_playing_thing()
 
-    def update_slider(self, *args):
+    def update_slider(self, *args, new_song=False):
         """Update the progress bar and playback information.
 
         Called periodically to update the progress bar, song duration, current position
         and volume level.
+
+        Args:
+            new_song: called for a song change, not by the timer
         """
         # Just copy the duration from player here to avoid ui desync from player object
         self.duration = self.player_object.duration
@@ -1953,10 +1957,20 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         position_ns = self.player_object.query_position(default=None)
         if position_ns is None:
-            self.time_played_label.set_label(utils.pretty_duration(0))
+            if new_song and not self.player_object.seek_after_sink_reload:
+                # A song that hasn't started (Next or Back while paused): its start.
+                # Only the time went to 0:00, the slider stayed where the song
+                # before was paused
+                self._show_position(0)
+            else:
+                self.time_played_label.set_label(utils.pretty_duration(0))
             return
-        position = position_ns / Gst.SECOND
+        self._show_position(position_ns / Gst.SECOND)
 
+    def _show_position(self, position: float) -> None:
+        """Show a place in the song (in seconds) on the slider, the small progress
+        bar, the time label and the lyrics"""
+        end_value = self.duration / Gst.SECOND
         self.lyrics_widget.set_time(position)
         self.time_played_label.set_label(utils.pretty_duration(position))
 
@@ -1964,6 +1978,12 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.small_progress_bar.set_fraction(fraction)
         self.progress_bar.get_adjustment().set_value(fraction)
         self.previous_fraction = fraction
+
+    def on_player_seeked(self, _player, _old_position, new_position):
+        """The song jumped (Back to its start, the lyrics, the slider): show the
+        new place at once. The timer that moves the slider only runs while
+        playing, so a jump while paused left it where it was."""
+        self._show_position(new_position)
 
     def th_add_lyrics_to_page(self, track=None):
         track = track or self.player_object.playing_track
