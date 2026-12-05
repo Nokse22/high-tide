@@ -191,6 +191,10 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
                 raw_items = function(limit=self.items_limit, offset=offset)
             except TypeError:
                 raw_items = []
+            except Exception:
+                # Not the end of the list: the next try asks again
+                GLib.idle_add(self._on_load_failed, generation)
+                raise
             if not raw_items:
                 break
             # Count what was fetched, so a page of hidden AI tracks doesn't make
@@ -221,6 +225,17 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
 
         GLib.idle_add(_add)
 
+    def _on_load_failed(self, generation):
+        if generation == self.generation:
+            self.spinner.set_visible(False)
+            self.is_loading = False
+
+    def _load_more(self):
+        try:
+            self.th_load_items()
+        except Exception:
+            logger.exception("Error while loading more items")
+
     def _on_items_exhausted(self):
         self.complete = True
         if self.scrolled_window.handler_is_connected(self.handler_id):
@@ -231,7 +246,7 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
     def _on_edge_reached(self, scrolled_window, pos):
         GObject.signal_handler_block(self.scrolled_window, self.handler_id)
         if pos == Gtk.PositionType.BOTTOM:
-            threading.Thread(target=self.th_load_items).start()
+            threading.Thread(target=self._load_more).start()
         GObject.signal_handler_unblock(self.scrolled_window, self.handler_id)
 
     def _add_tracks(self, new_items):
