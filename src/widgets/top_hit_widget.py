@@ -135,7 +135,7 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.play_button,
                 self.play_button.connect(
-                    "clicked", lambda *_: utils.player_object.play_this(self.item)
+                    "clicked", lambda *_: utils.player_object.fetch_and_play(self.item)
                 ),
             )
         )
@@ -144,7 +144,10 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.shuffle_button,
                 self.shuffle_button.connect(
-                    "clicked", lambda *_: utils.player_object.shuffle_this(self.item)
+                    "clicked",
+                    lambda *_: utils.player_object.fetch_and_play(
+                        self.item, shuffle=True
+                    ),
                 ),
             )
         )
@@ -162,7 +165,7 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.play_button,
                 self.play_button.connect(
-                    "clicked", lambda *_: utils.player_object.play_this(self.item)
+                    "clicked", lambda *_: utils.player_object.fetch_and_play(self.item)
                 ),
             )
         )
@@ -171,7 +174,10 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.shuffle_button,
                 self.shuffle_button.connect(
-                    "clicked", lambda *_: utils.player_object.shuffle_this(self.item)
+                    "clicked",
+                    lambda *_: utils.player_object.fetch_and_play(
+                        self.item, shuffle=True
+                    ),
                 ),
             )
         )
@@ -190,7 +196,7 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.play_button,
                 self.play_button.connect(
-                    "clicked", lambda *_: utils.player_object.play_this(self.item)
+                    "clicked", lambda *_: utils.player_object.fetch_and_play(self.item)
                 ),
             )
         )
@@ -199,7 +205,10 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
             (
                 self.shuffle_button,
                 self.shuffle_button.connect(
-                    "clicked", lambda *_: utils.player_object.shuffle_this(self.item)
+                    "clicked",
+                    lambda *_: utils.player_object.fetch_and_play(
+                        self.item, shuffle=True
+                    ),
                 ),
             )
         )
