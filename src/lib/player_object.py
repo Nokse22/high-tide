@@ -267,6 +267,9 @@ class PlayerObject(GObject.GObject):
         # counts the tracks played directly; a track that finishes loading after
         # another one was played is dropped, so only the last one asked for plays
         self.play_request = 0
+        # counts the lists started (play_this); a list whose songs arrive from
+        # TIDAL after another one was started is dropped (fetch_and_play)
+        self.list_request = 0
 
         # for not caching on metered networks
         self.monitor = Gio.NetworkMonitor.get_default()
@@ -798,6 +801,7 @@ class PlayerObject(GObject.GObject):
             source: What a list of tracks was played from (Album, Playlist, Mix,
                 Artist), for the plays reported to TIDAL
         """
+        self.list_request += 1
         # What the current song was played from, before it changes to this list
         current = self._current_track()
         if current is not None:
@@ -848,20 +852,58 @@ class PlayerObject(GObject.GObject):
             self.play_track(track)
 
     def shuffle_this(
-        self, thing: Union[Mix, Album, Playlist, List[Track], Track], source=None
+        self,
+        thing: Union[Mix, Album, Playlist, List[Track], Track],
+        source=None,
+        tracks: List[Track] | None = None,
     ) -> None:
         """Same as play_this, but enables shuffle mode.
 
         Args:
             thing: An object (Mix, Album, Playlist, Artist, or list of Tracks) to play
             source: What a list of tracks was played from, see play_this
+            tracks: The tracks of thing, if already fetched (default: None)
         """
-        tracks: List[Track] = self.get_track_list(thing)
+        if tracks is None:
+            tracks = self.get_track_list(thing)
         if not tracks:
             return
         # On first, so the songs after a random first one are all of the others
         self.shuffle = True
         self.play_this(thing, random.randrange(len(tracks)), tracks, source=source)
+
+    def fetch_and_play(
+        self, thing: Union[Mix, Album, Playlist, Artist], shuffle: bool = False
+    ) -> None:
+        """play_this (or shuffle_this) for something whose songs TIDAL has to be
+        asked for, as a Play or Shuffle button does: asked on another thread, so
+        the window isn't frozen until TIDAL answers. Dropped if something else
+        was started meanwhile.
+
+        Args:
+            thing: An object (Mix, Album, Playlist or Artist) to play
+            shuffle: Play it shuffled
+        """
+        self.list_request += 1
+        request = self.list_request
+
+        def fetch():
+            tracks = None
+            try:
+                tracks = self.get_track_list(thing)
+            except Exception:
+                logger.exception("Couldn't get the songs to play")
+            GLib.idle_add(start, tracks)
+
+        def start(tracks):
+            if tracks and request == self.list_request:
+                if shuffle:
+                    self.shuffle_this(thing, tracks=tracks)
+                else:
+                    self.play_this(thing, 0, tracks)
+            return False
+
+        threading.Thread(target=fetch, daemon=True).start()
 
     def get_track_list(
         self, thing: Union[Mix, Album, Playlist, Artist, List[Track], Track]

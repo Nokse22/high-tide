@@ -258,7 +258,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
         Args:
             btn: The play button widget that was clicked
         """
-        utils.player_object.play_this(self.item)
+        utils.player_object.fetch_and_play(self.item)
 
     def on_shuffle_button_clicked(self, btn) -> None:
         """Handle shuffle button clicks by starting shuffled playback.
@@ -266,7 +266,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
         Args:
             btn: The shuffle button widget that was clicked
         """
-        utils.player_object.shuffle_this(self.item)
+        utils.player_object.fetch_and_play(self.item, shuffle=True)
 
     def new_link_carousel_for(self, title, items) -> None:
         """Create a carousel of page link buttons.
