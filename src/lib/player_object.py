@@ -2529,11 +2529,15 @@ class PlayerObject(GObject.GObject):
         if self.released_at:
             # Paused without the sound card: play() continues from here
             self.released_at = (position, self.released_at[1])
+            self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
         if self.pipeline.get_state(0)[1] == Gst.State.NULL:
             # Loaded but not started yet (after a restart, Next while paused):
             # there is nothing to seek in, so play starts the song there
             self.seek_after_sink_reload = seek_fraction
+            # The pipeline doesn't know the song's length yet: self.duration does
+            position = int(seek_fraction * self.duration)
+            self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
         if self.handed_off_track is not None or (
             self.next_track is not None and self.next_track is self.gapless_request
