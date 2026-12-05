@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 # The sort choices that order the whole list: by title, artist, album, duration
 SORTED_WHOLE = (1, 2, 3, 4)
+RECENTLY_ADDED = 5
 
 
 class TrackListPage(Page):
@@ -310,10 +311,7 @@ class TrackListPage(Page):
             self.on_sort_changed(self.sort_dropdown, None)
             return
         valid_tracks = [t for t in self.original_tracks if t is not None]
-        if self.current_sort == 5:
-            ordered = list(reversed(valid_tracks))
-        else:
-            ordered = self._sorted(self.current_sort, valid_tracks)
+        ordered = self._sorted(self.current_sort, valid_tracks)
         self.auto_load.set_function(None)
         self.auto_load.set_items(
             [t for t in ordered if utils.matches_search(t, self.search_query)]
@@ -343,9 +341,17 @@ class TrackListPage(Page):
             # rest while scrolling, as when the page opened
             sorted_tracks = sorted_tracks[: self.auto_load.items_limit]
             self.auto_load.set_function(getattr(self.item, "tracks", None))
-        elif selected == 5 and hasattr(self.item, "tracks"):
+        elif selected == RECENTLY_ADDED and not self._all_loaded():
+            # Asked from the end of the list, 50 at a time
             self.auto_load.set_function(self.load_new_recently_added)
-        elif selected in SORTED_WHOLE:
+            self.auto_load.set_items([])
+            threading.Thread(
+                target=self._load_recently_added,
+                args=(self.auto_load.generation,),
+                daemon=True,
+            ).start()
+            return
+        elif selected in SORTED_WHOLE or selected == RECENTLY_ADDED:
             # The first ones, and the rest while scrolling
             whole = self.sorted_whole = sorted_tracks
             sorted_tracks = whole[: self.auto_load.items_limit]
@@ -377,28 +383,47 @@ class TrackListPage(Page):
                 key=lambda t: t.album.name.lower() if t.album and t.album.name else "",
             ),
             4: lambda tracks: sorted(tracks, key=lambda t: t.duration or 0),
-            5: lambda tracks: self._recently_added(tracks),
+            # (a mix has no such order: it stays as it is)
+            RECENTLY_ADDED: lambda tracks: (
+                list(reversed(tracks))
+                if hasattr(self.item, "tracks")
+                else tracks.copy()
+            ),
         }
         return sort_map.get(selected, lambda t: t.copy())(tracks)
 
-    def _recently_added(self, tracks):
-        if not(hasattr(self.item, "num_tracks") and hasattr(self.item, "tracks")):
-            return tracks.copy()
+    def _all_loaded(self) -> bool:
+        """Whether every song of the list is here (pages load 50 at first)"""
+        item = getattr(self, "item", None)
+        if not hasattr(item, "tracks"):
+            return True
+        return len(self.original_tracks) >= (getattr(item, "num_tracks", None) or 0)
 
-        num_tracks = self.item.num_tracks or len(tracks)
-        offset = num_tracks - 50
-        return reversed(self.item.tracks(limit=50, offset=offset))
+    def _load_recently_added(self, generation) -> None:
+        try:
+            self.auto_load.th_load_items()
+        except Exception:
+            logger.exception("Error while loading the recently added songs")
+            GLib.idle_add(self._show_loaded_recently_added, generation)
+
+    def _show_loaded_recently_added(self, generation) -> None:
+        """TIDAL can't be reached: the songs that are here, last first"""
+        if generation != self.auto_load.generation:
+            return  # another order or a search was chosen meanwhile
+        valid_tracks = [t for t in self.original_tracks if t is not None]
+        self.auto_load.set_function(None)
+        self.auto_load.set_items(list(reversed(valid_tracks)))
 
     def load_new_recently_added(self, limit, offset):
-        if not(hasattr(self.item, "num_tracks") and hasattr(self.item, "tracks")):
-            return []
-
-        num_tracks = self.item.num_tracks
+        num_tracks = self.item.num_tracks or len(self.original_tracks)
         reversed_offset = max(0, num_tracks - offset - limit)
+        # The last ones asked for are fewer: the start of the list
         reversed_limit = min(limit, num_tracks - offset)
         if reversed_limit <= 0:
             return []
-        return list(reversed(self.item.tracks(limit=limit, offset=reversed_offset)))
+        return list(
+            reversed(self.item.tracks(limit=reversed_limit, offset=reversed_offset))
+        )
 
 
 
