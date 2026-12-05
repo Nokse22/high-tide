@@ -775,6 +775,12 @@ class PlayerObject(GObject.GObject):
         """
         if not self.seek_after_sink_reload:
             return
+        if retry and self.pipeline.get_state(0)[0] == Gst.StateChangeReturn.ASYNC:
+            # The pipeline is still starting. A seek now is accepted at times and
+            # then lost (the track starts over), or leaves the pipeline stuck
+            # before it plays: it is done once the track is ready (_on_async_done)
+            logger.info("Still starting, continuing once the track is ready")
+            return
         success, duration = self.playbin.query_duration(Gst.Format.TIME)
         if not success or duration <= 0:
             logger.info("Duration not known yet, continuing once the track is ready")
