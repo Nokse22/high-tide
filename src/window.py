@@ -246,6 +246,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         toggle_block_track_action.connect("activate", self.on_toggle_block_playing_track)
         self.add_action(toggle_block_track_action)
 
+        # The song the block menu was opened for
+        self.block_menu_track = None
         self.block_button.connect("notify::active", self.on_block_button_active)
         # Block artist opens beside the menu on hover, like the song menu's
         self.block_button.get_popover().set_flags(Gtk.PopoverMenuFlags.NESTED)
@@ -1365,15 +1367,18 @@ class HighTideWindow(Adw.ApplicationWindow):
     def on_block_button_active(self, btn, *args):
         track = self.player_object.playing_track
         if btn.get_active() and track is not None:
+            # The menu stays about this song, also if the next one starts while
+            # it is open
+            self.block_menu_track = track
             utils.fill_block_menu(self.block_menu, track, "win")
 
     def on_toggle_block_playing_track(self, *args):
-        if self.player_object.playing_track:
-            utils.toggle_blocked(self.player_object.playing_track)
+        if self.block_menu_track:
+            utils.toggle_blocked(self.block_menu_track)
 
     def on_toggle_block_playing_artist(self, action, parameter):
-        if self.player_object.playing_track:
-            artists = utils.get_track_artists(self.player_object.playing_track)
+        if self.block_menu_track:
+            artists = utils.get_track_artists(self.block_menu_track)
             utils.toggle_blocked(artists[parameter.get_int16()])
 
     @Gtk.Template.Callback("on_shuffle_button_toggled")
