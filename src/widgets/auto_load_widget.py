@@ -154,8 +154,11 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
             return
 
         self.type = utils.get_type(self.items[0])
+        generation = self.generation
 
         def _add():
+            if generation != self.generation:
+                return  # the list was set again meanwhile: that call adds its own
             if self.type == "track":
                 self._add_tracks(self.items)
             elif self.type is not None:
