@@ -27,6 +27,7 @@ src/pages/artist_page.py
 src/pages/collection_page.py
 src/pages/credits_page.py
 src/pages/explore_page.py
+src/pages/mix_page.py
 src/pages/not_logged_in_page.py
 src/pages/page.py
 src/pages/playlist_page.py

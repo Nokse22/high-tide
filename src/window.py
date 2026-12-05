@@ -652,7 +652,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         try:
             if thing_type == "mix":
                 source = self.session.mix(thing_id)
-                tracks = source.items()
+                tracks = utils.mix_tracks(source)
             elif thing_type == "album":
                 source = self.session.album(thing_id)
                 tracks = source.tracks()

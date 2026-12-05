@@ -17,7 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-from gi.repository import Gtk
+from gi.repository import Adw, Gtk
 from gettext import gettext as _
 
 from .track_list_page import TrackListPage
@@ -52,8 +52,10 @@ class HTMixPage(TrackListPage):
         elif self.id_type == "artist":
             self.item = utils.get_artist(self.id).get_radio_mix()
 
-        self.tracks = self.item.items()
+        self.tracks = utils.mix_tracks(self.item)
         self.original_tracks = self.tracks.copy()
+        # (asked again, but only for a mix without songs)
+        self.only_videos = not self.tracks and bool(self.item.items())
 
     def _load_finish(self):
         builder = Gtk.Builder.new_from_resource(
@@ -70,3 +72,10 @@ class HTMixPage(TrackListPage):
             reload_function=self.item.items,
             hide_share=True,
         )
+
+        if self.only_videos:
+            for name in ("_play_button", "_shuffle_button"):
+                builder.get_object(name).set_sensitive(False)
+            self.append(
+                Adw.StatusPage(title=_("This mix has only videos"), vexpand=True)
+            )
