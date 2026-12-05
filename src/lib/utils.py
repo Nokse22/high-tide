@@ -1954,6 +1954,12 @@ def share_this(item: Any) -> None:
         send_toast(_("Copied share URL in the clipboard"), 2)
 
 
+def mix_tracks(mix: Any) -> List[Track]:
+    """The songs of a mix. A mix can hold videos too (TIDAL's video mixes hold
+    nothing else): they are left out, High Tide plays music only."""
+    return [item for item in mix.items() if isinstance(item, Track)]
+
+
 def get_type(item: Any) -> str:
     """Get the string type identifier for a TIDAL item.
 

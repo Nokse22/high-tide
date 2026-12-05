@@ -946,7 +946,7 @@ class PlayerObject(GObject.GObject):
         tracks_list: List[Track] | None = None
 
         if isinstance(thing, Mix):
-            tracks_list = thing.items()
+            tracks_list = utils.mix_tracks(thing)
         elif isinstance(thing, Album):
             tracks_list = thing.tracks()
         elif isinstance(thing, Playlist):
