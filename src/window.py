@@ -670,17 +670,26 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         queue, queue_playing = self._fetch_saved_queue()
 
+        def already_playing():
+            # Something was played while last time's song was being fetched (a
+            # tidal:// link the app was opened with, a click): it stays, and isn't
+            # replaced by last time's song, paused, a moment later
+            return self.player_object.list_request > 0
+
         if not tracks:
             def restore_queue_only():
+                started = already_playing()
                 if queue:
-                    self.player_object.restore_queue(queue, queue_playing)
+                    self.player_object.restore_queue(
+                        queue, queue_playing and not started
+                    )
                 self.queue_restored = True
                 self.save_queue()
+                if queue_playing and not started:
+                    self.player_object.pause()
                 return False
 
             GLib.idle_add(restore_queue_only)
-            if queue_playing:
-                GLib.idle_add(self.player_object.pause)
             return
 
         # Find the song itself: the list may be in another order or have changed
@@ -695,22 +704,26 @@ class HighTideWindow(Adw.ApplicationWindow):
         shuffle_order = self.settings.get_strv("last-playing-shuffle-order")
 
         def restore():
+            started = already_playing()
             # Shuffle first, so the other songs are the shuffled ones (#255)
             self.player_object.shuffle = shuffle
-            # The source too, so the player shows what it's playing from
-            self.player_object.play_this(tracks, index, source=source)
-            if shuffle:
-                self.player_object.restore_shuffled_order(shuffle_order)
+            if not started:
+                # The source too, so the player shows what it's playing from
+                self.player_object.play_this(tracks, index, source=source)
+                if shuffle:
+                    self.player_object.restore_shuffled_order(shuffle_order)
             # The queue goes before the rest of the list; a queued song that was
-            # playing plays again
+            # playing plays again (it only comes first in the queue if something
+            # else plays already)
             if queue:
-                self.player_object.restore_queue(queue, queue_playing)
+                self.player_object.restore_queue(queue, queue_playing and not started)
             self.queue_restored = True
             self.save_queue()
+            if not started:
+                self.player_object.pause()
             return False
 
         GLib.idle_add(restore)
-        GLib.idle_add(self.player_object.pause)
 
     #
     #   UPDATES UI
