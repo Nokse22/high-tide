@@ -52,6 +52,7 @@ class HTFromFunctionPage(Page):
 
         self.function = None
         self.fixed_items = None
+        self.title_before_error = None
 
         self.search_bar = None
         self.search_query = ""
@@ -118,7 +119,16 @@ class HTFromFunctionPage(Page):
     def _load_async(self) -> None:
         self.auto_load.th_load_items()
 
-    def _load_finish(self) -> None: ...
+    def _load_finish(self) -> None:
+        if self.title_before_error is not None:
+            self.set_title(self.title_before_error)
+            self.title_before_error = None
+
+    def _show_load_error(self) -> None:
+        # The title comes back with the list (Retry)
+        if self.title_before_error is None:
+            self.title_before_error = self.get_title()
+        super()._show_load_error()
 
     def set_function(self, function) -> None:
         self.function = function
@@ -184,9 +194,18 @@ class HTFromFunctionPage(Page):
         self.offset_before_search = 0
         self.auto_load.set_function(self.function)
         self.auto_load.set_items([])
-        threading.Thread(target=self.auto_load.th_load_items, daemon=True).start()
+        # The new list starts at its top, not where the old one was scrolled to
+        self.scrolled_window.get_vadjustment().set_value(0)
+        threading.Thread(target=self._load_again, daemon=True).start()
         if self.search_query:
             self._load_all_items()
+
+    def _load_again(self) -> None:
+        try:
+            self.auto_load.th_load_items()
+        except Exception:
+            logger.exception("Error while loading the list again")
+            GLib.idle_add(self._show_load_error)
 
     def _on_search_mode_changed(self, search_bar, _pspec) -> None:
         if not search_bar.get_search_mode():
