@@ -28,6 +28,9 @@ from .page import Page
 
 logger = logging.getLogger(__name__)
 
+# The sort choices that order the whole list: by title, artist, album, duration
+SORTED_WHOLE = (1, 2, 3, 4)
+
 
 class TrackListPage(Page):
     """Base class for pages displaying a list of tracks with sorting and autoload"""
@@ -257,6 +260,8 @@ class TrackListPage(Page):
             self.original_tracks = tracks
             if self.search_query:
                 self._show_tracks()
+            elif self.current_sort in SORTED_WHOLE:
+                self._show_sorted()
             return False
 
         threading.Thread(target=fetch, daemon=True).start()
@@ -285,7 +290,14 @@ class TrackListPage(Page):
         if getattr(self, "search_query", ""):
             self._show_tracks()
             return
+        if selected in SORTED_WHOLE:
+            # The songs not loaded yet (pages load 50 at first) are sorted too
+            self._load_all_tracks()
+        self._show_sorted()
 
+    def _show_sorted(self) -> None:
+        """Show the list in the chosen order"""
+        selected = self.current_sort
         valid_tracks = [t for t in self.original_tracks if t is not None]
         sorted_tracks = self._sorted(selected, valid_tracks)
 
@@ -296,10 +308,20 @@ class TrackListPage(Page):
             self.auto_load.set_function(getattr(self.item, "tracks", None))
         elif selected == 5 and hasattr(self.item, "tracks"):
             self.auto_load.set_function(self.load_new_recently_added)
+        elif selected in SORTED_WHOLE:
+            # The first ones, and the rest while scrolling
+            whole = sorted_tracks
+            sorted_tracks = whole[: self.auto_load.items_limit]
+            self.auto_load.set_function(
+                lambda limit=50, offset=0: whole[offset : offset + limit]
+            )
         else:
             self.auto_load.set_function(None)
 
         self.auto_load.set_items(sorted_tracks)
+        if self.loading_all and selected in SORTED_WHOLE:
+            # Sorted again once the rest of the list is here
+            self.auto_load.spinner.set_visible(True)
 
     def _sorted(self, selected, tracks):
         sort_map = {
