@@ -340,6 +340,8 @@ class PlayerObject(GObject.GObject):
         if not _shuffle:
             self._continue_in_order()
         self._update_shuffle_queue()
+        # The songs to play next are the other list's now
+        self._update_can_go_next()
         self.emit("song-added-to-queue")
         # The queue panel shows the next songs in their new order
         self.emit("next-songs-changed")
@@ -2061,7 +2063,6 @@ class PlayerObject(GObject.GObject):
         for position, track in enumerate(self._play_order):
             if track is current:
                 self._tracks_to_play = self._play_order[position + 1 :]
-                self._update_can_go_next()
                 return
 
     def _in_play_order(self, track: Track) -> bool:
