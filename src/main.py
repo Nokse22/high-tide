@@ -17,6 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import gc
 import sys
 import threading
 from gettext import gettext as _
@@ -693,8 +694,25 @@ class HighTideApplication(Adw.Application):
             self.set_accels_for_action(f"app.{name}", shortcuts)
 
 
+def _collect_garbage() -> bool:
+    """Run Python's garbage collector when it is due, with its own thresholds."""
+    count, threshold = gc.get_count(), gc.get_threshold()
+    for generation in (2, 1, 0):
+        if threshold[generation] and count[generation] > threshold[generation]:
+            gc.collect(generation)
+            break
+    return True
+
+
 def main(version: str) -> int:
     """The application's entry point."""
+    # Python's garbage collector runs on whichever thread asks for memory when it
+    # is due. On a worker thread it destroys the widgets it frees there, which GTK
+    # can't take: the app aborted in gtk_image_definition_unref. So it only runs
+    # from the main loop
+    gc.disable()
+    GLib.timeout_add(250, _collect_garbage)
+
     app: HighTideApplication = HighTideApplication()
     app.set_version(version)
     return app.run(sys.argv)
