@@ -49,6 +49,9 @@ logger = logging.getLogger(__name__)
 
 # How many played songs the history keeps
 HISTORY_LIMIT = 100
+# Songs in a row that may fail to load before the music stops trying the next one
+# (without a network, every song of the list would be tried and skipped)
+MAX_FAILED_LOADS = 3
 
 # Seconds of audio a cached track can lack. Audio frames are under 0.1 s and MPD
 # segments about 4 s, and track durations are rounded to whole seconds.
@@ -233,6 +236,10 @@ class PlayerObject(GObject.GObject):
         # The song asked for that hasn't loaded yet: playing_track only changes
         # to it once it has
         self._asked_track: Track | None = None
+        # The songs that couldn't be loaded since a song last started
+        self._failed_tracks: List[Track] = []
+        # The playing song reached its end, and no other has started since
+        self._song_ended = False
         self.song_album: Album | None = None
         self.duration = self.query_duration()
         self.manifest: Any | None = None
@@ -562,6 +569,7 @@ class PlayerObject(GObject.GObject):
 
     def _on_bus_eos(self, *args) -> None:
         """Handle end of stream."""
+        self._song_ended = True
         if self._loading_another():
             # A song was asked for and plays once it has loaded: going on to the
             # next one here played that instead, or the one after the song asked for
@@ -681,6 +689,10 @@ class PlayerObject(GObject.GObject):
             self.next_track = None
         if self.playing_track is self._asked_track:
             self._asked_track = None
+        self._song_ended = False
+        for failed in self._failed_tracks:
+            utils.send_toast(_("Couldn't play {}, skipped it").format(failed.name), 3)
+        self._failed_tracks = []
         self.song_album = self.playing_track.album
         self.playing_from_queue = self.playing_track is self._last_queued_track
         self.can_go_prev = self._can_go_back()
@@ -1118,6 +1130,11 @@ class PlayerObject(GObject.GObject):
             self._play_cached_track(track, cached_music, gapless, request)
             return
 
+        if not track.available and not gapless:
+            # Greyed out in the lists: TIDAL has nothing to play for it
+            GLib.idle_add(self._on_load_failed, track, False)
+            return
+
         try:
             stream = utils.get_stream(track)
             if self._is_outdated(track, request):
@@ -1137,9 +1154,63 @@ class PlayerObject(GObject.GObject):
             else:
                 GLib.idle_add(self._on_load_failed, track)
 
-    def _on_load_failed(self, track: Track) -> None:
-        if self._asked_track is track:
-            self._asked_track = None
+    def _on_load_failed(self, track: Track, tell: bool = True) -> None:
+        """A song asked for couldn't be loaded (TIDAL refused it, the network is
+        gone): the song after it plays instead, and a message names the one
+        skipped. It used to end there, shown as playing with nothing heard.
+
+        Args:
+            tell: False for a song known to be unavailable, which is skipped
+                without a message and doesn't count towards MAX_FAILED_LOADS
+        """
+        if self._asked_track is not track:
+            return  # another song was asked for meanwhile
+        self._asked_track = None
+        if self.renderer:
+            return
+        if tell:
+            self._failed_tracks.append(track)
+        following = None
+        if len(self._failed_tracks) < MAX_FAILED_LOADS:
+            # The song before the failed one already went to the history
+            following = self._take_next(leave=False)
+        if following is not None:
+            self.play_track(following)
+        else:
+            self._stop_on_failed_tracks()
+
+    def _stop_on_failed_tracks(self) -> None:
+        """No song could be loaded in place of the playing one (nothing comes
+        after the one that failed, or MAX_FAILED_LOADS failed in a row): the
+        playing song is the current one again, and the ones that failed come
+        next again, so that none is lost and Next tries them again."""
+        failed, self._failed_tracks = self._failed_tracks, []
+        if len(failed) == 1:
+            utils.send_toast(_("Couldn't play {}").format(failed[0].name), 3)
+        elif failed:
+            utils.send_toast(
+                _("Couldn't play {} and the songs after it").format(failed[0].name), 3
+            )
+        track_list = (
+            self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        )
+        track_list[0:0] = [track for track in failed if track is not self.playing_track]
+        if self.played_songs and self.played_songs[-1] is self.playing_track:
+            self.played_songs.pop()
+        heard = (
+            self.pipeline.get_state(0)[1] == Gst.State.PLAYING and not self._song_ended
+        )
+        if not heard:
+            # Nothing is playing: don't show it as playing
+            if self.playing_track:
+                self.pause()
+            else:
+                self.playing = False
+        self.can_go_prev = self._can_go_back()
+        self.notify("can-go-prev")
+        self.emit("history-changed")
+        self.emit("next-songs-changed")
+        self._on_upcoming_changed()
 
     def _on_gapless_load_failed(self, track: Track) -> None:
         self.loading_gapless = False
@@ -1742,11 +1813,13 @@ class PlayerObject(GObject.GObject):
             return
         self.play_track(track)
 
-    def _take_next(self) -> Track | None:
+    def _take_next(self, leave: bool = True) -> Track | None:
         """Take the song that comes next off the queue or the next songs, and
-        move the current one to the history. None when nothing comes next."""
+        move the current one to the history (unless leave is False). None when
+        nothing comes next."""
         if self.queue:
-            self._leave_playing_track()
+            if leave:
+                self._leave_playing_track()
             track = self.queue.pop(0)
             self._last_queued_track = track
             return track
@@ -1757,7 +1830,8 @@ class PlayerObject(GObject.GObject):
         )
         if not self.tracks_to_play or not track_list:
             return None
-        self._leave_playing_track()
+        if leave:
+            self._leave_playing_track()
         return track_list.pop(0)
 
     def _restart_ended_list(self) -> bool:
@@ -2478,6 +2552,7 @@ class PlayerObject(GObject.GObject):
             return True
         flags = Gst.SeekFlags.ACCURATE if accurate else Gst.SeekFlags.KEY_UNIT
         self.last_seek_position = position
+        self._song_ended = False
         done = self.playbin.seek_simple(
             Gst.Format.TIME, Gst.SeekFlags.FLUSH | flags, position
         )
