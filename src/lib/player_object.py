@@ -2288,6 +2288,34 @@ class PlayerObject(GObject.GObject):
         self.emit("next-songs-changed")
         self._on_upcoming_changed()
 
+    def add_rest_of_list(self, tracks: List[Track], request: int) -> None:
+        """Add the songs of the list being played that weren't loaded yet when
+        one of its songs was clicked (a long playlist shows its first songs and
+        loads more while scrolling), so the whole list plays, as with Play.
+
+        Args:
+            tracks: the songs after the ones the list was started with
+            request: list_request right after the list was started: dropped if
+                something else was started since
+        """
+        tracks = utils.filter_ai_items(tracks)
+        if request != self.list_request or not tracks:
+            return
+        self.id_list.extend(track.id for track in tracks)
+        self._tracks_to_play.extend(tracks)
+        self._play_order.extend(tracks)
+        if self.shuffle:
+            # Shuffled in among the others still to play
+            for track in tracks:
+                self._shuffled_tracks_to_play.insert(
+                    random.randint(0, len(self._shuffled_tracks_to_play)), track
+                )
+        self.tracks_to_play = (
+            self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        )
+        self.emit("next-songs-changed")
+        self._on_upcoming_changed()
+
     def add_tracks_to_queue(
         self, tracks: List[Track], next_up: bool = False, source=None
     ) -> None:
