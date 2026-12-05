@@ -218,7 +218,10 @@ class PlayerObject(GObject.GObject):
         self.playing_from_queue = False
         self._last_queued_track = None
         self._tracks_to_play: List[Track] = []
-        self.tracks_to_play: List[Track] = []
+        # The list in use: _tracks_to_play itself, or the shuffled one with
+        # shuffle on. The same list from the start, so songs added before a
+        # list was played (Play last) are in it
+        self.tracks_to_play: List[Track] = self._tracks_to_play
         self._shuffled_tracks_to_play: List[Track] = []
         # The list in the order it was started in, to continue from when shuffle is
         # turned off
