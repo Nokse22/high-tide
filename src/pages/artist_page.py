@@ -49,12 +49,8 @@ class HTArtistPage(Page):
     bio: str = ""
 
     def _load_async(self) -> None:
-        try:
-            self.artist = utils.get_artist(self.id)
-        except Exception as e:
-            logger.exception(f"Failed to load artist with id {self.id}: {e}")
-            self.artist = None
-            return  # can't continue if artist is missing
+        # (an error here shows the error page with Retry, see Page.load)
+        self.artist = utils.get_artist(self.id)
 
         try:
             self.top_tracks = self.artist.get_top_tracks(limit=5)
