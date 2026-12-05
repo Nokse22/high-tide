@@ -117,6 +117,11 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
                 self.parent.remove(child)
                 child = self.parent.get_first_child()
 
+        # The rows shown before stop following the player
+        for widget in self.disconnectables:
+            widget.disconnect_all()
+        self.disconnectables = []
+
     def set_function(self, function: callable) -> None:
         """
         Set the function to use to fetch new items, it needs to support limit and
@@ -309,6 +314,9 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         # The list the next items come from is one shorter too
         self.offset = max(0, self.offset - 1)
         self.parent.remove(row)
+        row.disconnect_all()
+        if row in self.disconnectables:
+            self.disconnectables.remove(row)
 
         child = self.parent.get_first_child()
         while child:
