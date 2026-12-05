@@ -40,8 +40,12 @@ class TrackListPage(Page):
     waits_for_favourites = True
 
     original_tracks = []
+    # The whole list in the chosen order, while it is shown sorted
+    sorted_whole = []
     current_sort = 0
     auto_load = None
+    loading_all = False
+    removed_while_loading = False
 
     def _setup_ui(
         self, builder, title, subtitle, tracks, reload_function=None, hide_share=False
@@ -54,6 +58,7 @@ class TrackListPage(Page):
         self.auto_load.set_items(tracks)
         if reload_function:
             self.auto_load.set_function(reload_function)
+        self.auto_load.on_track_removed = self._on_track_removed
 
         self.set_title(title)
         builder.get_object("_title_label").set_label(title)
@@ -63,12 +68,10 @@ class TrackListPage(Page):
         total_duration = getattr(item, "duration", None) or sum(
             (t.duration or 0) for t in tracks
         )
-        builder.get_object("_second_subtitle_label").set_label(
-            _("{} tracks ({})").format(
-                num_tracks,
-                utils.pretty_duration(total_duration),
-            )
-        )
+        self.count_label = builder.get_object("_second_subtitle_label")
+        self.shown_count = num_tracks
+        self.shown_duration = total_duration
+        self._show_count()
 
         play_btn = builder.get_object("_play_button")
         shuffle_btn = builder.get_object("_shuffle_button")
@@ -123,6 +126,34 @@ class TrackListPage(Page):
         self.sort_dropdown = sort_dropdown
 
         self._setup_search(builder)
+
+    def _show_count(self) -> None:
+        self.count_label.set_label(
+            _("{} tracks ({})").format(
+                self.shown_count,
+                utils.pretty_duration(self.shown_duration),
+            )
+        )
+
+    def _on_track_removed(self, track) -> None:
+        """A song was removed from the playlist (one of the user's own): it leaves
+        the page's lists too, or sorting or searching would show it again"""
+        for tracks in (self.original_tracks, self.sorted_whole):
+            # This very row's song, or else the first one with its id (songs
+            # loaded while scrolling aren't the ones kept here)
+            places = [i for i, t in enumerate(tracks) if t is track] or [
+                i for i, t in enumerate(tracks) if t is not None and t.id == track.id
+            ]
+            if places:
+                del tracks[places[0]]
+        item = getattr(self, "item", None)
+        if getattr(item, "num_tracks", None):
+            item.num_tracks -= 1
+        if self.loading_all:
+            self.removed_while_loading = True
+        self.shown_count = max(0, self.shown_count - 1)
+        self.shown_duration = max(0, self.shown_duration - (track.duration or 0))
+        self._show_count()
 
     def _setup_download_status(self, builder) -> None:
         """The download icon with "3 of 10" while downloading (short: the header
@@ -257,6 +288,12 @@ class TrackListPage(Page):
 
         def done(tracks):
             self.loading_all = False
+            if self.removed_while_loading:
+                # A song was removed meanwhile: these may still hold it, or miss
+                # the one after it. Fetched again from what is listed now
+                self.removed_while_loading = False
+                self._load_all_tracks()
+                return False
             self.original_tracks = tracks
             if self.search_query:
                 self._show_tracks()
@@ -310,7 +347,7 @@ class TrackListPage(Page):
             self.auto_load.set_function(self.load_new_recently_added)
         elif selected in SORTED_WHOLE:
             # The first ones, and the rest while scrolling
-            whole = sorted_tracks
+            whole = self.sorted_whole = sorted_tracks
             sorted_tracks = whole[: self.auto_load.items_limit]
             self.auto_load.set_function(
                 lambda limit=50, offset=0: whole[offset : offset + limit]

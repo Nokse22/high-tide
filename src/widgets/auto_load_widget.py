@@ -72,6 +72,8 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         self.scrolled_window = None
 
         self.playlist = None
+        # Called with a track removed from the playlist, after its row is gone
+        self.on_track_removed = None
 
         # What the tracks belong to (album, playlist, mix), see play_this
         self.source = None
@@ -304,6 +306,8 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         index = row.index
         del self.items[index]
         self.items_n -= 1
+        # The list the next items come from is one shorter too
+        self.offset = max(0, self.offset - 1)
         self.parent.remove(row)
 
         child = self.parent.get_first_child()
@@ -311,6 +315,9 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
             if child.index > index:
                 child.index -= 1
             child = child.get_next_sibling()
+
+        if self.on_track_removed is not None:
+            self.on_track_removed(row.track)
 
     def _add_cards(self, new_items):
         if self.parent is None:
