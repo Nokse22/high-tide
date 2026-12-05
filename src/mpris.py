@@ -133,6 +133,9 @@ class MPRIS(Server):
                 <arg name="TrackId" direction="in" type="o"/>
                 <arg name="Position" direction="in" type="x"/>
             </method>
+            <signal name="Seeked">
+                <arg name="Position" type="x"/>
+            </signal>
             <property name="PlaybackStatus" type="s" access="read"/>
             <property name="Metadata" type="a{sv}" access="read"/>
             <property name="Position" type="x" access="read"/>
@@ -193,14 +196,18 @@ class MPRIS(Server):
         self.player.connect("notify::shuffle", self._on_shuffle_changed)
         self.player.connect("notify::repeat-type", self._on_repeat_changed)
         self.player.connect("volume-changed", self._on_volume_changed)
+        self.player.connect("seeked", self._on_seeked)
 
-        self.start_position_updates()
+        self.start_length_updates()
 
-    def start_position_updates(self):
-        """Start a repeating timer to update the MPRIS Position property."""
-        GLib.timeout_add(500, self._update_position)  # update every 500ms
+    def start_length_updates(self):
+        """Start a repeating timer that announces the song's real length once the
+        player knows it. The position isn't announced as the song plays along:
+        MPRIS clients work it out themselves and are only told about a jump
+        (Seeked)."""
+        GLib.timeout_add(500, self._update_length)
 
-    def _update_position(self):
+    def _update_length(self):
         if self.player.playing_track:
             duration = self.player.query_duration() / 1000
 
@@ -219,16 +226,6 @@ class MPRIS(Server):
                     },
                     [],
                 )
-
-            self.PropertiesChanged(
-                self.__MPRIS_PLAYER_IFACE,
-                {
-                    "Position": GLib.Variant(
-                        "x", int(self.player.query_position() / 1000)
-                    )
-                },
-                [],
-            )
         return True
 
     def Raise(self):
@@ -267,7 +264,7 @@ class MPRIS(Server):
     def Seek(self, offset):
         """Seek forward or backward by the given offset (offset in microseconds)"""
         current_pos_us = self.player.query_position() / 1000
-        duration_us = self.player.query_duration() / 1000
+        duration_us = self._length_us()
 
         new_pos_us = current_pos_us + offset
 
@@ -277,22 +274,33 @@ class MPRIS(Server):
 
         self.player.seek(seek_fraction)
 
-        self.PropertiesChanged(
-            self.__MPRIS_PLAYER_IFACE,
-            {"Position": GLib.Variant("x", int(new_pos_us))},
-            [],
-        )
-
     def SetPosition(self, track_id, position):
-        """Set the playback position to a specific point (position in microseconds)"""
-        duration_us = self.player.query_duration() / 1000
+        """Jump to a point in the song (position in microseconds), as a media
+        widget's slider asks for. As MPRIS says, nothing happens when the request
+        names another song than the current one (it changed meanwhile) or a
+        point outside the song."""
+        track = self.player.playing_track
+        duration_us = self._length_us()
+        if track is None or track_id != f"/Track/{track.id}":
+            return
+        if duration_us <= 0 or not 0 <= position <= duration_us:
+            return
+        self.player.seek(position / duration_us)
 
-        position = max(0, min(position, duration_us))
+    def _length_us(self):
+        """The song's length in microseconds: the player's own, or TIDAL's for a
+        song that is loaded but hasn't been played yet"""
+        return (self.player.query_duration() or self.player.duration) / 1000
 
-        self.PropertiesChanged(
+    def _on_seeked(self, _player, _old_position, new_position):
+        """The song jumped (the slider here or in a widget, Back to its start):
+        tell MPRIS clients where to (seconds from the player, microseconds out)"""
+        self.__bus.emit_signal(
+            None,
+            self.__MPRIS_PATH,
             self.__MPRIS_PLAYER_IFACE,
-            {"Position": GLib.Variant("x", int(position))},
-            [],
+            "Seeked",
+            GLib.Variant("(x)", (int(new_position * 1_000_000),)),
         )
 
     def Get(self, interface, property_name):
