@@ -45,7 +45,10 @@ class HTExplorePage(HTGenericPage):
             self.tries += 1
             if self.tries < 5:
                 self._load_async()
-            return
+                return
+            # Given up: the error page with Retry, which tries 5 times again
+            self.tries = 0
+            raise
 
     def _load_finish(self) -> None:
         self.set_tag("explore")

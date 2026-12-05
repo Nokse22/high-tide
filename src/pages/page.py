@@ -109,7 +109,16 @@ class Page(Adw.NavigationPage, IDisconnectable):
         """
 
         def _loaded():
-            self._load_finish()
+            last = self.content.get_last_child()
+            try:
+                self._load_finish()
+            except Exception:
+                logger.exception("Error while showing Page")
+                # What was added before it failed goes, or Retry shows it twice
+                while self.content.get_last_child() not in (last, None):
+                    self.content.remove(self.content.get_last_child())
+                self._show_load_error()
+                return
             self.content_stack.set_visible_child_name("content")
             utils.fix_theme_icons(self, remember=False)
 
