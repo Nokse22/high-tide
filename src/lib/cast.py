@@ -222,6 +222,13 @@ class _Connection:
             if not self.closed:
                 logger.info(f"Cast connection ended: {e}")
         self.closed = True
+        # Closed here, once nothing reads it any more (see close), and with no
+        # message being sent meanwhile
+        with self.lock:
+            try:
+                self.sock.close()
+            except OSError:
+                pass
         for event, _reply in list(self.waiting.values()):
             event.set()
 
@@ -234,9 +241,17 @@ class _Connection:
                 self.closed = True
 
     def close(self) -> None:
+        """End the connection: the thread that reads it stops, then closes the socket.
+
+        Closed from here while that thread waited for the device's next message,
+        the socket's number went to the next file opened, and the thread then read
+        that message from the file. Back from a device that had refused a song,
+        the file was the cached song being played, which got the wrong bytes after
+        it and broke a few seconds later.
+        """
         self.closed = True
         try:
-            self.sock.close()
+            self.sock.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
 
