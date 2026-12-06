@@ -28,6 +28,7 @@ from typing import Callable
 import requests
 import tidalapi
 from gi.repository import Adw, Gio, GLib, GObject, Gst, Gtk, Pango, Xdp, Gdk
+from tidalapi.exceptions import TooManyRequests
 from tidalapi.media import Quality
 from tidalapi.mix import MixV2
 
@@ -566,21 +567,42 @@ class HighTideWindow(Adw.ApplicationWindow):
                 is_pkce=is_pkce,
             )
         except Exception as e:
-            # TIDAL couldn't be reached, which says nothing about the login: go on
-            # as who was logged in last time, with what is kept, and ask again later
-            unreachable = isinstance(e, (requests.ConnectionError, requests.Timeout))
-            if unreachable and answers.login_from_kept(self.session):
-                logger.info("TIDAL can't be reached: starting with what is kept")
+            # TIDAL couldn't be reached or has trouble of its own, which says
+            # nothing about the login: go on as who was logged in last time, with
+            # what is kept, and ask again later
+            no_answer = self._no_answer(e)
+            if no_answer and answers.login_from_kept(self.session):
+                logger.info(f"No answer from TIDAL ({e!r}): starting with what is kept")
                 self.offline_login = True
                 GLib.idle_add(self.on_logged_in)
             else:
                 logger.exception("Error while logging in!")
                 GLib.idle_add(self.on_login_failed)
-            if unreachable:
+            if no_answer:
                 GLib.idle_add(self._retry_login_later)
         else:
             answers.keep_login(self.session)
             GLib.idle_add(self.on_logged_in)
+
+    @staticmethod
+    def _no_answer(error: Exception) -> bool:
+        """Whether a failed login question says nothing about the login itself:
+        TIDAL couldn't be reached, answered with an error of its own (500 and up),
+        asked to slow down, or what came back wasn't TIDAL's answer at all"""
+        if isinstance(error, requests.HTTPError):
+            response = error.response
+            return response is not None and (
+                response.status_code >= 500 or response.status_code == 429
+            )
+        return isinstance(
+            error,
+            (
+                requests.ConnectionError,
+                requests.Timeout,
+                requests.exceptions.InvalidJSONError,
+                TooManyRequests,
+            ),
+        )
 
     def _retry_login_later(self) -> bool:
         """Ask TIDAL about the login again every half minute until it answers"""
@@ -601,9 +623,10 @@ class HighTideWindow(Adw.ApplicationWindow):
                     tokens["expiry-time"],
                     is_pkce=bool(tokens.get("is-pkce", False)),
                 )
-            except (requests.ConnectionError, requests.Timeout):
-                GLib.idle_add(self._retry_login_later)
-            except Exception:
+            except Exception as e:
+                if self._no_answer(e):
+                    GLib.idle_add(self._retry_login_later)
+                    return
                 logger.exception("Error while logging in!")
                 if not self.is_logged_in:
                     GLib.idle_add(self.on_login_failed)
