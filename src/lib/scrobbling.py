@@ -119,6 +119,8 @@ class Scrobbler:
         self.playback_started = False
         self.submitted = False
         self.generation = 0
+        self.announced = 0
+        self.announce_lock = threading.Lock()
 
         player.connect("song-changed", self.on_song_changed)
         player.connect("update-slider", self.on_tick)
@@ -150,7 +152,7 @@ class Scrobbler:
         self.generation += 1
 
         if self.track and self.playback_started and self.client.authenticated:
-            self._run(self.client.update_now_playing, self.track)
+            self._announce(self.track)
 
     def on_playing_changed(self, *_args):
         if not self.player.playing:
@@ -160,7 +162,7 @@ class Scrobbler:
             self.playback_started = True
             self.started_at = int(time.time())
             if self.client.authenticated:
-                self._run(self.client.update_now_playing, self.track)
+                self._announce(self.track)
         self.last_tick = time.monotonic()
 
     def on_tick(self, *_args):
@@ -202,4 +204,18 @@ class Scrobbler:
             return
         self._run(self.queue.send)
         if self.track and self.player.playing:
-            self._run(self.client.update_now_playing, self.track)
+            self._announce(self.track)
+
+    def _announce(self, track):
+        """Tell the service what is playing: one song at a time, and not a song
+        that another one has replaced by then. Sent all at once, the songs
+        skipped through could arrive last and stay shown."""
+        self.announced += 1
+        number = self.announced
+
+        def announce():
+            with self.announce_lock:
+                if number == self.announced:
+                    self.client.update_now_playing(track)
+
+        self._run(announce)
