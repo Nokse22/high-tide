@@ -135,11 +135,14 @@ class HTActivityPage(Page):
             except Exception:
                 logger.exception(f"Failed to load activity for {month}")
                 activity = {}
-            GLib.idle_add(self._set_activity, activity)
+            GLib.idle_add(self._set_activity, month, activity)
 
         threading.Thread(target=_load).start()
 
-    def _set_activity(self, activity: dict) -> None:
+    def _set_activity(self, month: dict, activity: dict) -> None:
+        # Another month was chosen meanwhile, and its answer can be here already
+        if month is not self.timeline[self.month_dropdown.get_selected()]:
+            return
         self.activity = activity
         self._show_activity()
 
