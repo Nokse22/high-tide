@@ -89,9 +89,9 @@ class HighTideApplication(Adw.Application):
                 window.videoplayer.clear()
 
     def do_open(self, files: List[Gio.File], n_files: int, hint: str) -> None:
-        self.win: HighTideWindow | None = self.props.active_window
-        if not self.win:
-            self.do_activate()
+        # Brings the window up too: it may be hidden (running in the background)
+        # or behind other windows
+        self.do_activate()
 
         uri: str = files[0].get_uri()
         if uri:
