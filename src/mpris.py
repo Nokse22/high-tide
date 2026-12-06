@@ -238,19 +238,23 @@ class MPRIS(Server):
 
     def Next(self):
         """Skip to the next track in the playlist or queue"""
-        self.player.play_next(skip=True)
+        if self.window.is_logged_in:
+            self.player.play_next(skip=True)
 
     def Previous(self):
         """Skip to the previous track or restart the current track"""
-        self.player.play_previous()
+        if self.window.is_logged_in:
+            self.player.play_previous()
 
     def PlayPause(self):
         """Toggle between play and pause states"""
-        self.player.play_pause()
+        if self.window.is_logged_in or self.player.playing:
+            self.player.play_pause()
 
     def Play(self):
         """Start or resume playback"""
-        self.player.play(fade=True)
+        if self.window.is_logged_in:
+            self.player.play(fade=True)
 
     def Pause(self):
         """Pause the current playback"""

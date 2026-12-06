@@ -608,6 +608,10 @@ class HighTideWindow(Adw.ApplicationWindow):
                 if not self.is_logged_in:
                     GLib.idle_add(self.on_login_failed)
             else:
+                if not self.secret_store.token_dictionary:
+                    # Logged out while TIDAL was being asked
+                    self._forget_login()
+                    return
                 answers.keep_login(self.session)
                 GLib.idle_add(self._on_tidal_reached)
 
@@ -638,12 +642,42 @@ class HighTideWindow(Adw.ApplicationWindow):
         Clears stored authentication tokens and navigates back to the
         not logged in page.
         """
+        self.is_logged_in = False
+        self.offline_login = False
+        if self._login_retry is not None:
+            GLib.source_remove(self._login_retry)
+            self._login_retry = None
+
+        # The music stops, and the player and the tabs wait for the next login
+        self.player_object.pause()
+        self.play_reporter.flush()
+        self.player_lyrics_queue.set_sensitive(False)
+        self.navigation_buttons.set_sensitive(False)
+        # The next login brings the saved queue and history back: not on top of
+        # these
+        self.queue_restored = False
+        self.history_restored = False
+        self.player_object.clear_queue()
+        del self.player_object.played_songs[:]
+        self.player_object.can_go_prev = False
+        self.player_object.notify("can-go-prev")
+        self.player_object.emit("history-changed")
+
+        # The login goes from the keyring and from High Tide itself: with it
+        # still in the session, every page went on working as the account
         self.secret_store.clear()
         answers.forget()
         utils.device_login = False
+        self._forget_login()
 
         page = HTNotLoggedInPage().load()
         self.navigation_view.replace([page])
+
+    def _forget_login(self) -> None:
+        self.session.access_token = None
+        self.session.refresh_token = None
+        self.session.expiry_time = None
+        self.session.session_id = None
 
     def on_logged_in(self):
         """Handle successful user login"""
