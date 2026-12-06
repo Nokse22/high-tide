@@ -56,12 +56,17 @@ class LoginDialog(Adw.Dialog):
     login_button = Gtk.Template.Child()
     error_label = Gtk.Template.Child()
 
+    # The login dialog that is open, if any
+    current = None
+
     def __init__(self, win: Any, session: tidalapi.Session) -> None:
         super().__init__()
 
         self.session = session
         self.win = win
         self.done = False
+        self.succeeded = False
+        LoginDialog.current = self
 
         self.browser_link_button.set_uri(self.session.pkce_login_url())
         self.connect("closed", self._on_closed)
@@ -70,6 +75,8 @@ class LoginDialog(Adw.Dialog):
 
     def _on_closed(self, *_args) -> None:
         self.done = True
+        if LoginDialog.current is self:
+            LoginDialog.current = None
 
     # QR code login
 
@@ -97,11 +104,11 @@ class LoginDialog(Adw.Dialog):
                 logger.info("The QR code login link expired, making a new one")
                 GLib.idle_add(self._start_qr_login)
             return
-        if self.done:
-            return
+        # Approved, maybe after this dialog was closed: its code can still be
+        # approved on the phone then, and that is a login all the same
         if self.session.check_login():
             GLib.idle_add(self._on_success, False)
-        else:
+        elif not self.done:
             GLib.idle_add(self._on_qr_failure, _("Login was rejected by TIDAL."))
 
     def _show_qr_code(self, link_login) -> None:
@@ -205,8 +212,10 @@ class LoginDialog(Adw.Dialog):
             GLib.idle_add(self._on_failure, _("Login was rejected by TIDAL."))
 
     def _on_success(self, is_pkce: bool) -> None:
-        if self.done:
+        if self.succeeded or (self.done and self.win.is_logged_in):
+            # (a code of a closed dialog approved after logging in another way)
             return
+        self.succeeded = True
         self.done = True
         utils.device_login = not is_pkce
         try:
@@ -218,7 +227,11 @@ class LoginDialog(Adw.Dialog):
             logger.exception("Could not save the login to the keyring")
             saved = False
         self.win.on_logged_in()
-        self.close()
+        # This dialog, or the one opened after this one was closed
+        dialog = LoginDialog.current
+        if dialog is not None:
+            dialog.done = True
+            dialog.close()
         if not saved:
             utils.send_toast(
                 _("Couldn't save your login to the keyring, so you'll need to log in again next time"),
