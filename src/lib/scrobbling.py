@@ -76,28 +76,43 @@ class ScrobbleQueue:
             if not entries or not self.client.authenticated:
                 self._save(entries)
                 return
-            unsent = []
+            unsent, refused = [], 0
             for start in range(0, len(entries), self.batch_size):
                 batch = entries[start : start + self.batch_size]
                 if unsent:
                     unsent += batch
                     continue
-                try:
-                    self.client.scrobble(batch)
-                except Exception as exc:
-                    if getattr(exc, "retry", True):
-                        logger.info(
-                            f"Couldn't send to {self.name}, will try again later: "
-                            f"{exc}"
-                        )
-                        unsent += batch
-                    else:
-                        logger.warning(
-                            f"{self.name} refused {len(batch)} play(s): {exc}"
-                        )
-            if len(entries) > len(unsent):
-                logger.info(f"Sent {len(entries) - len(unsent)} play(s) to {self.name}")
+                later, dropped = self._send_batch(batch)
+                unsent += later
+                refused += dropped
+            sent = len(entries) - len(unsent) - refused
+            if sent:
+                logger.info(f"Sent {sent} play(s) to {self.name}")
             self._save(unsent)
+
+    def _send_batch(self, batch: list[dict]) -> tuple[list[dict], int]:
+        """Send batch. Returns the plays to send again later and how many the
+        service refused for good"""
+        try:
+            self.client.scrobble(batch)
+        except Exception as exc:
+            if getattr(exc, "retry", True):
+                logger.info(
+                    f"Couldn't send to {self.name}, will try again later: {exc}"
+                )
+                return batch, 0
+            if len(batch) == 1:
+                logger.warning(f"{self.name} refused a play: {exc}")
+                return [], 1
+            # One bad play gets all of them refused: the halves go on their own,
+            # down to the bad one, so the good ones aren't lost with it
+            half = len(batch) // 2
+            later, refused = self._send_batch(batch[:half])
+            if later:
+                return later + batch[half:], refused
+            later, dropped = self._send_batch(batch[half:])
+            return later, refused + dropped
+        return [], 0
 
     def clear(self) -> None:
         with self.lock:
