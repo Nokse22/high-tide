@@ -134,26 +134,29 @@ class HTActivityPage(Page):
                 activity = self._get_month(month)
             except Exception:
                 logger.exception(f"Failed to load activity for {month}")
-                activity = {}
+                activity = None
             GLib.idle_add(self._set_activity, month, activity)
 
         threading.Thread(target=_load).start()
 
-    def _set_activity(self, month: dict, activity: dict) -> None:
+    def _set_activity(self, month: dict, activity: dict | None) -> None:
         # Another month was chosen meanwhile, and its answer can be here already
         if month is not self.timeline[self.month_dropdown.get_selected()]:
             return
-        self.activity = activity
-        self._show_activity()
+        self.activity = activity or {}
+        self._show_activity(failed=activity is None)
 
-    def _show_activity(self) -> None:
+    def _show_activity(self, failed: bool = False) -> None:
         self.artists_list.remove_all()
 
         entries = self.activity.get("artists", [])
         self.artists_list.set_visible(bool(entries))
 
         total = self.activity.get("totalNrOfStreams")
-        if total:
+        if failed:
+            # Not "Nothing played yet": what was played that month isn't known
+            self.total_label.set_label(_("Couldn't load this month"))
+        elif total:
             self.total_label.set_label(
                 ngettext("{} play in total", "{} plays in total", total).format(
                     locale.format_string("%d", total, grouping=True)
