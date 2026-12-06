@@ -376,6 +376,16 @@ class HighTideWindow(Adw.ApplicationWindow):
             label.connect("activate-link", utils.open_uri)
 
         self.session = utils.create_tidal_session()
+        # A key TIDAL renews is saved (_keep_renewed_login)
+        renew = self.session.token_refresh
+
+        def token_refresh(refresh_token):
+            renewed = renew(refresh_token)
+            if renewed:
+                GLib.idle_add(self._keep_renewed_login)
+            return renewed
+
+        self.session.token_refresh = token_refresh
         # TIDAL's answers are kept, for when it can't be reached
         answers.install(self.session, Path(utils.CACHE_DIR, "answers"))
 
@@ -603,6 +613,21 @@ class HighTideWindow(Adw.ApplicationWindow):
                 TooManyRequests,
             ),
         )
+
+    def _keep_renewed_login(self) -> bool:
+        """TIDAL gave the login a new key, the old one having run out (after four
+        hours, with the browser login): save it. Otherwise the next start began
+        with the old one again, was turned down and had to ask for a new one,
+        three questions to TIDAL where one does."""
+        store = getattr(self, "secret_store", None)
+        tokens = store.token_dictionary if store else None
+        key = self.session.access_token
+        if tokens and key and key != tokens.get("access-token"):
+            try:
+                store.save(is_pkce=bool(tokens.get("is-pkce", False)))
+            except Exception:
+                logger.exception("Could not save the renewed login to the keyring")
+        return False
 
     def _retry_login_later(self) -> bool:
         """Ask TIDAL about the login again every half minute until it answers"""
