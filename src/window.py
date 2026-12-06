@@ -25,6 +25,7 @@ from gettext import gettext as _
 from pathlib import Path
 from typing import Callable
 
+import requests
 import tidalapi
 from gi.repository import Adw, Gio, GLib, GObject, Gst, Gtk, Pango, Xdp, Gdk
 from tidalapi.media import Quality
@@ -36,7 +37,7 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
                   ai, utils)
 from .lib import cast, dlna
 from .lib.cover_video import CoverVideo
-from .lib import scramble
+from .lib import answers, scramble
 from .lib.downloads import DownloadManager
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink
@@ -374,6 +375,8 @@ class HighTideWindow(Adw.ApplicationWindow):
             label.connect("activate-link", utils.open_uri)
 
         self.session = utils.create_tidal_session()
+        # TIDAL's answers are kept, for when it can't be reached
+        answers.install(self.session, Path(utils.CACHE_DIR, "answers"))
 
         utils.session = self.session
         utils.navigation_view = self.navigation_view
@@ -414,6 +417,9 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         self.queued_uri = None
         self.is_logged_in = False
+        # Logged in from what is kept, without reaching TIDAL (see th_login)
+        self.offline_login = False
+        self._login_retry = None
 
         self.videoplayer = CoverVideo()
         # The album whose moving cover the player holds
@@ -463,6 +469,8 @@ class HighTideWindow(Adw.ApplicationWindow):
             # Album covers and moving covers: least recently used ones go above
             # 500 MB, apart from the covers of downloads (needed offline)
             utils.evict_cache(utils.IMG_DIR, 0.5, self.downloads.keeps_cover)
+            # TIDAL's kept answers: 100 MB of the ones used last
+            utils.evict_cache(Path(utils.CACHE_DIR, "answers"), 0.1, (answers.LOGIN,))
             scramble.scramble_cache(utils.MUSIC_DIR)
 
         threading.Thread(target=tidy_cache, daemon=True).start()
@@ -557,11 +565,72 @@ class HighTideWindow(Adw.ApplicationWindow):
                 self.secret_store.token_dictionary["expiry-time"],
                 is_pkce=is_pkce,
             )
-        except Exception:
-            logger.exception("Error while logging in!")
-            GLib.idle_add(self.on_login_failed)
+        except Exception as e:
+            # TIDAL couldn't be reached, which says nothing about the login: go on
+            # as who was logged in last time, with what is kept, and ask again later
+            unreachable = isinstance(e, (requests.ConnectionError, requests.Timeout))
+            if unreachable and answers.login_from_kept(self.session):
+                logger.info("TIDAL can't be reached: starting with what is kept")
+                self.offline_login = True
+                GLib.idle_add(self.on_logged_in)
+            else:
+                logger.exception("Error while logging in!")
+                GLib.idle_add(self.on_login_failed)
+            if unreachable:
+                GLib.idle_add(self._retry_login_later)
         else:
+            answers.keep_login(self.session)
             GLib.idle_add(self.on_logged_in)
+
+    def _retry_login_later(self) -> bool:
+        """Ask TIDAL about the login again every half minute until it answers"""
+        if self._login_retry is None:
+            self._login_retry = GLib.timeout_add_seconds(30, self._retry_login)
+        return False
+
+    def _retry_login(self) -> bool:
+        def retry():
+            tokens = self.secret_store.token_dictionary
+            if not tokens:
+                return
+            try:
+                self.session.load_oauth_session(
+                    tokens["token-type"],
+                    tokens["access-token"],
+                    tokens["refresh-token"],
+                    tokens["expiry-time"],
+                    is_pkce=bool(tokens.get("is-pkce", False)),
+                )
+            except (requests.ConnectionError, requests.Timeout):
+                GLib.idle_add(self._retry_login_later)
+            except Exception:
+                logger.exception("Error while logging in!")
+                if not self.is_logged_in:
+                    GLib.idle_add(self.on_login_failed)
+            else:
+                answers.keep_login(self.session)
+                GLib.idle_add(self._on_tidal_reached)
+
+        self._login_retry = None
+        threading.Thread(target=retry, daemon=True).start()
+        return False
+
+    def _on_tidal_reached(self) -> bool:
+        """TIDAL answers again after a start without it"""
+        logger.info("TIDAL can be reached again")
+        self.offline_login = False
+        if not self.is_logged_in:
+            # Nothing was kept to start with
+            self.on_logged_in()
+            return False
+        # The collection as it is now, the downloads, and Home if it is waiting
+        utils.favourites_loaded.clear()
+        threading.Thread(target=self.th_load_favourites, args=()).start()
+        self.downloads.start()
+        home = self.navigation_view.find_page("home")
+        if home is not None and home.content_stack.get_visible_child_name() == "error":
+            home._on_retry_clicked()
+        return False
 
     def logout(self):
         """Log out the current user and return to login screen.
@@ -570,6 +639,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         not logged in page.
         """
         self.secret_store.clear()
+        answers.forget()
         utils.device_login = False
 
         page = HTNotLoggedInPage().load()
