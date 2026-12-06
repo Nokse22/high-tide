@@ -306,11 +306,12 @@ class DownloadManager(GObject.Object):
     def _offline_path(self, kind: str) -> str:
         return f"users/{self.session.user.id}/clients/{self.client_id}/offline/{kind}s"
 
-    def _listed(self, kind: str) -> List[str]:
-        """The ids of the albums or playlists TIDAL lists on this device"""
+    def _listed(self, kind: str) -> List[str] | None:
+        """The ids of the albums or playlists TIDAL lists on this device, or None
+        if TIDAL didn't say"""
         response = self._request("GET", self._offline_path(kind), params={"limit": 1000})
         if response is None or not response.ok:
-            return []
+            return None
         items = response.json().get("items", [])
         key = "uuid" if kind == "playlist" else "id"
         return [str(i.get("item", {}).get(key)) for i in items]
@@ -321,7 +322,7 @@ class DownloadManager(GObject.Object):
         fields = ("albumId",) if kind == "album" else ("playlistUuid", "uuid")
         for field in fields:
             self._request("POST", self._offline_path(kind), data={field: item_id})
-            if item_id in self._listed(kind):
+            if item_id in (self._listed(kind) or ()):
                 return True
         logger.warning(f"TIDAL didn't list {kind} {item_id} as downloaded")
         return False
@@ -622,12 +623,19 @@ class DownloadManager(GObject.Object):
             have = {k: c for k, c in self.collections.items() if ":" in k}
         if not have and self.had_record:
             return
-        if not self._register_device():
-            return
-        listed = {
-            f"{kind}:{i}" for kind in ("album", "playlist") for i in self._listed(kind)
-        }
+        # What TIDAL lists for this device, or None when it can't be asked (no
+        # network): the downloads here are then shown from TIDAL's kept answers
+        # (lib/answers.py), and brought in line with TIDAL another time
+        listed = None
+        if self._register_device():
+            albums = self._listed("album")
+            playlists = self._listed("playlist") if albums is not None else None
+            if playlists is not None:
+                listed = {f"album:{i}" for i in albums}
+                listed.update(f"playlist:{i}" for i in playlists)
         if not self.had_record:
+            if listed is None:
+                return
             # First start, or the cache was cleared: TIDAL knows what's downloaded
             for key in listed:
                 kind, item_id = key.split(":", 1)
@@ -642,11 +650,11 @@ class DownloadManager(GObject.Object):
                     continue
                 self._fetch_collection(key, item)
             return
-        for key, collection in have.items():
+        for key in have if listed is not None else ():
             kind, item_id = key.split(":", 1)
             if key not in listed:
                 self._list_on_tidal(kind, item_id)
-        for key in listed - set(have):
+        for key in (listed or set()) - set(have):
             kind, item_id = key.split(":", 1)
             self._unlist_on_tidal(kind, item_id)
         # Songs added to a playlist since, or not downloaded yet, or due to renew
