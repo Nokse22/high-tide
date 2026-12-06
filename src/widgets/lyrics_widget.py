@@ -136,9 +136,14 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
 
         self._reset_scroll()
 
-    def clear(self):
-        """Clears the lyrics"""
-        self.stack.set_visible_child_name("status_page")
+    def clear(self, loading: bool = False):
+        """Clears the lyrics
+
+        Args:
+            loading (bool): the lyrics of another song are on their way: no lines
+                are shown, and not "No Lyrics" either
+        """
+        self.stack.set_visible_child_name("lyrics_page" if loading else "status_page")
         self.list_store.remove_all()
 
         # Reset selection model
