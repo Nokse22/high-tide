@@ -89,7 +89,6 @@ class SecretStore:
         the system keyring/secret storage.
         """
         self.token_dictionary.clear()
-        self.save()
 
         Secret.password_clear_sync(self.schema, {}, None)
 
