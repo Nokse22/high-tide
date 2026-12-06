@@ -20,6 +20,7 @@
 import logging
 import threading
 from gettext import gettext as _
+from gettext import ngettext
 
 from gi.repository import Gio, GLib, Gtk
 
@@ -132,7 +133,7 @@ class TrackListPage(Page):
 
     def _show_count(self) -> None:
         self.count_label.set_label(
-            _("{} tracks ({})").format(
+            ngettext("{} track ({})", "{} tracks ({})", self.shown_count).format(
                 self.shown_count,
                 utils.pretty_duration(self.shown_duration),
             )

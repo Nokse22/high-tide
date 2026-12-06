@@ -20,6 +20,7 @@
 import html
 import logging
 from gettext import gettext as _
+from gettext import ngettext
 from typing import List
 
 from gi.repository import Gtk
@@ -168,7 +169,7 @@ class HTCreditsPage(Page):
             ),
             (
                 _("Tracks"),
-                _("{} tracks ({})").format(
+                ngettext("{} track ({})", "{} tracks ({})", album.num_tracks).format(
                     album.num_tracks, utils.pretty_duration(album.duration)
                 ),
             ),
