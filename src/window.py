@@ -715,6 +715,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         # still in the session, every page went on working as the account
         self.secret_store.clear()
         answers.forget()
+        self.downloads.use_account(None)
         utils.device_login = False
         self._forget_login()
         utils.forget_account()
@@ -731,6 +732,9 @@ class HighTideWindow(Adw.ApplicationWindow):
     def on_logged_in(self):
         """Handle successful user login"""
         logger.info("logged in")
+
+        # The downloads of who logged in
+        self.downloads.use_account(self.session.user.id)
 
         # Read before Home is shown, which counts as using Home
         last_tab = self.settings.get_string("last-tab")
