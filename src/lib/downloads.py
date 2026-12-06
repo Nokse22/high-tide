@@ -89,6 +89,10 @@ class DownloadManager(GObject.Object):
         self.collections: Dict[str, dict] = {}
         self.tracks: Dict[str, dict] = {}
         self.had_record = False
+        # Albums and playlists TIDAL listed for this device when there was no
+        # record here (the cache was cleared) that couldn't be fetched then, by
+        # key: tried again at each check, and not unlisted on TIDAL meanwhile
+        self.restore: set = set()
         self._load()
         self.jobs: queue.Queue = queue.Queue()
         # Songs waiting for or being downloaded, by id
@@ -129,10 +133,15 @@ class DownloadManager(GObject.Object):
         self.had_record = True
         self.collections = data.get("collections", {})
         self.tracks = data.get("tracks", {})
+        self.restore = set(data.get("restore", []))
 
     def _save(self) -> None:
         with self.lock:
-            data = {"collections": self.collections, "tracks": self.tracks}
+            data = {
+                "collections": self.collections,
+                "tracks": self.tracks,
+                "restore": sorted(self.restore),
+            }
             try:
                 tmp = self.path.with_suffix(".tmp")
                 tmp.write_text(json.dumps(data))
@@ -665,12 +674,32 @@ class DownloadManager(GObject.Object):
             logger.info("Back online: checking the downloads")
             self._check()
 
+    def _restore(self, key: str) -> bool:
+        """Download again an album or playlist that TIDAL lists for this device
+        and that isn't here. False if it couldn't be fetched now."""
+        kind, item_id = key.split(":", 1)
+        try:
+            item = (
+                self.session.album(item_id)
+                if kind == "album"
+                else self.session.playlist(item_id)
+            )
+        except Exception:
+            logger.warning(f"Couldn't get {key} that TIDAL lists as downloaded")
+            return False
+        if not self._fetch_collection(key, item):
+            return False
+        with self.lock:
+            self.restore.discard(key)
+            self._save()
+        return True
+
     def _start(self) -> None:
         with self.lock:
             # Albums and playlists: TIDAL has no list of the saved songs (My Tracks),
             # which sync with the favourites instead
             have = {k: c for k, c in self.collections.items() if ":" in k}
-        if not have and self.had_record:
+        if not have and not self.restore and self.had_record:
             return
         # What TIDAL lists for this device, or None when it can't be asked (no
         # network): the downloads here are then shown from TIDAL's kept answers
@@ -685,26 +714,29 @@ class DownloadManager(GObject.Object):
         if not self.had_record:
             if listed is None:
                 return
-            # First start, or the cache was cleared: TIDAL knows what's downloaded
-            for key in listed:
-                kind, item_id = key.split(":", 1)
-                try:
-                    item = (
-                        self.session.album(item_id)
-                        if kind == "album"
-                        else self.session.playlist(item_id)
-                    )
-                except Exception:
-                    logger.warning(f"Couldn't get {key} that TIDAL lists as downloaded")
-                    continue
-                self._fetch_collection(key, item)
+            # First start, or the cache was cleared: TIDAL knows what's downloaded.
+            # One that can't be fetched now is remembered and tried again: left
+            # out of the record, the next check took it for one removed here and
+            # unlisted it on TIDAL
+            with self.lock:
+                self.restore = set(listed)
+            for key in sorted(listed):
+                self._restore(key)
             return
+        restored = set()
+        for key in sorted(self.restore) if listed is not None else ():
+            if key not in listed:
+                with self.lock:
+                    self.restore.discard(key)
+                    self._save()
+            elif self._restore(key):
+                restored.add(key)
         # (a download removed while this check runs is left alone from here on)
         for key in have if listed is not None else ():
             kind, item_id = key.split(":", 1)
             if key not in listed and key in self.collections:
                 self._list_on_tidal(kind, item_id)
-        for key in (listed or set()) - set(have):
+        for key in (listed or set()) - set(have) - restored - self.restore:
             kind, item_id = key.split(":", 1)
             self._unlist_on_tidal(kind, item_id)
         # Songs added to a playlist since, or not downloaded yet, or due to renew
