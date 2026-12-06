@@ -31,7 +31,7 @@ class HTNotLoggedInPage(Page):
         pass
 
     def _load_finish(self) -> None:
-        self.set_title("Not Logged In")
+        self.set_title(_("Not Logged In"))
 
         login_button: Gtk.Button = Gtk.Button(
             label=_("Login"),
