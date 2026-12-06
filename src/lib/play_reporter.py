@@ -164,6 +164,7 @@ class PlayReporter:
         self.queue_path = queue_path
 
         self.current: _PlaySession | None = None
+        self.continuing = False
         self.was_playing = player.playing
         self.queue_lock = threading.Lock()
 
@@ -176,14 +177,30 @@ class PlayReporter:
         position = self.player.query_position(default=None)
         return position / 1_000_000_000 if position else 0.0
 
+    def _continues(self) -> bool:
+        """Whether the player loaded the playing song again to go on with it where
+        it was (a sound setting changed, a resume after a long pause): that is the
+        same play, not a new one"""
+        return (
+            self.current is not None
+            and self.player.playing_track is self.current.track
+            and bool(self.player.seek_after_sink_reload)
+        )
+
     def _update_position(self) -> bool:
         # The position is kept up to date, because when the song changes the
         # player already reports the position of the next one
-        if self.current and self.player.playing:
+        if self.continuing:
+            # Until the song is back at its place
+            self.continuing = self._continues()
+        elif self.current and self.player.playing:
             self.current.position = self._query_position()
         return True
 
     def _on_song_changed(self, *args) -> None:
+        self.continuing = self._continues()
+        if self.continuing:
+            return
         self._finish_current()
 
         track = self.player.playing_track
@@ -218,6 +235,10 @@ class PlayReporter:
 
     def _on_seeked(self, player, old_position: float, new_position: float) -> None:
         if not self.current:
+            return
+        if self.continuing:
+            # The song going back to where it was, not a jump in the play
+            self.current.position = new_position
             return
         self.current.add_action("PLAYBACK_STOP", old_position)
         self.current.add_action("PLAYBACK_START", new_position)
