@@ -262,7 +262,11 @@ class DownloadManager(GObject.Object):
         """Whether a downloaded song went past TIDAL's last date without renewing"""
         with self.lock:
             info = self.tracks.get(str(track_id))
-        return bool(info) and info.get("valid_until", 0) < time.time()
+            # A song that left its playlist, or isn't saved any more, keeps its
+            # dates here but is an ordinary cached song again, without them
+            if not info or str(track_id) not in self._kept_ids():
+                return False
+        return info.get("valid_until", 0) < time.time()
 
     # TIDAL
 
