@@ -93,6 +93,9 @@ class DownloadManager(GObject.Object):
         self.jobs: queue.Queue = queue.Queue()
         # Songs waiting for or being downloaded, by id
         self.pending: set = set()
+        # Albums and playlists chosen for download and still being set up (listed
+        # on TIDAL, their songs fetched), by key: taken back meanwhile, they go
+        self.starting: set = set()
         self.client_id = None
         # The albums and playlists themselves, once fetched, by key
         self.objects: Dict[str, Any] = {}
@@ -157,7 +160,9 @@ class DownloadManager(GObject.Object):
         with self.lock:
             collection = self.collections.get(key) if key else None
             if collection is None:
-                return "none"
+                # Chosen a moment ago: the menu's tick is on, and taking it off
+                # takes the download back
+                return "downloading" if key in self.starting else "none"
             if any(t in self.pending for t in collection["tracks"]):
                 return "downloading"
             if any(t not in self.tracks for t in collection["tracks"]):
@@ -353,11 +358,23 @@ class DownloadManager(GObject.Object):
 
     def add(self, item: Any) -> None:
         """Download an album or playlist"""
+        key = collection_key(item)
+        with self.lock:
+            if key in self.starting:
+                return
+            self.starting.add(key)
         # Tried again: say so again if the disk is still too full
         self.out_of_space = False
         threading.Thread(target=self._add, args=(item,), daemon=True).start()
 
     def _add(self, item: Any) -> None:
+        try:
+            self._set_up(item)
+        finally:
+            with self.lock:
+                self.starting.discard(collection_key(item))
+
+    def _set_up(self, item: Any) -> None:
         key = collection_key(item)
         kind, item_id = key.split(":", 1)
         if not self._register_device():
@@ -368,11 +385,18 @@ class DownloadManager(GObject.Object):
             return
         with self.lock:
             self.announce.add(key)
-        if not self._fetch_collection(key, item):
-            with self.lock:
-                known = key in self.collections
-                if not known:
-                    self.announce.discard(key)
+        fetched = self._fetch_collection(key, item, lambda: key in self.starting)
+        with self.lock:
+            known = key in self.collections
+            taken_back = key not in self.starting
+            if not known:
+                self.announce.discard(key)
+        if taken_back:
+            # Removed again while it was being set up (remove found nothing to
+            # remove yet): it went on and was downloaded all the same
+            self._unlist_on_tidal(kind, item_id)
+            return
+        if not fetched:
             if not known:
                 # Nothing of it is here: it isn't left listed on TIDAL either,
                 # and it is said, where there was no word after "Downloading"
@@ -384,9 +408,11 @@ class DownloadManager(GObject.Object):
         # Everything already saved: nothing was queued, so say it here
         self._announce_finished()
 
-    def _fetch_collection(self, key: str, item: Any) -> bool:
+    def _fetch_collection(self, key: str, item: Any, wanted: Any = None) -> bool:
         """Take the songs of an album or playlist as they are now and queue the
-        ones to download. False if its songs couldn't be fetched."""
+        ones to download. False if its songs couldn't be fetched. wanted says,
+        once they are fetched, whether the download is still wanted: removed
+        meanwhile, it isn't recorded again."""
         try:
             tracks = self.player.get_track_list(item) or []
         except Exception:
@@ -395,6 +421,8 @@ class DownloadManager(GObject.Object):
         # Songs not available in this country can't be played or downloaded
         tracks = [t for t in tracks if getattr(t, "available", True)]
         with self.lock:
+            if wanted is not None and not wanted():
+                return True
             self._note_albums(tracks)
             self.objects[key] = item
             self.collections[key] = {
@@ -427,6 +455,8 @@ class DownloadManager(GObject.Object):
         music cache like any played song, until the cache cleanup removes them"""
         key = collection_key(item)
         with self.lock:
+            # Chosen a moment ago and not here yet: _set_up drops it
+            self.starting.discard(key)
             if self.collections.pop(key, None) is None:
                 return
             self.objects.pop(key, None)
@@ -669,9 +699,10 @@ class DownloadManager(GObject.Object):
                     continue
                 self._fetch_collection(key, item)
             return
+        # (a download removed while this check runs is left alone from here on)
         for key in have if listed is not None else ():
             kind, item_id = key.split(":", 1)
-            if key not in listed:
+            if key not in listed and key in self.collections:
                 self._list_on_tidal(kind, item_id)
         for key in (listed or set()) - set(have):
             kind, item_id = key.split(":", 1)
@@ -688,4 +719,4 @@ class DownloadManager(GObject.Object):
             except Exception:
                 logger.warning(f"Couldn't get {key} to check its download")
                 continue
-            self._fetch_collection(key, item)
+            self._fetch_collection(key, item, lambda key=key: key in self.collections)
