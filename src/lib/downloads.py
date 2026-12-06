@@ -363,16 +363,30 @@ class DownloadManager(GObject.Object):
             return
         with self.lock:
             self.announce.add(key)
-        self._fetch_collection(key, item)
+        if not self._fetch_collection(key, item):
+            with self.lock:
+                known = key in self.collections
+                if not known:
+                    self.announce.discard(key)
+            if not known:
+                # Nothing of it is here: it isn't left listed on TIDAL either,
+                # and it is said, where there was no word after "Downloading"
+                self._unlist_on_tidal(kind, item_id)
+                GLib.idle_add(
+                    utils.send_toast, _("Couldn't download {}").format(item.name), 3
+                )
+                return
         # Everything already saved: nothing was queued, so say it here
         self._announce_finished()
 
-    def _fetch_collection(self, key: str, item: Any) -> None:
+    def _fetch_collection(self, key: str, item: Any) -> bool:
+        """Take the songs of an album or playlist as they are now and queue the
+        ones to download. False if its songs couldn't be fetched."""
         try:
             tracks = self.player.get_track_list(item) or []
         except Exception:
             logger.exception(f"Couldn't get the songs of {key}")
-            return
+            return False
         # Songs not available in this country can't be played or downloaded
         tracks = [t for t in tracks if getattr(t, "available", True)]
         with self.lock:
@@ -386,6 +400,7 @@ class DownloadManager(GObject.Object):
             self._save()
         self._changed()
         self._queue_missing(tracks)
+        return True
 
     def _queue_missing(self, tracks: List[Any]) -> None:
         queued = False
