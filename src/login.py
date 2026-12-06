@@ -32,6 +32,9 @@ from gi.repository import Adw, Gdk, GLib, Gtk
 
 logger = logging.getLogger(__name__)
 
+# How long until the QR code is asked for again when TIDAL couldn't be reached
+RETRY_SECONDS = 5
+
 
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/login.ui")
 class LoginDialog(Adw.Dialog):
@@ -78,8 +81,12 @@ class LoginDialog(Adw.Dialog):
         try:
             link_login, future = self.session.login_oauth()
         except Exception as exc:
-            logger.exception("Could not start the QR code login")
-            GLib.idle_add(self._on_qr_failure, self._reason(exc))
+            unreachable = isinstance(exc, (requests.ConnectionError, requests.Timeout))
+            if unreachable:
+                logger.info(f"Could not start the QR code login, trying again: {exc}")
+            else:
+                logger.exception("Could not start the QR code login")
+            GLib.idle_add(self._on_qr_failure, self._reason(exc), unreachable)
             return
         GLib.idle_add(self._show_qr_code, link_login)
         try:
@@ -112,11 +119,10 @@ class LoginDialog(Adw.Dialog):
         self.qr_error_label.set_visible(False)
 
         texture = self._qr_texture(url)
+        self.qr_stack.set_visible(texture is not None)
         if texture is not None:
             self.qr_picture.set_paintable(texture)
             self.qr_stack.set_visible_child_name("code")
-        else:
-            self.qr_stack.set_visible(False)
 
     @staticmethod
     def _qr_texture(url: str) -> Gdk.Texture | None:
@@ -138,11 +144,24 @@ class LoginDialog(Adw.Dialog):
             return _("TIDAL can't be reached")
         return str(exc)
 
-    def _on_qr_failure(self, message: str) -> None:
+    def _on_qr_failure(self, message: str, try_again: bool = False) -> None:
+        if self.done:
+            return
+        # Without the link and code of before: they have run out
         self.qr_stack.set_visible(False)
+        self.link_button.set_visible(False)
+        self.code_label.set_visible(False)
         self.waiting_box.set_visible(False)
         self.qr_error_label.set_label(_("Login failed: {error}").format(error=message))
         self.qr_error_label.set_visible(True)
+        if try_again:
+            # TIDAL couldn't be reached: the code shows by itself once it can
+            GLib.timeout_add_seconds(RETRY_SECONDS, self._try_qr_again)
+
+    def _try_qr_again(self) -> bool:
+        if not self.done:
+            threading.Thread(target=self._th_qr_login, daemon=True).start()
+        return False
 
     # Browser login
 
