@@ -717,6 +717,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         answers.forget()
         utils.device_login = False
         self._forget_login()
+        utils.forget_account()
 
         page = HTNotLoggedInPage().load()
         self.navigation_view.replace([page])

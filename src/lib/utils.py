@@ -565,6 +565,33 @@ class AlbumVersionFilter:
         return albums
 
 
+def forget_account() -> None:
+    """Drop the favourites, playlists and blocked items of who was logged in,
+    at logout. A list that can't be loaded keeps what it had (_load_favourites),
+    so the next account could have been shown the last one's."""
+    global favourite_mixes
+    global favourite_tracks
+    global favourite_artists
+    global favourite_albums
+    global favourite_playlists
+    global playlist_and_favorite_playlists
+    global user_playlists
+    global blocked_artists
+    global blocked_tracks
+    global blocked_videos
+
+    favourite_mixes = []
+    favourite_tracks = []
+    favourite_artists = []
+    favourite_albums = []
+    favourite_playlists = []
+    playlist_and_favorite_playlists = []
+    user_playlists = []
+    blocked_artists = []
+    blocked_tracks = []
+    blocked_videos = []
+
+
 def get_favourites() -> None:
     """Load all user favorites from TIDAL API and cache them globally.
 
