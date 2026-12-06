@@ -142,6 +142,10 @@ class Scrobbler:
         threading.Thread(target=worker, daemon=True).start()
 
     def on_song_changed(self, *_args):
+        if not self._continues():
+            self._new_play()
+
+    def _new_play(self):
         self.track = self.player.playing_track
         self.started_at = int(time.time())
         self.listened_seconds = 0.0
@@ -165,6 +169,16 @@ class Scrobbler:
                 self._announce(self.track)
         self.last_tick = time.monotonic()
 
+    def _continues(self) -> bool:
+        """Whether the player loaded the playing song again to go on with it where
+        it was (a sound setting changed, a resume after a long pause): that is the
+        same play, not a new one"""
+        return (
+            self.track is not None
+            and self.player.playing_track is self.track
+            and bool(self.player.seek_after_sink_reload)
+        )
+
     def on_tick(self, *_args):
         if not self.track or not self.player.playing:
             return
@@ -173,8 +187,12 @@ class Scrobbler:
         position = self.player.query_position(default=0) / 1_000_000_000
 
         # A backwards jump to the beginning while repeating the same track is a new play
-        if position + 2 < self.last_position and position < 5:
-            self.on_song_changed()
+        if (
+            position + 2 < self.last_position
+            and position < 5
+            and not self._continues()
+        ):
+            self._new_play()
             return
 
         if self.last_tick is not None:
