@@ -22,7 +22,9 @@ import io
 import threading
 from gettext import gettext as _
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
+import requests
 import tidalapi
 
 from .lib import utils
@@ -77,7 +79,7 @@ class LoginDialog(Adw.Dialog):
             link_login, future = self.session.login_oauth()
         except Exception as exc:
             logger.exception("Could not start the QR code login")
-            GLib.idle_add(self._on_qr_failure, str(exc))
+            GLib.idle_add(self._on_qr_failure, self._reason(exc))
             return
         GLib.idle_add(self._show_qr_code, link_login)
         try:
@@ -129,6 +131,13 @@ class LoginDialog(Adw.Dialog):
         )
         return Gdk.Texture.new_from_bytes(GLib.Bytes.new(buffer.getvalue()))
 
+    @staticmethod
+    def _reason(exc: Exception) -> str:
+        """Why a login failed, in words for the dialog"""
+        if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
+            return _("TIDAL can't be reached")
+        return str(exc)
+
     def _on_qr_failure(self, message: str) -> None:
         self.qr_stack.set_visible(False)
         self.waiting_box.set_visible(False)
@@ -157,12 +166,18 @@ class LoginDialog(Adw.Dialog):
         ).start()
 
     def _exchange_token(self, redirect_url: str) -> None:
+        if "code" not in parse_qs(urlsplit(redirect_url).query):
+            GLib.idle_add(
+                self._on_failure,
+                _("this isn't the address of the “Page not found” page"),
+            )
+            return
         try:
             token_json = self.session.pkce_get_auth_token(redirect_url)
             self.session.process_auth_token(token_json, is_pkce_token=True)
         except Exception as exc:
             logger.exception("PKCE token exchange failed")
-            GLib.idle_add(self._on_failure, str(exc))
+            GLib.idle_add(self._on_failure, self._reason(exc))
             return
 
         if self.session.check_login():
