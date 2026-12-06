@@ -2594,7 +2594,7 @@ class PlayerObject(GObject.GObject):
         )
         self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
 
-        if self.discord_rpc_enabled:
+        if self.discord_rpc_enabled and self.playing:
             discord_rpc.set_activity(self.playing_track, position // 1_000_000_000)
         return done
 
