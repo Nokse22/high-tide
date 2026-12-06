@@ -796,6 +796,9 @@ class HighTideWindow(Adw.ApplicationWindow):
                 target=utils.add_image, args=(image, album, self.small_image_canc)
             ).start()
 
+        # The lyrics of the song before stayed until this song's were here: they
+        # were marked along with this song, and a click on a line moved it there
+        self.lyrics_widget.clear(loading=True)
         threading.Thread(target=self.th_add_lyrics_to_page, args=(track,)).start()
 
         self.control_bar_artist = track.artist
