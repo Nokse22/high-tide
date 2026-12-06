@@ -52,6 +52,9 @@ class LineItemFactory(Gtk.SignalListItemFactory):
         )
 
         list_item.set_child(label)
+        # The marked line is set from the song's place only. A click doesn't mark
+        # a line, it asks for its time (HTLyricsWidget._on_line_activated)
+        list_item.set_selectable(False)
 
     def _on_bind(self, factory, list_item):
         label = list_item.get_child()
@@ -83,9 +86,12 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         self.list_store = Gio.ListStore.new(HTLine)
         self.factory = LineItemFactory()
         self.selection_model = None
-        self.handler_id = None
 
         self.list_view.set_factory(self.factory)
+        self.list_view.set_single_click_activate(True)
+        self.signals.append(
+            (self.list_view, self.list_view.connect("activate", self._on_line_activated))
+        )
 
         self.adjustment = self.list_view.get_vadjustment()
 
@@ -109,13 +115,9 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
 
         if self.has_timestamps:
             self.selection_model = Gtk.SingleSelection.new(self.list_store)
-            self.handler_id = self.selection_model.connect(
-                "selection-changed", self._on_selection_changed
-            )
             self.selection_model.set_selected(0)
         else:
             self.selection_model = Gtk.NoSelection.new(self.list_store)
-            self.handler_id = None
 
         self.list_view.set_model(self.selection_model)
 
@@ -148,7 +150,6 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
 
         # Reset selection model
         self.selection_model = None
-        self.handler_id = None
         self.has_timestamps = False
         self._reset_scroll()
 
@@ -188,10 +189,8 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
             self._scroll_to(target_position)
             self.prev_index = new_index
 
-        if self.has_timestamps and self.handler_id:
-            self.selection_model.handler_block(self.handler_id)
+        if self.has_timestamps and self.selection_model:
             self.selection_model.select_item(new_index, True)
-            self.selection_model.handler_unblock(self.handler_id)
 
     def _scroll_to(self, value):
         if self._animation:
@@ -213,12 +212,10 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         self.prev_value = 0
         self.adjustment.set_value(0)
 
-    def _on_selection_changed(self, selection_model, position, n_items):
-        if not self.has_timestamps:
-            return
-
-        selected_index = selection_model.get_selected()
-        if selected_index < self.list_store.get_n_items():
-            selected_line = self.list_store.get_item(selected_index)
-            if selected_line and selected_line.time > 0:
-                self.emit("seek", selected_line.time)
+    def _on_line_activated(self, _list_view, position):
+        """A click on a line: ask for its time. Taken from the line being
+        selected before, which a click on the marked line (the one being sung)
+        didn't do, as it is selected already"""
+        line = self.list_store.get_item(position)
+        if line is not None and line.time is not None:
+            self.emit("seek", line.time)
