@@ -220,6 +220,13 @@ class PlayReporter:
         if not self.current:
             return
         self.current.add_action("PLAYBACK_STOP", old_position)
+        duration = self.current.track.duration or 0
+        if duration and old_position > duration - 2 and new_position < 1:
+            # The song ended and starts over (repeat): a play of its own
+            self.current.actions.pop()
+            self.current.position = old_position
+            self._on_song_changed()
+            return
         self.current.add_action("PLAYBACK_START", new_position)
         self.current.position = new_position
 
