@@ -84,7 +84,15 @@ class DownloadManager(GObject.Object):
         super().__init__()
         self.player = player
         self.session = session
+        # Each account that logs in has its own record next to this one
+        # (use_account); path itself is the record from before that
         self.path = path
+        self.plain_path = path
+        self.account: str | None = None
+        self.by_account = False
+        # The music files and cover ids of the other accounts' downloads: kept
+        # by the cache cleanup like this account's (_other_accounts)
+        self._others: tuple | None = None
         self.lock = threading.RLock()
         self.collections: Dict[str, dict] = {}
         self.tracks: Dict[str, dict] = {}
@@ -135,8 +143,77 @@ class DownloadManager(GObject.Object):
         self.tracks = data.get("tracks", {})
         self.restore = set(data.get("restore", []))
 
+    def use_account(self, user_id: Any) -> None:
+        """Whose downloads these are: who logs in has a record of their own, in
+        the same folder, and at logout (None) nobody's is loaded. Nothing is
+        deleted either way: the songs and covers of every account's downloads
+        stay kept in the cache, and are back with their account. Without this,
+        the next account was shown the last one's downloads, and they were
+        listed on TIDAL as its own."""
+        account = str(user_id) if user_id else None
+        with self.lock:
+            if self.by_account and account == self.account:
+                return
+            self.by_account = True
+            self.account = account
+            self.collections, self.tracks, self.restore = {}, {}, set()
+            self.had_record = False
+            self.objects.clear()
+            self.starting.clear()
+            self.announce.clear()
+            # The device's id comes with the login
+            self.client_id = None
+            self._others = None
+            self.path = self.plain_path
+            if account is not None:
+                self.path = self.plain_path.with_name(
+                    f"{self.plain_path.stem}-{account}{self.plain_path.suffix}"
+                )
+                if not self.path.exists() and self.plain_path.exists():
+                    # The record from before each account had its own is the
+                    # first account's that logs in
+                    try:
+                        self.plain_path.rename(self.path)
+                    except OSError:
+                        logger.exception("Couldn't take over the downloads")
+                self._load()
+        self._changed()
+
+    def _logged_out(self) -> bool:
+        return self.by_account and self.account is None
+
+    def _other_accounts(self) -> tuple:
+        """The music files and the cover ids of the downloads in the folder's
+        other records: the other accounts', and everybody's while logged out"""
+        if self._others is None:
+            files, covers = set(), set()
+            plain = self.plain_path
+            mine = None if self._logged_out() else self.path
+            records = [plain, *plain.parent.glob(f"{plain.stem}-*{plain.suffix}")]
+            for path in records:
+                if path == mine:
+                    continue
+                try:
+                    data = json.loads(path.read_text())
+                    collections = data.get("collections", {})
+                    kept = {t for c in collections.values() for t in c["tracks"]}
+                    covers.update(k.split(":", 1)[1] for k in collections if ":" in k)
+                    for tid, info in data.get("tracks", {}).items():
+                        if tid in kept:
+                            files.add(info["file"])
+                            if info.get("album"):
+                                covers.add(info["album"])
+                except FileNotFoundError:
+                    continue
+                except Exception:
+                    logger.exception(f"Couldn't read the downloads in {path.name}")
+            self._others = (files, covers)
+        return self._others
+
     def _save(self) -> None:
         with self.lock:
+            if self._logged_out():
+                return
             data = {
                 "collections": self.collections,
                 "tracks": self.tracks,
@@ -244,6 +321,7 @@ class DownloadManager(GObject.Object):
                     for tid, info in self.tracks.items()
                     if tid in kept and info.get("album")
                 )
+                ids.update(self._other_accounts()[1])
                 self._cover_ids = frozenset(ids)
         # "<id>_<size>.jpg", or .mp4 for moving covers
         return name.rsplit("_", 1)[0] in self._cover_ids
@@ -254,7 +332,7 @@ class DownloadManager(GObject.Object):
             kept = self._kept_ids()
             return {
                 info["file"] for tid, info in self.tracks.items() if tid in kept
-            }
+            } | self._other_accounts()[0]
 
     def file_for(self, track_id: Any) -> Path | None:
         """The downloaded file of a song, in whatever quality it was downloaded"""
@@ -599,6 +677,7 @@ class DownloadManager(GObject.Object):
     def _download(self, track: Any) -> None:
         """Download one song, or only renew it when it's in the music cache"""
         tid = str(track.id)
+        account = self.account
         stream, revalidate, valid_until = self._offline_stream(track)
         quality = str(getattr(stream.audio_quality, "value", stream.audio_quality))
         with self.lock:
@@ -609,6 +688,9 @@ class DownloadManager(GObject.Object):
         if not path.exists() and not self.player.download_to_cache(track, stream, path):
             return
         with self.lock:
+            if account != self.account:
+                # Logged out meanwhile: not in the next account's record
+                return
             self.tracks[tid] = {
                 "file": path.name,
                 "revalidate": revalidate or 0,
@@ -651,7 +733,7 @@ class DownloadManager(GObject.Object):
 
     def _run_check(self) -> None:
         # One at a time: a reconnect can come while the one at start still runs
-        if not self._check_lock.acquire(blocking=False):
+        if self._logged_out() or not self._check_lock.acquire(blocking=False):
             return
         try:
             self._start()
