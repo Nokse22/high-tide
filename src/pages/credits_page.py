@@ -19,6 +19,7 @@
 
 import html
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from gettext import gettext as _
 from gettext import ngettext
 from typing import List
@@ -40,6 +41,8 @@ class HTCreditsPage(Page):
     __gtype_name__ = "HTCreditsPage"
 
     item: Track | Album | None = None
+    # A track's album, for when it was released
+    album: Album | None = None
     is_album: bool = False
     credits: List[dict] = []
     tracks_credits: List[dict] = []
@@ -77,11 +80,17 @@ class HTCreditsPage(Page):
 
         if not self.is_album:
             self.item = utils.get_track(self.id)
-            self.credits = request.request(
-                "GET",
-                f"tracks/{self.item.id}/credits",
-                params={"limit": 100, "includeContributors": "true"},
-            ).json()
+            # TIDAL's answers about a song don't say when its album came out
+            # (only when the song arrived on TIDAL): asked of the album, next to
+            # the credits
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                album = pool.submit(self._get_track_album)
+                self.credits = request.request(
+                    "GET",
+                    f"tracks/{self.item.id}/credits",
+                    params={"limit": 100, "includeContributors": "true"},
+                ).json()
+                self.album = album.result()
             return
 
         self.item = utils.get_album(self.id)
@@ -120,6 +129,7 @@ class HTCreditsPage(Page):
                 css_classes=["dim-label"],
                 margin_top=0,
             )
+            self._append_album_released()
             if not self._append_credits(self.credits):
                 self._append_label(_("No credits available"), css_classes=["dim-label"])
             return
@@ -157,6 +167,35 @@ class HTCreditsPage(Page):
                 number = "{}-{}".format(track.get("volumeNumber"), number)
             self._append_heading("{}. {}".format(number, track.get("title")), "heading")
             self._append_credits(entry["credits"])
+
+    def _get_track_album(self) -> Album | None:
+        try:
+            return utils.get_album(self.item.album.id)
+        except Exception:
+            # The credits show without it
+            logger.info(f"Couldn't get the album of track {self.item.id}")
+            return None
+
+    def _append_album_released(self) -> None:
+        album = self.album
+        release_date = album and (album.release_date or album.available_release_date)
+        if not release_date:
+            return
+        grid = self._new_grid()
+        grid.attach(self._new_role_label(_("Album released")), 0, 0, 1, 1)
+        grid.attach(
+            Gtk.Label(
+                label=utils.format_date(release_date),
+                xalign=0,
+                wrap=True,
+                selectable=True,
+            ),
+            1,
+            0,
+            1,
+            1,
+        )
+        self.append(grid)
 
     def _append_info(self) -> None:
         album: Album = self.item
