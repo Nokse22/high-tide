@@ -96,6 +96,11 @@ def install(session: Any, folder: Path) -> None:
         _unreachable_until = 0.0
         if what and response.status_code == 200:
             _write(what, params, response.text)
+        elif what and response.status_code >= 500:
+            # An error of TIDAL's own: its last good answer, if there is one
+            kept = _read(what, params, url)
+            if kept is not None:
+                return kept
         return response
 
     session.request.basic_request = basic_request
@@ -152,7 +157,7 @@ def _read(what: str, params: dict | None, url: str) -> requests.Response | None:
             os.utime(path)
         except OSError:
             pass
-    logger.info(f"TIDAL can't be reached: using its last answer to {what}")
+    logger.info(f"No answer from TIDAL: using its last answer to {what}")
     response = requests.Response()
     response.status_code = 200
     response.encoding = "utf-8"
