@@ -2582,10 +2582,26 @@ def replace_links(text: str) -> str:
     return replaced_text
 
 
+# How long a request to TIDAL waits to connect, and for the answer to go on
+TIDAL_TIMEOUT = (5, 15)
+
+
+class _TimeLimitAdapter(HTTPAdapter):
+    """Gives a request the time limit it didn't ask for: without one, a
+    connection that is taken and then stays silent was waited on for good"""
+
+    def send(self, request, **kwargs):
+        if kwargs.get("timeout") is None:
+            kwargs["timeout"] = TIDAL_TIMEOUT
+        return super().send(request, **kwargs)
+
+
 def create_tidal_session():
     tidal_session = tidalapi.Session()
-    retry = Retry(connect=3, backoff_factor=0.5)
-    adapter = HTTPAdapter(max_retries=retry)
+    # Three more tries in all, one of them for an answer that stops coming: the
+    # library's own ten, with waits that double, kept a page loading for minutes
+    retry = Retry(total=3, connect=3, read=1, backoff_factor=0.5)
+    adapter = _TimeLimitAdapter(max_retries=retry)
     tidal_session.request_session.mount("https://", adapter)
     return tidal_session
 
