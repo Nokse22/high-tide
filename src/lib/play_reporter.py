@@ -267,6 +267,10 @@ class PlayReporter:
             "uuid": str(uuid.uuid4()),
             "payload": session.get_payload(),
         }
+        user = self._get_user()
+        if user is not None:
+            # Whose play it is, should it have to wait in the file
+            event["user"] = user
         thread = threading.Thread(target=self._send, args=([event],))
         thread.start()
         if wait:
@@ -276,16 +280,27 @@ class PlayReporter:
         """Send the play in progress, call when the app closes"""
         self._finish_current(wait=True)
 
+    def _get_user(self) -> int | None:
+        return getattr(self.session.user, "id", None)
+
     def _send(self, events: List[dict]) -> None:
         with self.queue_lock:
             events = self._load_queue() + events
             now = int(time.time() * 1000)
             events = [e for e in events if now - e["ts"] < MAX_QUEUED_AGE_MS]
 
-            unsent = []
+            # Plays are sent as the account logged in: the ones another account
+            # couldn't send wait for it
+            user = self._get_user()
+            unsent = [e for e in events if e.get("user", user) != user]
+            events = [e for e in events if e.get("user", user) == user]
+
+            failed = False
             for start in range(0, len(events), MAX_BATCH):
                 batch = events[start : start + MAX_BATCH]
-                unsent += batch if unsent else self._post(batch)
+                left = batch if failed else self._post(batch)
+                failed = failed or bool(left)
+                unsent += left
 
             self._save_queue(unsent[-MAX_QUEUED:])
 
