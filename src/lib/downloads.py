@@ -487,6 +487,9 @@ class DownloadManager(GObject.Object):
             GLib.idle_add(utils.send_toast, _("TIDAL didn't allow downloads on this device"), 3)
             return
         if not self._list_on_tidal(kind, item_id):
+            # TIDAL may have taken it all the same and only not shown it yet: left
+            # listed, it would be downloaded at the next start after all
+            self._unlist_on_tidal(kind, item_id)
             GLib.idle_add(utils.send_toast, _("Couldn't download {}").format(item.name), 3)
             return
         with self.lock:
