@@ -99,6 +99,20 @@
   </screenshots>
 
   <releases>
+    <release version="1.15.0" date="2026-12-07">
+      <description translate="no">
+        <p>A song's credits show the album's release date</p>
+        <p>Menus stay nearly solid when blurring menus and dialogs is on</p>
+        <p>High Tide starts without a network, and downloads open offline</p>
+        <p>Many fixes to playback: seeking, pausing, Next and Back near the end of a song, and songs that can't be loaded</p>
+        <p>Fixes to long playlists and albums: playing, sorting and loading more songs</p>
+        <p>Fixes to logging in and out: errors are clearer, the login is kept between starts, and nothing of the previous account stays behind</p>
+        <p>Fixes to downloads that fail, are removed, or belong to another account</p>
+        <p>Fixes to plays sent to TIDAL, Last.fm and ListenBrainz: no more skipped songs, double plays or lost plays</p>
+        <p>Fixes to lyrics, My Activity, Cast devices, song links and the desktop media widget</p>
+        <p>Fix the window freezing while Play or Shuffle waits for TIDAL, and a crash when leaving pages</p>
+      </description>
+    </release>
     <release version="1.14.0" date="2026-12-02">
       <description translate="no">
         <p>An option to blur menus and dialogs too, when blur is on</p>
