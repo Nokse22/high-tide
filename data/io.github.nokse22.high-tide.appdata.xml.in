@@ -99,6 +99,12 @@
   </screenshots>
 
   <releases>
+    <release version="1.15.1" date="2026-12-07">
+      <description translate="no">
+        <p>Fix being logged out at every start in the Flatpak, and Log Out removing more than the login. If you used Log Out in the Flatpak before this update, downloaded songs need downloading again, and Last.fm and ListenBrainz need reconnecting</p>
+        <p>Fix a download failing when TIDAL is slow to list it or refuses it once</p>
+      </description>
+    </release>
     <release version="1.15.0" date="2026-12-07">
       <description translate="no">
         <p>A song's credits show the album's release date</p>
