@@ -2401,6 +2401,25 @@ def _download_cached(
     return str(file_path)
 
 
+# python-tidal's stand-in for an artist without a picture: a grey microphone
+NO_ARTIST_PICTURE = getattr(tidalapi.artist, "DEFAULT_ARTIST_IMG", None)
+
+
+def _use_own_picture(artist: Artist) -> None:
+    """Some lists (an artist's similar artists) leave out both an artist's
+    picture and the album cover shown when they have none, so python-tidal puts
+    in its microphone. The artist itself has them: use what it has."""
+    if artist.picture and artist.picture != NO_ARTIST_PICTURE:
+        return
+    try:
+        # Kept once fetched (the artist page uses it too)
+        own = get_artist(artist.id).picture
+    except Exception:
+        return
+    if own and own != NO_ARTIST_PICTURE:
+        artist.picture = own
+
+
 def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     """Get the local file path for an item's image, downloading if necessary.
 
@@ -2411,6 +2430,8 @@ def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     Returns:
         str: Path to the local image file, or None if download failed
     """
+    if isinstance(item, Artist):
+        _use_own_picture(item)
     if isinstance(item, Artist) and item.picture:
         # Named after the picture, so a placeholder saved before is replaced when
         # TIDAL gets a picture or an album cover for the artist
