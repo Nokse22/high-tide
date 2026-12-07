@@ -1,10 +1,12 @@
 import asyncio
+import inspect
 import logging
 import queue
 import threading
 import time
 from enum import Enum
 
+import tidalapi.artist
 from tidalapi.media import Track
 
 from pypresence.presence import Presence
@@ -26,6 +28,25 @@ class State(Enum):
     IDLE = 1
     PLAYING = 2
 
+
+# The album art, title and artist link to TIDAL, with pypresence 4.6.2 or newer:
+# an older one refuses the whole update over arguments it doesn't know
+_has_links = "details_url" in inspect.signature(Presence.update).parameters
+TIDAL_URL = "https://tidal.com/browse"
+# python-tidal's grey microphone for an artist without a photo
+NO_ARTIST_PICTURE = getattr(tidalapi.artist, "DEFAULT_ARTIST_IMG", None)
+
+
+def _artist_photo(artist) -> str | None:
+    """The artist's photo as the track has it, or None for none. Not fetched
+    on its own: of 86 songs without one on the track, one artist had one"""
+    picture = getattr(artist, "picture", None)
+    if not picture or picture == NO_ARTIST_PICTURE:
+        return None
+    try:
+        return artist.image(160)
+    except Exception:
+        return None
 
 state: State = State.DISCONNECTED
 disconnect_thread: threading.Thread | None = None
@@ -183,6 +204,20 @@ def _set_activity(track: Track | None = None, offset_ms: int = 0) -> None:
             if artists is not None and len(artists) == 0:
                 artists = None
 
+            # Discord gives each line one link: the artists' goes to the first,
+            # as does the small picture: their photo, or High Tide's logo
+            first = next((a for a in track.artists or [] if a.name), None)
+            photo = _artist_photo(first) if first else None
+            links = {}
+            if _has_links:
+                links["details_url"] = f"{TIDAL_URL}/track/{track.id}"
+                if track.album:
+                    links["large_url"] = f"{TIDAL_URL}/album/{track.album.id}"
+                if first:
+                    links["state_url"] = f"{TIDAL_URL}/artist/{first.id}"
+                if photo:
+                    links["small_url"] = links["state_url"]
+
             rpc.update(
                 activity_type=ActivityType.LISTENING,
                 details=_fit(track.name or "Unknown Title"),
@@ -193,13 +228,14 @@ def _set_activity(track: Track | None = None, offset_ms: int = 0) -> None:
                 large_text=_fit(track.album.name)
                 if track.album and track.album.name
                 else None,
-                small_text="High Tide",
-                small_image="hightide_x1024",
+                small_text=_fit(first.name) if photo else "High Tide",
+                small_image=photo or "hightide_x1024",
                 name=_fit(artists[0]) if artists else "High Tide",
                 start=int(time.time() - offset_ms),
                 end=int(
                     time.time() - offset_ms + track.duration
                 ),
+                **links,
             )
             state = State.PLAYING
     except pypresence.exceptions.ServerError as e:
