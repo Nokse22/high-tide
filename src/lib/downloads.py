@@ -414,13 +414,32 @@ class DownloadManager(GObject.Object):
 
     def _list_on_tidal(self, kind: str, item_id: str) -> bool:
         """List an album or playlist as downloaded on this device. TIDAL answers
-        fine to fields it doesn't know too, so check that it's listed."""
+        fine to fields it doesn't know too, so check that it's listed. A request
+        can fail for a moment and the list can be a moment behind: it is tried
+        again after 1 and 3 seconds before giving up."""
         fields = ("albumId",) if kind == "album" else ("playlistUuid", "uuid")
-        for field in fields:
-            self._request("POST", self._offline_path(kind), data={field: item_id})
-            if item_id in (self._listed(kind) or ()):
-                return True
-        logger.warning(f"TIDAL didn't list {kind} {item_id} as downloaded")
+        said = ""
+        for wait in (0, 1, 3):
+            time.sleep(wait)
+            for field in fields:
+                response = self._request(
+                    "POST", self._offline_path(kind), data={field: item_id}
+                )
+                listed = self._listed(kind)
+                if item_id in (listed or ()):
+                    return True
+                answer = (
+                    "nothing"
+                    if response is None
+                    else f"{response.status_code} {response.text[:200]}".strip()
+                )
+                shows = (
+                    "couldn't be read" if listed is None else f"has {len(listed)} other(s)"
+                )
+                said = f"{answer}, and its list {shows}"
+        logger.warning(
+            f"TIDAL didn't list {kind} {item_id} as downloaded. It answered {said}"
+        )
         return False
 
     def _unlist_on_tidal(self, kind: str, item_id: str) -> None:
