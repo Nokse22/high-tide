@@ -22,16 +22,37 @@ template $HTLyricsWidget: Box {
       title: _("Lyrics");
       name: "lyrics_page";
 
-      child: ScrolledWindow {
-        hscrollbar-policy: never;
-        ListView list_view {
-          vexpand: true;
-          overflow: visible;
-          margin-bottom: 12;
+      child: Overlay {
+        ScrolledWindow scrolled_window {
+          hscrollbar-policy: never;
+          ListView list_view {
+            vexpand: true;
+            overflow: visible;
+            margin-bottom: 12;
 
-          styles [
-            "lyrics-widget",
-          ]
+            styles [
+              "lyrics-widget",
+            ]
+          }
+        }
+
+        [overlay]
+        Revealer resync_revealer {
+          halign: center;
+          valign: end;
+          transition-type: slide_up;
+          transition-duration: 250;
+
+          child: Button {
+            label: _("Back to Current Line");
+            margin-bottom: 18;
+            clicked => $on_resync_clicked();
+
+            styles [
+              "pill",
+              "osd",
+            ]
+          };
         }
       };
     }
