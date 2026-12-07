@@ -2020,14 +2020,16 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     @Gtk.Template.Callback("on_seek_from_lyrics")
     def on_seek_from_lyrics(self, lyrics_widget, time_ms):
-        end_value = self.duration / Gst.SECOND
-
-        if end_value == 0:
+        # The fraction is taken back to a time with this same length by seek()
+        duration = self.player_object.query_duration() or self.duration
+        if not duration:
             return
 
-        position = time_ms / 1000
-
-        self.player_object.seek(position / end_value)
+        # Exactly at the line, not at the keyframe before it, which can be
+        # seconds earlier and showed the line above. A little inside the line,
+        # as turning it into a fraction and back can round down
+        target = (time_ms + 20) * Gst.MSECOND
+        self.player_object.seek(target / duration, accurate=True)
 
     def on_next_songs_changed(self, *args):
         if self.queue_widget.get_mapped():
