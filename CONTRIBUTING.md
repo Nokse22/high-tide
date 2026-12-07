@@ -37,6 +37,16 @@ xgettext --files-from=po/POTFILES --output=po/high-tide.pot --from-code=UTF-8 --
 - Link the issue in the description ("Fixes #123").
 - Feel free to add yourself among the contributors in `main.py` -> `on_about_action` -> `developers`.
 
+## Tests
+
+The tests in `tests/` run on every pull request, inside the built Flatpak, with no window, login or network. They read saved TIDAL answers from `tests/data/`, and anything they keep in the keyring goes to a throwaway file. To run them on your own build:
+
+```bash
+flatpak run --filesystem="$PWD/tests:ro" --command=python3 io.github.nokse22.high-tide -m unittest discover -s "$PWD/tests" -v
+```
+
+When you fix a bug or add something that can be checked without TIDAL, add a test for it there.
+
 ## Coding Style and Best Practices
 
 This project follows a specific coding style. Please adhere to these guidelines when contributing code.
