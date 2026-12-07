@@ -298,6 +298,13 @@ class HighTideApplication(Adw.Application):
             )
 
             self.settings.bind(
+                "external-lyrics",
+                builder.get_object("_external_lyrics_row"),
+                "active",
+                Gio.SettingsBindFlags.DEFAULT,
+            )
+
+            self.settings.bind(
                 "hide-ai-music",
                 builder.get_object("_hide_ai_row"),
                 "active",
