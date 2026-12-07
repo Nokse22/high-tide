@@ -758,6 +758,12 @@ class DownloadManager(GObject.Object):
         if self._logged_out() or not self._check_lock.acquire(blocking=False):
             return
         try:
+            # Songs that can't be unlocked any more go first, so the downloads
+            # among them are downloaded again by the check
+            scramble.remove_locked(utils.MUSIC_DIR)
+        except Exception:
+            logger.exception("Couldn't check the music cache for locked songs")
+        try:
             self._start()
             if self.collections.get("my-tracks") is not None:
                 # Saved songs: renew what's due (the favourites list as loaded)

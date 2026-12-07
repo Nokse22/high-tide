@@ -187,6 +187,39 @@ class ScrambledReader:
         self.close()
 
 
+# How a song file starts: FLAC (or tags before one), or MP4, whose first box is
+# named from the 5th byte (ftyp, or another for a stream's pieces)
+_AUDIO_STARTS = (b"fLaC", b"ID3", b"OggS")
+_MP4_BOXES = (b"ftyp", b"styp", b"moov", b"moof", b"free", b"skip", b"mdat", b"wide")
+
+
+def unlocks(path: Path) -> bool:
+    """Whether this install's key unlocks a scrambled file"""
+    with ScrambledReader(path) as reader:
+        head = reader.read(16)
+    if len(head) < 8:
+        # Too short to tell
+        return True
+    return head.startswith(_AUDIO_STARTS) or head[4:8] in _MP4_BOXES
+
+
+def remove_locked(music_dir: Path) -> int:
+    """Delete the songs scrambled with a key that is gone: they can never be
+    played again and only take up space. Log Out removed the key before 1.15.1,
+    and a new one was made at the next start. Returns how many were deleted."""
+    removed = 0
+    for path in music_dir.glob(f"*{SUFFIX}"):
+        try:
+            if not unlocks(path):
+                path.unlink()
+                removed += 1
+        except (OSError, ValueError):
+            continue
+    if removed:
+        logger.warning(f"Deleted {removed} cached songs scrambled with a lost key")
+    return removed
+
+
 def scramble_cache(music_dir: Path) -> None:
     """Scramble the songs cached before the cache was scrambled, in the background"""
     done = 0
