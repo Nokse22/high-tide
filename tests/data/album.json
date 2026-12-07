@@ -1,0 +1,55 @@
+{
+ "adSupportedStreamReady": true,
+ "ai": false,
+ "allowStreaming": true,
+ "artist": {
+  "handle": null,
+  "id": 7779063,
+  "name": "RAYE",
+  "picture": "21e29c08-855e-492e-b702-6857ef4ae1a4",
+  "type": "MAIN"
+ },
+ "artists": [
+  {
+   "handle": null,
+   "id": 7779063,
+   "name": "RAYE",
+   "picture": "21e29c08-855e-492e-b702-6857ef4ae1a4",
+   "type": "MAIN"
+  }
+ ],
+ "audioModes": [
+  "STEREO"
+ ],
+ "audioQuality": "LOSSLESS",
+ "copyright": "\u00a9 2020 Universal Music Operations Limited",
+ "cover": "ddb141c6-c53f-407f-b3ad-d71db504d164",
+ "djReady": true,
+ "duration": 1872,
+ "explicit": true,
+ "id": 162115619,
+ "mediaMetadata": {
+  "tags": [
+   "LOSSLESS",
+   "HIRES_LOSSLESS"
+  ]
+ },
+ "numberOfTracks": 9,
+ "numberOfVideos": 0,
+ "numberOfVolumes": 1,
+ "payToStream": false,
+ "popularity": 68,
+ "premiumStreamingOnly": false,
+ "releaseDate": "2020-11-20",
+ "stemReady": false,
+ "streamReady": true,
+ "streamStartDate": "2020-11-20T00:00:00.000+0000",
+ "title": "Euphoric Sad Songs",
+ "type": "ALBUM",
+ "upc": "00602435351087",
+ "upload": false,
+ "url": "http://www.tidal.com/album/162115619",
+ "version": null,
+ "vibrantColor": "#ee83b3",
+ "videoCover": null
+}

@@ -1,0 +1,67 @@
+{
+ "accessType": "PUBLIC",
+ "adSupportedStreamReady": true,
+ "ai": false,
+ "album": {
+  "cover": "ddb141c6-c53f-407f-b3ad-d71db504d164",
+  "id": 162115619,
+  "title": "Euphoric Sad Songs",
+  "vibrantColor": "#ee83b3",
+  "videoCover": null
+ },
+ "allowStreaming": true,
+ "artist": {
+  "handle": null,
+  "id": 7779063,
+  "name": "RAYE",
+  "picture": "21e29c08-855e-492e-b702-6857ef4ae1a4",
+  "type": "MAIN"
+ },
+ "artists": [
+  {
+   "handle": null,
+   "id": 7779063,
+   "name": "RAYE",
+   "picture": "21e29c08-855e-492e-b702-6857ef4ae1a4",
+   "type": "MAIN"
+  }
+ ],
+ "audioModes": [
+  "STEREO"
+ ],
+ "audioQuality": "LOSSLESS",
+ "bpm": 112,
+ "copyright": "\u2117 2020 Universal Music Operations Limited",
+ "djReady": true,
+ "duration": 196,
+ "editable": false,
+ "explicit": true,
+ "id": 162115628,
+ "isrc": "GBUM72005324",
+ "key": "Bb",
+ "keyScale": "MINOR",
+ "mediaMetadata": {
+  "tags": [
+   "LOSSLESS",
+   "HIRES_LOSSLESS"
+  ]
+ },
+ "mixes": {
+  "TRACK_MIX": "001c8e5c894f22554bfdbb409ecffe"
+ },
+ "payToStream": false,
+ "peak": 0.966051,
+ "popularity": 51,
+ "premiumStreamingOnly": false,
+ "replayGain": -9.66,
+ "spotlighted": false,
+ "stemReady": false,
+ "streamReady": true,
+ "streamStartDate": "2020-11-20T00:00:00.000+0000",
+ "title": "Love Of Your Life",
+ "trackNumber": 9,
+ "upload": false,
+ "url": "http://www.tidal.com/track/162115628",
+ "version": null,
+ "volumeNumber": 1
+}

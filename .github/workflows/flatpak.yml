@@ -60,3 +60,11 @@ jobs:
           # scrobble of a made-up song from the app's scrobbling code
           dbus-run-session -- flatpak run --no-a11y-bus --filesystem="$GITHUB_WORKSPACE:ro" \
             --command=python3 io.github.nokse22.high-tide "$GITHUB_WORKSPACE/build-aux/scrobble-check.py"
+      - name: Run the tests
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          # High Tide's own code on saved TIDAL answers, with no window, login or
+          # network; keyring calls go to a throwaway file (tests/support.py)
+          dbus-run-session -- flatpak run --no-a11y-bus --env=GSETTINGS_BACKEND=memory \
+            --env=PYTHONDONTWRITEBYTECODE=1 --filesystem="$GITHUB_WORKSPACE:ro" \
+            --command=python3 io.github.nokse22.high-tide -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v

@@ -1,0 +1,22 @@
+{
+ "artistRoles": [
+  {
+   "category": "Artist",
+   "categoryId": -1
+  }
+ ],
+ "artistTypes": [
+  "ARTIST",
+  "CONTRIBUTOR"
+ ],
+ "handle": null,
+ "id": 28898751,
+ "mixes": {},
+ "name": "Daggerboard",
+ "picture": null,
+ "popularity": 21,
+ "selectedAlbumCoverFallback": "f4030f51-66c9-4650-b9c6-3f8bfef0c48b",
+ "spotlighted": false,
+ "url": "http://www.tidal.com/artist/28898751",
+ "userId": null
+}
