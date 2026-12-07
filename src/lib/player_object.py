@@ -84,6 +84,21 @@ class AudioSink(IntEnum):
 SEEK_SPACING = 0.25
 
 
+def _same_song(track) -> set:
+    """What makes two songs the same recording, whichever release they're from:
+    their ISRC, and their title and version by the same main artist"""
+    keys = set()
+    isrc = getattr(track, "isrc", None)
+    if isrc:
+        keys.add(("isrc", isrc.upper()))
+    name = (getattr(track, "name", None) or "").casefold().strip()
+    artist = getattr(getattr(track, "artist", None), "id", None)
+    if name and artist is not None:
+        version = (getattr(track, "version", None) or "").casefold().strip()
+        keys.add(("name", name, version, artist))
+    return keys
+
+
 class PlayerObject(GObject.GObject):
     """Handles player logic, queue, and shuffle functionality."""
 
@@ -1948,6 +1963,16 @@ class PlayerObject(GObject.GObject):
             return
         self._autoplay_loading_for = track.id
         heard = {t.id for t in self.played_songs} | {track.id}
+        heard_songs = {k for t in [*self.played_songs, track] for k in _same_song(t)}
+
+        def new_song(t) -> bool:
+            # A song's radio starts with the song, often from another release (the
+            # single and the album): the same recording isn't played twice
+            keys = _same_song(t)
+            if t.id in heard or keys & heard_songs:
+                return False
+            heard_songs.update(keys)
+            return True
 
         def load():
             try:
@@ -1956,9 +1981,9 @@ class PlayerObject(GObject.GObject):
                     t
                     for t in mix.items()
                     if isinstance(t, Track)
-                    and t.id not in heard
                     and getattr(t, "available", True)
                     and not utils.is_hidden_track(t)
+                    and new_song(t)
                 ]
             except Exception:
                 logger.exception(f"Could not load the radio of {track.id} for autoplay")
