@@ -307,11 +307,12 @@ class PlayReporter:
     def _post(self, events: List[dict]) -> List[dict]:
         """Post a batch of events, returns the ones that should be sent again"""
         for attempt in range(2):
+            sent_token = self.session.access_token
             try:
                 response = requests.post(
                     EVENT_BATCH_URL,
                     data=self._get_form(events),
-                    headers={"Authorization": f"Bearer {self.session.access_token}"},
+                    headers={"Authorization": f"Bearer {sent_token}"},
                     timeout=10,
                 )
             except requests.RequestException as e:
@@ -319,7 +320,7 @@ class PlayReporter:
                 return events
 
             if response.status_code in (401, 403) and attempt == 0:
-                if self._refresh_token():
+                if self._refresh_token(sent_token):
                     continue
             if not response.ok:
                 logger.info(f"Couldn't report plays to TIDAL ({response.status_code})")
@@ -333,8 +334,15 @@ class PlayReporter:
             return unsent
         return events
 
-    def _refresh_token(self) -> bool:
+    def _refresh_token(self, sent_token: str) -> bool:
+        """Renew the login the plays were sent with. TIDAL replaces the renewal
+        key each time, so this goes through python-tidal's own renewal, which
+        renews once when several ask at the same time."""
         try:
+            request = getattr(self.session, "request", None)
+            renew = getattr(request, "_refresh_access_token", None)
+            if renew is not None:
+                return renew(sent_token)
             return self.session.token_refresh(self.session.refresh_token)
         except Exception as e:
             logger.info(f"Couldn't refresh the token to report plays: {e}")

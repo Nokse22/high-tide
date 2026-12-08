@@ -73,7 +73,9 @@ class PlayReporterTest(unittest.TestCase):
                 {"ts": play_reporter.time.time() * 1000, "uuid": f"e{i}", "payload": {}}
                 for i in range(count)
             ]
-            with mock.patch.object(play_reporter.requests, "post", side_effect=replies) as post:
+            with mock.patch.object(
+                play_reporter.requests, "post", side_effect=replies
+            ) as post:
                 reporter._send(plays)
             kept = json.loads(queue_path.read_text()) if queue_path.exists() else []
             return [e["uuid"] for e in kept], post.call_count
@@ -91,7 +93,9 @@ class PlayReporterTest(unittest.TestCase):
         self.assertEqual(self.send([response(503, "x")]), (["e0"], 1))
 
     def test_kept_on_a_wifi_login_page(self):
-        self.assertEqual(self.send([response(text="<html><p>Wi-Fi</html>")]), (["e0"], 1))
+        self.assertEqual(
+            self.send([response(text="<html><p>Wi-Fi</html>")]), (["e0"], 1)
+        )
 
     def test_kept_when_not_xml(self):
         self.assertEqual(self.send([response(text="Log in to Wi-Fi")]), (["e0"], 1))
@@ -103,7 +107,9 @@ class PlayReporterTest(unittest.TestCase):
         self.assertEqual(self.send([response(text=reply(["zz"]))]), (["e0"], 1))
 
     def test_one_sent_one_server_fault(self):
-        self.assertEqual(self.send([response(text=reply(["e0"], ["e1"]))], 2), (["e1"], 1))
+        self.assertEqual(
+            self.send([response(text=reply(["e0"], ["e1"]))], 2), (["e1"], 1)
+        )
 
     def test_refused_for_its_own_fault_is_dropped(self):
         refused = reply(failed=["e0"], sender_fault=True)
@@ -117,16 +123,36 @@ class PlayReporterTest(unittest.TestCase):
         )
 
     def test_expired_login_is_renewed_once(self):
-        self.assertEqual(self.send([response(401, "x"), response(text=reply(["e0"]))]), ([], 2))
+        self.assertEqual(
+            self.send([response(401, "x"), response(text=reply(["e0"]))]), ([], 2)
+        )
 
     def test_kept_when_the_login_cant_be_renewed(self):
         kept = self.send([response(401, "x")], token_refresh=refresh_fails)
         self.assertEqual(kept, (["e0"], 1))
 
     def test_another_accounts_plays_wait_for_it(self):
-        theirs = {"ts": play_reporter.time.time() * 1000, "uuid": "x0", "payload": {}, "user": 2}
+        theirs = {
+            "ts": play_reporter.time.time() * 1000,
+            "uuid": "x0",
+            "payload": {},
+            "user": 2,
+        }
         kept = self.send([response(text=reply(["e0"]))], waiting=[theirs])
         self.assertEqual(kept, (["x0"], 1))
+
+    def test_renewed_through_python_tidal_with_the_key_sent(self):
+        # python-tidal renews once for everyone asking at the same time
+        asked = []
+
+        def renew(sent_token):
+            asked.append(sent_token)
+            return True
+
+        request = SimpleNamespace(_refresh_access_token=renew)
+        replies = [response(401, "x"), response(text=reply(["e0"]))]
+        self.assertEqual(self.send(replies, request=request), ([], 2))
+        self.assertEqual(asked, ["h.e30.s"])
 
     def test_kept_offline(self):
         self.assertEqual(self.send([requests.ConnectionError("offline")]), (["e0"], 1))

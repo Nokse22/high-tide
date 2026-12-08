@@ -159,7 +159,7 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
         self.secondary_label.set_label(_("Album"))
 
         self.artist_label.set_visible(True)
-        self.artist_label.set_artists([self.item.artist])
+        self.artist_label.set_artists([self.item.artist] if self.item.artist else [])
 
         self.signals.append(
             (

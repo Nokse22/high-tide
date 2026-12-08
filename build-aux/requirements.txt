@@ -3,5 +3,5 @@
 
 pypresence
 six
-tidalapi
+tidalapi>=0.9.0
 segno

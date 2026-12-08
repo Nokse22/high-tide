@@ -100,9 +100,7 @@ def init() -> None:
     global _sort_settings
     _sort_settings = Gio.Settings.new("io.github.nokse22.high-tide")
     _sort_settings.connect("changed", _on_sort_setting_changed)
-    _install_row_context()
     _install_my_tracks_link()
-    _install_null_media_metadata_fix()
 
     global CACHE_DIR
     CACHE_DIR = os.environ.get("XDG_CACHE_HOME")
@@ -1476,6 +1474,8 @@ def fill_block_menu(menu: Gio.Menu, track: Track, action_prefix: str) -> None:
     )
 
     artists = get_track_artists(track)
+    if not artists:
+        return
     if len(artists) == 1:
         item = Gio.MenuItem.new(
             _("Unblock artist") if is_blocked(artists[0]) else _("Block artist"),
@@ -1499,8 +1499,11 @@ def fill_block_menu(menu: Gio.Menu, track: Track, action_prefix: str) -> None:
 
 
 def get_track_artists(track: Track) -> List[Artist]:
-    """Get the artists of a track, falling back to its main artist."""
-    return track.artists or [track.artist]
+    """Get the artists of a track, falling back to its main artist. Empty when
+    TIDAL lists it without one."""
+    if track.artists:
+        return track.artists
+    return [track.artist] if track.artist else []
 
 
 def toggle_blocked(item: Any, callback: Any = None) -> None:
@@ -2219,65 +2222,11 @@ def get_best_dimensions(widget: Any) -> int:
     return next((x for x in dimensions if x > (edge * scale)), dimensions[-1])
 
 
-def _install_row_context() -> None:
-    """Keep what a home row like "Because you listened to" is about.
-
-    TIDAL sends it as the row's header (an album, track, artist...), but
-    python-tidal 0.8 ignores it. It's kept as the row's context_item.
-    """
-    try:
-        from tidalapi.page import HorizontalListWithContext
-    except ImportError:
-        return
-
-    parse = HorizontalListWithContext.parse
-
-    def parse_with_context(self, json_obj):
-        result = parse(self, json_obj)
-        self.context_item = None
-        header = json_obj.get("header") or {}
-        parse_item = self.item_types.get(header.get("type"))
-        if parse_item is not None and header.get("data"):
-            try:
-                self.context_item = parse_item(header["data"])
-            except Exception:
-                logger.exception("Could not read what a home row is about")
-        return result
-
-    HorizontalListWithContext.parse = parse_with_context
-
-
-def _install_null_media_metadata_fix() -> None:
-    """Read songs and albums whose "mediaMetadata" TIDAL sends as null.
-
-    python-tidal 0.8 crashes on those (0.8.9 fixed only unavailable songs), so a
-    playlist or album with one wouldn't play or load (#217, #218). The field is
-    dropped before python-tidal reads it, as if TIDAL hadn't sent it.
-    Fixed upstream by https://github.com/EbbLabs/python-tidal/pull/419.
-    """
-    from tidalapi.media import Track as _Track
-
-    def without_null_metadata(parse):
-        if getattr(parse, "without_null_metadata", False):
-            return parse
-
-        def wrapper(self, json_obj, *args, **kwargs):
-            if isinstance(json_obj, dict) and json_obj.get("mediaMetadata", {}) is None:
-                json_obj = {k: v for k, v in json_obj.items() if k != "mediaMetadata"}
-            return parse(self, json_obj, *args, **kwargs)
-
-        wrapper.without_null_metadata = True
-        return wrapper
-
-    _Track.parse_track = without_null_metadata(_Track.parse_track)
-    Album.parse = without_null_metadata(Album.parse)
-
-
 def _install_my_tracks_link() -> None:
     """Show the "My Tracks" card TIDAL puts in home rows like Recently played.
 
     TIDAL sends it as a DEEP_LINK item (to tidal://my-collection/tracks), which
-    python-tidal 0.8 skips, so people missed their liked songs there (#179).
+    python-tidal skips, so people missed their liked songs there (#179).
     It becomes MY_TRACKS, shown as a card opening the saved tracks.
     """
     try:
@@ -2303,7 +2252,7 @@ def _install_artist_cover_fallback() -> None:
     """Show one of an artist's album covers when TIDAL has no picture of them.
 
     TIDAL sends the cover in selectedAlbumCoverFallback and its own apps show it,
-    but python-tidal 0.8 ignores it and uses a placeholder picture instead.
+    but python-tidal ignores it and uses a placeholder picture instead.
     """
     if getattr(Artist.parse_artist, "with_cover_fallback", False):
         return

@@ -136,9 +136,10 @@ class HTCreditsPage(Page):
 
         self.set_title(_("Album Info"))
         self._append_heading(self.item.name, "title-1")
-        self._append_label(
-            self.item.artist.name, css_classes=["dim-label"], margin_top=0
-        )
+        if self.item.artist:
+            self._append_label(
+                self.item.artist.name, css_classes=["dim-label"], margin_top=0
+            )
 
         self._append_info()
 

@@ -1,7 +1,7 @@
-# How High Tide reads TIDAL's answers (saved in tests/data) with the fixes it puts
-# on python-tidal: songs and albums whose mediaMetadata is null (#217, #218), and
-# artists without a picture, who get one of their album covers as TIDAL shows,
-# also in lists that leave both out (Similar Artists, #593).
+# How High Tide reads TIDAL's answers (saved in tests/data): songs and albums whose
+# mediaMetadata is null (#217, #218), and, with the fix High Tide puts on
+# python-tidal, artists without a picture, who get one of their album covers as
+# TIDAL shows, also in lists that leave both out (Similar Artists, #593).
 
 import copy
 import unittest
@@ -13,7 +13,6 @@ from tidalapi.artist import DEFAULT_ARTIST_IMG
 
 from high_tide.lib import utils
 
-utils._install_null_media_metadata_fix()
 utils._install_artist_cover_fallback()
 
 
@@ -35,6 +34,18 @@ class ParsingTest(unittest.TestCase):
         answer = copy.deepcopy(support.sample("album"))
         answer["mediaMetadata"] = None
         self.assertEqual(self.session.parse_album(answer).id, answer["id"])
+
+    def test_song_and_album_without_an_artist(self):
+        # TIDAL lists a few without one; they are read and show no artist
+        answer = copy.deepcopy(support.sample("track"))
+        answer["artist"], answer["artists"] = None, []
+        answer["album"].pop("artist", None)
+        track = self.session.parse_track(answer)
+        self.assertEqual(utils.get_track_artists(track), [])
+        album = copy.deepcopy(support.sample("album"))
+        album.pop("artist", None)
+        album.pop("artists", None)
+        self.assertIsNone(self.session.parse_album(album).artist)
 
     def test_artist_without_a_picture_gets_an_album_cover(self):
         answer = support.sample("artist-no-picture")
