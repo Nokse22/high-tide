@@ -1,9 +1,11 @@
 # How High Tide reads TIDAL's answers (saved in tests/data) with the fixes it puts
 # on python-tidal: songs and albums whose mediaMetadata is null (#217, #218), and
-# artists without a picture, who get one of their album covers as TIDAL shows.
+# artists without a picture, who get one of their album covers as TIDAL shows,
+# also in lists that leave both out (Similar Artists, #593).
 
 import copy
 import unittest
+from unittest import mock
 
 import support
 import tidalapi
@@ -43,6 +45,47 @@ class ParsingTest(unittest.TestCase):
         # Similar Artists can leave out both: the app then asks for the artist
         artist = self.session.parse_artist(support.sample("similar-artist-no-picture"))
         self.assertEqual(artist.picture, DEFAULT_ARTIST_IMG)
+
+
+class ArtistPictureTest(unittest.TestCase):
+    """The picture a card shows: in Similar Artists an artist without a picture
+    comes with the microphone, while their own page has an album cover"""
+
+    def setUp(self):
+        self.session = tidalapi.Session()
+        self.own = self.session.parse_artist(support.sample("artist-no-picture"))
+
+    def shown(self, answer, get_artist):
+        artist = self.session.parse_artist(copy.deepcopy(support.sample(answer)))
+        with mock.patch.object(utils, "get_artist", side_effect=get_artist) as asked:
+            utils._use_own_picture(artist)
+        return artist.picture, asked.call_count
+
+    def test_similar_artist_gets_the_cover_their_page_shows(self):
+        picture, asked = self.shown(
+            "similar-artist-no-picture", lambda artist_id: self.own
+        )
+        self.assertEqual((picture, asked), (self.own.picture, 1))
+        self.assertNotEqual(picture, DEFAULT_ARTIST_IMG)
+
+    def test_an_artist_with_a_picture_asks_nothing(self):
+        picture, asked = self.shown("artist-no-picture", lambda artist_id: self.own)
+        self.assertEqual((picture, asked), (self.own.picture, 0))
+
+    def test_keeps_the_microphone_when_tidal_cant_be_asked(self):
+        def offline(artist_id):
+            raise ConnectionError("offline")
+
+        self.assertEqual(
+            self.shown("similar-artist-no-picture", offline), (DEFAULT_ARTIST_IMG, 1)
+        )
+
+    def test_keeps_the_microphone_when_the_page_has_none_either(self):
+        empty = self.session.parse_artist(support.sample("similar-artist-no-picture"))
+        picture, asked = self.shown(
+            "similar-artist-no-picture", lambda artist_id: empty
+        )
+        self.assertEqual((picture, asked), (DEFAULT_ARTIST_IMG, 1))
 
 
 if __name__ == "__main__":
