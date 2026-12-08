@@ -75,6 +75,8 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
     __gsignals__ = {"seek": (GObject.SignalFlags.RUN_FIRST, None, (int,))}
 
     list_view = Gtk.Template.Child()
+    scrolled_window = Gtk.Template.Child()
+    resync_revealer = Gtk.Template.Child()
     stack = Gtk.Template.Child()
 
     has_timestamps = False
@@ -99,6 +101,26 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         self.prev_value = 0
         self._animation = None
 
+        # The user scrolled away: keep marking the line, but leave the view alone
+        self.detached = False
+        scroll = Gtk.EventControllerScroll.new(
+            Gtk.EventControllerScrollFlags.VERTICAL
+        )
+        scroll.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        scroll.connect("scroll", self._on_user_scroll)
+        self.scrolled_window.add_controller(scroll)
+        # Touch panning
+        drag = Gtk.GestureDrag()
+        drag.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        drag.connect("drag-update", self._on_user_drag)
+        self.scrolled_window.add_controller(drag)
+        # The scrollbar takes its drags for itself before the one above sees
+        # them, so a press on it (the slider or the track) detaches on its own
+        bar_press = Gtk.GestureClick()
+        bar_press.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        bar_press.connect("pressed", lambda *_: self._set_detached(True))
+        self.scrolled_window.get_vscrollbar().add_controller(bar_press)
+
     def set_lyrics(self, lyrics_text: str):
         """Set the lyrics.
 
@@ -112,6 +134,7 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         timestamp_pattern = re.compile(r"\[(\d+):(\d+\.\d+)\](.*)")
 
         self.has_timestamps = any(timestamp_pattern.match(line) for line in lines)
+        self._set_detached(False)
 
         if self.has_timestamps:
             self.selection_model = Gtk.SingleSelection.new(self.list_store)
@@ -151,6 +174,7 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         # Reset selection model
         self.selection_model = None
         self.has_timestamps = False
+        self._set_detached(False)
         self._reset_scroll()
 
     def set_time(self, time_seconds: float):
@@ -172,7 +196,15 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
                 new_index = i
             else:
                 break
-        if self.get_mapped():
+        self._go_to(new_index)
+
+    def _go_to(self, new_index):
+        """Marks line new_index and scrolls it to the middle, unless the user
+        scrolled away"""
+        lines = self.list_store.get_n_items()
+        if self.detached:
+            self.prev_index = new_index
+        elif self.get_mapped():
             if self.prev_index == new_index:
                 target_position = self.prev_value
             elif new_index == 0:
@@ -212,10 +244,36 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         self.prev_value = 0
         self.adjustment.set_value(0)
 
+    def _on_user_scroll(self, controller, dx, dy):
+        if dy:
+            self._set_detached(True)
+        return False
+
+    def _on_user_drag(self, gesture, dx, dy):
+        # A click on a line is a drag of zero; only a real drag detaches
+        if abs(dy) > 8:
+            self._set_detached(True)
+
+    def _set_detached(self, detached):
+        detached = detached and self.has_timestamps
+        if detached and self._animation:
+            self._animation.pause()
+        self.detached = detached
+        self.resync_revealer.set_reveal_child(detached)
+
+    @Gtk.Template.Callback("on_resync_clicked")
+    def on_resync_clicked(self, *_args):
+        self._set_detached(False)
+        current = self.prev_index
+        self.prev_index = -1  # force a scroll even though the line is unchanged
+        self._go_to(current)
+
     def _on_line_activated(self, _list_view, position):
         """A click on a line: ask for its time. Taken from the line being
         selected before, which a click on the marked line (the one being sung)
         didn't do, as it is selected already"""
+        # Jumping to a line: follow the song again
+        self._set_detached(False)
         line = self.list_store.get_item(position)
         if line is not None and line.time is not None:
             self.emit("seek", line.time)
