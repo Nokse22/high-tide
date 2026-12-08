@@ -100,10 +100,11 @@ discord_rpc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(discord_rpc)
 
 track = SimpleNamespace(
+    id=1,
     name="Check Song",
-    artists=[SimpleNamespace(name="Check Artist")],
+    artists=[SimpleNamespace(id=2, name="Check Artist")],
     album=SimpleNamespace(
-        name="Check Album", image=lambda *args: "https://example.com/cover.jpg"
+        id=3, name="Check Album", image=lambda *args: "https://example.com/cover.jpg"
     ),
     duration=200,
 )
@@ -115,6 +116,13 @@ ok = (
     bool(activity)
     and activity.get("details") == track.name
     and activity.get("assets", {}).get("large_text") == track.album.name
+    # The bundle's pypresence takes links: the art, title and artist go to TIDAL
+    and activity.get("details_url") == "https://tidal.com/browse/track/1"
+    and activity.get("state_url") == "https://tidal.com/browse/artist/2"
+    and activity.get("assets", {}).get("large_url")
+    == "https://tidal.com/browse/album/3"
+    # An artist without a photo shows High Tide's logo
+    and activity.get("assets", {}).get("small_image") == "hightide_x1024"
     and not errors
 )
 print(
