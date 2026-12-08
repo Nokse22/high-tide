@@ -9,10 +9,8 @@ import unittest
 import support
 import tidalapi
 
-from high_tide.lib import utils
 from high_tide.lib.player_object import _same_song
 
-utils._install_null_media_metadata_fix()
 
 
 class SameSongTest(unittest.TestCase):

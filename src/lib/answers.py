@@ -39,6 +39,7 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 import tidalapi
+from tidalapi.exceptions import TidalBackoffError
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,12 @@ def install(session: Any, folder: Path) -> None:
             response = ask(method, path, params, data, headers, base_url)
         except (requests.ConnectionError, requests.Timeout):
             _unreachable_until = time.monotonic() + QUIET
+            kept = _read(what, params, url) if what else None
+            if kept is None:
+                raise
+            return kept
+        except TidalBackoffError:
+            # TIDAL asked to slow down: python-tidal asks nothing for a while
             kept = _read(what, params, url) if what else None
             if kept is None:
                 raise

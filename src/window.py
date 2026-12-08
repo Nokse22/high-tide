@@ -28,7 +28,7 @@ from typing import Callable
 import requests
 import tidalapi
 from gi.repository import Adw, Gio, GLib, GObject, Gst, Gtk, Pango, Xdp, Gdk
-from tidalapi.exceptions import TooManyRequests
+from tidalapi.exceptions import AbuseDetected, TidalBackoffError, TooManyRequests
 from tidalapi.media import Quality
 from tidalapi.mix import MixV2
 
@@ -598,7 +598,8 @@ class HighTideWindow(Adw.ApplicationWindow):
     def _no_answer(error: Exception) -> bool:
         """Whether a failed login question says nothing about the login itself:
         TIDAL couldn't be reached, answered with an error of its own (500 and up),
-        asked to slow down, or what came back wasn't TIDAL's answer at all"""
+        asked to slow down (python-tidal then holds back every question for a
+        while), or what came back wasn't TIDAL's answer at all"""
         if isinstance(error, requests.HTTPError):
             response = error.response
             return response is not None and (
@@ -611,6 +612,8 @@ class HighTideWindow(Adw.ApplicationWindow):
                 requests.Timeout,
                 requests.exceptions.InvalidJSONError,
                 TooManyRequests,
+                TidalBackoffError,
+                AbuseDetected,
             ),
         )
 

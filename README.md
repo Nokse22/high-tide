@@ -69,12 +69,12 @@ If you want/need locales, please build from source.
 You need:
 
 - Meson 0.62 or newer, blueprint-compiler, gettext and desktop-file-utils
-- Python 3 with PyGObject
+- Python 3.11 or newer with PyGObject
 - GTK 4 and libadwaita 1.8 or newer (GNOME 49 or later)
 - GStreamer with the base and good plugins, plus an AAC decoder (from the bad plugins or libav) for the Low and High qualities
 - GStreamer's GTK 4 plugin (gtk4paintablesink, from gst-plugins-rs) for moving album covers; without it covers stay still
 - libsecret, libportal, and a keyring such as GNOME Keyring or KWallet
-- The Python packages tidalapi, requests and pypresence 4.5 or newer
+- The Python packages tidalapi 0.9.0 or newer, requests, and pypresence 4.5 or newer
 - Optional: ffmpeg to keep played songs in the cache, alsa-utils for the ALSA output, and the Python package segno to show the login as a QR code
 
 On Fedora 43 or newer, for example:

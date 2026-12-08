@@ -172,5 +172,5 @@ class HTGenericPage(Page):
             self.new_carousel_for(
                 category.title,
                 items,
-                context=getattr(category, "context_item", None),
+                context=getattr(category, "header", None),
             )

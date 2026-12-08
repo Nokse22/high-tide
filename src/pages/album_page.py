@@ -38,14 +38,14 @@ class HTAlbumPage(TrackListPage):
             "/io/github/nokse22/high-tide/ui/pages_ui/tracks_list_template.ui"
         )
         title = self.item.name
-        subtitle = "{} - {}".format(
-            self.item.artist.name,
-            (
-                utils.format_date(self.item.release_date)
-                if self.item.release_date
-                else _("Unknown")
-            ),
+        released = (
+            utils.format_date(self.item.release_date)
+            if self.item.release_date
+            else _("Unknown")
         )
+        # An album TIDAL lists without an artist shows only its date
+        artist = self.item.artist.name if self.item.artist else ""
+        subtitle = "{} - {}".format(artist, released) if artist else released
         if (self.item.num_volumes or 1) > 1:
             # Head each volume like TIDAL, while the songs are in album order
             # (sorted otherwise, the volumes are mixed)

@@ -76,7 +76,9 @@ class HTShorcutWidget(Gtk.FlowBoxChild, IDisconnectable):
             self.action = "win.push-mix-page"
         elif isinstance(self.item, Album):
             self.title_label.set_label(self.item.name)
-            self.subtitle_label.set_label(self.item.artist.name)
+            self.subtitle_label.set_label(
+                self.item.artist.name if self.item.artist else ""
+            )
             self.action = "win.push-album-page"
         elif isinstance(self.item, Artist):
             self.title_label.set_label(self.item.name)

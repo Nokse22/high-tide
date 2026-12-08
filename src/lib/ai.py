@@ -20,7 +20,7 @@
 """Support for TIDAL's AI-generated content labels.
 
 TIDAL marks fully AI-generated tracks (and albums) with an ``ai`` boolean in
-its catalog responses. python-tidal 0.8.x does not copy that field onto its
+its catalog responses. python-tidal does not copy that field onto its
 models, so :func:`install` extends the model parsers to keep it. The value is
 then available as ``track.ai`` / ``album.ai``.
 

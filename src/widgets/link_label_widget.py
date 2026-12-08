@@ -42,7 +42,11 @@ class HTLinkLabelWidget(Gtk.Label):
 
         Args:
             artists: a list of Artists"""
-        if not isinstance(artists, list) or not isinstance(artists[0], Artist):
+        if not isinstance(artists, list):
+            return
+        if not artists or not isinstance(artists[0], Artist):
+            # A song or album TIDAL lists without an artist
+            self.set_markup("")
             return
 
         label: str = ""
