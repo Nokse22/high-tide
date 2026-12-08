@@ -39,7 +39,8 @@ from urllib.parse import urljoin, urlparse
 
 import requests
 import tidalapi
-from tidalapi.exceptions import TidalBackoffError
+
+from .tidal_compat import TidalBackoffError
 
 logger = logging.getLogger(__name__)
 

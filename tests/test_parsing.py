@@ -1,7 +1,9 @@
 # How High Tide reads TIDAL's answers (saved in tests/data): songs and albums whose
-# mediaMetadata is null (#217, #218), and, with the fix High Tide puts on
-# python-tidal, artists without a picture, who get one of their album covers as
-# TIDAL shows, also in lists that leave both out (Similar Artists, #593).
+# mediaMetadata is null (#217, #218), what a "Because you listened to" row is about
+# (python-tidal 0.9.0 reads both itself, High Tide adds them on 0.8), and, with the
+# fix High Tide puts on python-tidal, artists without a picture, who get one of
+# their album covers as TIDAL shows, also in lists that leave both out (Similar
+# Artists, #593).
 
 import copy
 import unittest
@@ -11,9 +13,13 @@ import support
 import tidalapi
 from tidalapi.artist import DEFAULT_ARTIST_IMG
 
-from high_tide.lib import utils
+from tidalapi.page import PageCategoryV2
 
+from high_tide.lib import tidal_compat, utils
+
+tidal_compat.install()
 utils._install_artist_cover_fallback()
+OLD_TIDAL = tidal_compat._version() < (0, 9)
 
 
 class ParsingTest(unittest.TestCase):
@@ -35,6 +41,19 @@ class ParsingTest(unittest.TestCase):
         answer["mediaMetadata"] = None
         self.assertEqual(self.session.parse_album(answer).id, answer["id"])
 
+    def test_a_row_keeps_what_it_is_about(self):
+        row = PageCategoryV2(self.session).parse_item(
+            {
+                "type": "HORIZONTAL_LIST_WITH_CONTEXT",
+                "title": "Because you listened to",
+                "items": [{"type": "TRACK", "data": support.sample("track")}],
+                "header": {"type": "ALBUM", "data": support.sample("album")},
+            }
+        )
+        self.assertEqual(len(row.items), 1)
+        self.assertEqual(row.header.id, support.sample("album")["id"])
+
+    @unittest.skipIf(OLD_TIDAL, "python-tidal 0.8 can't read those")
     def test_song_and_album_without_an_artist(self):
         # TIDAL lists a few without one; they are read and show no artist
         answer = copy.deepcopy(support.sample("track"))

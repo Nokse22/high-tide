@@ -10,9 +10,9 @@ from pathlib import Path
 import support  # noqa: F401
 import requests
 import tidalapi
-from tidalapi.exceptions import AbuseDetected, TidalBackoffError
 
 from high_tide.lib import answers
+from high_tide.lib.tidal_compat import AbuseDetected, TidalBackoffError
 from high_tide.window import HighTideWindow
 
 ALBUM = "albums/1"

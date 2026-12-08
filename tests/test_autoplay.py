@@ -9,8 +9,10 @@ import unittest
 import support
 import tidalapi
 
+from high_tide.lib import tidal_compat
 from high_tide.lib.player_object import _same_song
 
+tidal_compat.install()
 
 
 class SameSongTest(unittest.TestCase):
