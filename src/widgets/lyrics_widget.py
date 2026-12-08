@@ -254,6 +254,10 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         if abs(dy) > 8:
             self._set_detached(True)
 
+    def scrolled_by_hand(self):
+        """Scrolled with Page Up/Down (the window handles them)"""
+        self._set_detached(True)
+
     def _set_detached(self, detached):
         detached = detached and self.has_timestamps
         if detached and self._animation:

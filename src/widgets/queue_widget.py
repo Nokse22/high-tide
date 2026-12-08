@@ -306,6 +306,10 @@ class HTQueueWidget(Gtk.Box):
         bar.connect("drag-update", scrolled)
         self.scrolled_window.get_vscrollbar().add_controller(bar)
 
+    def scrolled_by_hand(self) -> None:
+        """Scrolled with Page Up/Down (the window handles them)"""
+        self.scrolled_by_hand_at = time.monotonic()
+
     def follow_playing(self) -> None:
         """Keep the playing song in view as songs change: the history above it
         grows by a row each time and pushed it down. Not while the list is being

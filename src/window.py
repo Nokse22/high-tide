@@ -1703,6 +1703,10 @@ class HighTideWindow(Adw.ApplicationWindow):
         focus = self.get_focus()
         if self._typing_in(focus):
             return False
+        if keyval in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down) and not mods:
+            if _controller.get_widget() is not self:
+                return False
+            return self._scroll_by_page(focus, keyval == Gdk.KEY_Page_Down)
         player = self.player_object
         if keyval == Gdk.KEY_space and not mods:
             if self._focus_by_keyboard and isinstance(focus, Gtk.Widget):
@@ -1727,6 +1731,68 @@ class HighTideWindow(Adw.ApplicationWindow):
             self._show_volume_briefly()
         else:
             return False
+        return True
+
+    @staticmethod
+    def _scroller_around(widget):
+        """The nearest list around widget that has more than fits on screen"""
+        while widget is not None:
+            if isinstance(widget, Gtk.ScrolledWindow) and widget.get_mapped():
+                adjustment = widget.get_vadjustment()
+                if adjustment.get_upper() - adjustment.get_page_size() > 1:
+                    return widget
+            widget = widget.get_parent()
+        return None
+
+    def _page_scroller(self, page):
+        """The page's outermost list that has more than fits on screen"""
+        widgets = [page] if page is not None else []
+        while widgets:
+            widget = widgets.pop(0)
+            if self._scroller_around(widget) is widget:
+                return widget
+            child = widget.get_first_child()
+            while child is not None:
+                widgets.append(child)
+                child = child.get_next_sibling()
+        return None
+
+    def _scroller_under_mouse(self):
+        surface = self.get_surface()
+        pointer = self.get_display().get_default_seat().get_pointer()
+        if surface is None or pointer is None:
+            return None
+        inside, x, y, _mask = surface.get_device_position(pointer)
+        if not inside:
+            return None
+        # The window starts inside its surface, after the shadow around it
+        left, top = self.get_surface_transform()
+        return self._scroller_around(self.pick(x - left, y - top, Gtk.PickFlags.DEFAULT))
+
+    def _scroll_by_page(self, focus, down: bool) -> bool:
+        """Page Up/Down scroll by a screenful: the list the keyboard is in,
+        otherwise the one under the mouse, otherwise the open page. GTK only
+        does it while the keyboard is inside a list, which it seldom is after
+        using the mouse, and the song lists take the keys without scrolling.
+        A slider with the keyboard (the song's position) keeps them."""
+        if isinstance(focus, Gtk.Range):
+            return False
+        scroller = self._scroller_around(focus) or self._scroller_under_mouse()
+        if scroller is None:
+            scroller = self._page_scroller(self.navigation_view.get_visible_page())
+        if scroller is None:
+            return False
+        adjustment = scroller.get_vadjustment()
+        step = adjustment.get_page_increment() or adjustment.get_page_size() * 0.9
+        top = adjustment.get_upper() - adjustment.get_page_size()
+        value = adjustment.get_value() + (step if down else -step)
+        adjustment.set_value(min(max(value, 0), top))
+        # The queue and the lyrics stop following the song for a while
+        owner = scroller
+        while owner is not None and not hasattr(owner, "scrolled_by_hand"):
+            owner = owner.get_parent()
+        if owner is not None:
+            owner.scrolled_by_hand()
         return True
 
     def _show_volume_briefly(self) -> None:
