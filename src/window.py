@@ -28,7 +28,7 @@ from typing import Callable
 import requests
 import tidalapi
 from gi.repository import Adw, Gio, GLib, GObject, Gst, Gtk, Pango, Xdp, Gdk
-from tidalapi.exceptions import AbuseDetected, TidalBackoffError, TooManyRequests
+from tidalapi.exceptions import TooManyRequests
 from tidalapi.media import Quality
 from tidalapi.mix import MixV2
 
@@ -39,6 +39,7 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
 from .lib import cast, dlna
 from .lib.cover_video import CoverVideo
 from .lib import answers, scramble
+from .lib.tidal_compat import AbuseDetected, TidalBackoffError
 from .lib.downloads import DownloadManager
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink

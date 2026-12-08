@@ -25,7 +25,7 @@ from typing import Any, Callable, List
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
-from .lib import utils
+from .lib import tidal_compat, utils
 from .lib.listenbrainz import SETTINGS_URL as LISTENBRAINZ_SETTINGS_URL
 from .lib.player_object import AudioSink
 from .lib import jack
@@ -61,6 +61,8 @@ class HighTideApplication(Adw.Application):
 
         utils.init()
         utils.setup_logging()
+        # Before anything reads TIDAL's answers
+        tidal_compat.install()
 
         self.settings: Gio.Settings = Gio.Settings.new("io.github.nokse22.high-tide")
 
