@@ -99,6 +99,19 @@
   </screenshots>
 
   <releases>
+    <release version="1.16.0" date="2026-12-08">
+      <description translate="no">
+        <p>Page Up and Page Down scroll the page, the queue and the lyrics</p>
+        <p>Lyrics can be scrolled freely while a song plays, with a button back to the line being sung</p>
+        <p>Clicking a line of the lyrics starts the song at that line, not the one before</p>
+        <p>The Discord status links the song, album and artist to TIDAL, and shows the artist's photo</p>
+        <p>Autoplay no longer plays a song you just heard again from another release</p>
+        <p>Songs left unplayable in the cache by Log Out before 1.15.1 are deleted, and downloads among them are downloaded again</p>
+        <p>Artists without a picture show one of their album covers in Similar Artists, not a microphone</p>
+        <p>When TIDAL asks High Tide to slow down, you stay logged in and pages you've seen before still open</p>
+        <p>Songs and albums TIDAL lists without an artist load</p>
+      </description>
+    </release>
     <release version="1.15.1" date="2026-12-07">
       <description translate="no">
         <p>Fix being logged out at every start in the Flatpak, and Log Out removing more than the login. If you used Log Out in the Flatpak before this update, downloaded songs need downloading again, and Last.fm and ListenBrainz need reconnecting</p>
