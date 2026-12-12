@@ -2664,6 +2664,7 @@ class PlayerObject(GObject.GObject):
         else:
             self.volume_available = True
             self.emit("volume-changed", self.query_volume())
+            self._remove_remote_files([])
         if not self.playing_track:
             return
         if renderer:
@@ -2833,8 +2834,11 @@ class PlayerObject(GObject.GObject):
                 track,
                 audio_format,
                 # Skipped past (Next pressed again): stop, so the song wanted
-                # gets the connection and the processor
-                cancelled=lambda: self._remote_wanted is not track,
+                # gets the connection and the processor. Also when the device was
+                # left: the file would only stay behind
+                cancelled=lambda: (
+                    self._remote_wanted is not track or self.renderer is not renderer
+                ),
             )
             if token != self._remote_token:
                 return
@@ -2949,11 +2953,19 @@ class PlayerObject(GObject.GObject):
             keep.append(self._remote_file_path(next_track, audio_format))
             threading.Thread(
                 target=self._prepare_next_remote_file,
-                args=(next_track, audio_format),
+                args=(next_track, audio_format, renderer),
                 daemon=True,
             ).start()
-        self._media_server.remove_all_but(keep)
+        self._remove_remote_files(keep)
         return False
+
+    def _remove_remote_files(self, keep: list[Path]) -> None:
+        """Delete the songs got ready for the device, but those in keep. Also the
+        ones got ready as the next song and never sent, when another song was
+        picked: the media server doesn't know those, and they stayed on disk"""
+        if self._media_server:
+            self._media_server.remove_all_but(keep)
+        dlna.remove_prepared(Path(utils.CACHE_DIR, "dlna"), keep)
 
     def _remote_failed(self, renderer, token, answered=False) -> bool:
         if token == self._remote_token:
@@ -3110,6 +3122,7 @@ class PlayerObject(GObject.GObject):
         self._remote_resuming = None
         self._remote_held = None
         self.renderer = None
+        self._remove_remote_files([])
         if isinstance(renderer, cast.CastDevice):
             # Only this app's connection: another app keeps playing
             self._remote_command(renderer.close)
@@ -3154,9 +3167,16 @@ class PlayerObject(GObject.GObject):
         name = f"{track.id}_{quality}.{audio_format.file_suffix}"
         return Path(utils.CACHE_DIR, "dlna", name)
 
-    def _prepare_next_remote_file(self, track: Track, audio_format=dlna.FLAC) -> None:
+    def _prepare_next_remote_file(
+        self, track: Track, audio_format=dlna.FLAC, renderer=None
+    ) -> None:
         try:
-            self._prepare_remote_file(track, audio_format)
+            # Left the device meanwhile: the file would only stay behind
+            self._prepare_remote_file(
+                track, audio_format, cancelled=lambda: self.renderer is not renderer
+            )
+        except dlna.Cancelled:
+            logger.info(f"Stopped getting {track.id} ready: the device was left")
         except Exception:
             logger.exception("Couldn't get the next track ready for the DLNA device")
 
