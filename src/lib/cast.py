@@ -400,8 +400,9 @@ class CastDevice:
         return connection.media_status
 
     def get_state(self) -> str:
-        """The same states as DLNA devices report, and TAKEN_OVER when another app
-        loaded something else or stopped the track from elsewhere"""
+        """The same states as DLNA devices report, TAKEN_OVER when another app
+        loaded something else or stopped the track from elsewhere, and ERROR when
+        the device couldn't play the track"""
         try:
             status = self._status()
         except TakenOver:
@@ -413,6 +414,9 @@ class CastDevice:
             idle = (status or {}).get("playerState") in (None, "IDLE")
             if idle and connection.idle_reason in ("CANCELLED", "INTERRUPTED"):
                 return "TAKEN_OVER"
+            if idle and connection.idle_reason == "ERROR":
+                # It took the track, then couldn't play it
+                return "ERROR"
         if not status:
             return "NO_MEDIA_PRESENT"
         return {
@@ -420,6 +424,13 @@ class CastDevice:
             "BUFFERING": "TRANSITIONING",
             "PAUSED": "PAUSED_PLAYBACK",
         }.get(status.get("playerState"), "STOPPED")
+
+    def ended_by_itself(self) -> bool:
+        """Whether the device said the track came to its end, rather than another
+        app or its remote stopping it. Before the real end: it couldn't play the
+        rest (a broken file)"""
+        connection = self._connection
+        return bool(connection and connection.idle_reason == "FINISHED")
 
     def get_position(self) -> tuple[float, float]:
         status = self._connection.media_status if self._connection else None
