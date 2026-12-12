@@ -102,6 +102,7 @@ REACH_TIMEOUT = 12
 # README section on devices not found or not reaching this computer
 HELP_URL = "https://github.com/Nokse22/high-tide#high-tide-doesnt-find-my-speaker-or-tv"
 DEVICE_NS = "{urn:schemas-upnp-org:device-1-0}"
+SERVICE_NS = "{urn:schemas-upnp-org:service-1-0}"
 TIMEOUT = 5
 
 
@@ -124,6 +125,9 @@ class Renderer:
     rendering_control_url: str | None
     # Where to ask which formats it plays (see audio_format), if it says
     connection_manager_url: str | None = field(default=None, compare=False)
+    # Where it describes its volume control, for the range of its volume
+    rendering_control_scpd: str | None = field(default=None, compare=False)
+    _volume_range: tuple[int, int] | None = field(default=None, compare=False, repr=False)
     _audio_format: AudioFormat | None = field(default=None, compare=False, repr=False)
     # The address of the track loaded here, and the one the device last reported
     _loaded_url: str | None = field(default=None, compare=False, repr=False)
@@ -289,6 +293,20 @@ class Renderer:
         self._track_uri = info.get("TrackURI") or None
         return parse_time(info.get("RelTime")), parse_time(info.get("TrackDuration"))
 
+    def volume_range(self) -> tuple[int, int]:
+        """The lowest and highest volume the device takes: most go from 0 to 100,
+        some to 30 or 60, and those got 0 to 100 sent as if they all did"""
+        if self._volume_range is None:
+            self._volume_range = (0, 100)
+            if self.rendering_control_scpd:
+                try:
+                    self._volume_range = read_volume_range(self.rendering_control_scpd)
+                except Exception as e:
+                    logger.info(f"Couldn't read the volume range of {self.name}: {e}")
+            if self._volume_range != (0, 100):
+                logger.info(f"{self.name} takes a volume from {self._volume_range[0]} to {self._volume_range[1]}")
+        return self._volume_range
+
     def get_volume(self) -> int | None:
         """The device's volume from 0 to 100, None if it has none"""
         if not self.rendering_control_url:
@@ -300,18 +318,25 @@ class Renderer:
             {"InstanceID": 0, "Channel": "Master"},
         )
         try:
-            return int(reply.get("CurrentVolume", ""))
+            volume = int(reply.get("CurrentVolume", ""))
         except ValueError:
             return None
+        low, high = self.volume_range()
+        return max(0, min(100, round((volume - low) * 100 / (high - low))))
 
     def set_volume(self, volume: int) -> None:
         if not self.rendering_control_url:
             return
+        low, high = self.volume_range()
         self._call(
             self.rendering_control_url,
             f"{RENDERING_CONTROL}:1",
             "SetVolume",
-            {"InstanceID": 0, "Channel": "Master", "DesiredVolume": volume},
+            {
+                "InstanceID": 0,
+                "Channel": "Master",
+                "DesiredVolume": round(low + max(0, min(100, volume)) * (high - low) / 100),
+            },
         )
 
     @classmethod
@@ -326,12 +351,17 @@ class Renderer:
             ):
                 continue
             urls = {}
+            scpd = None
             for service in device.iter(f"{DEVICE_NS}service"):
                 service_type = service.findtext(f"{DEVICE_NS}serviceType") or ""
                 control = service.findtext(f"{DEVICE_NS}controlURL") or ""
                 for name in (AV_TRANSPORT, RENDERING_CONTROL, CONNECTION_MANAGER):
                     if service_type.startswith(name) and name not in urls:
                         urls[name] = urllib.parse.urljoin(base, control)
+                        if name == RENDERING_CONTROL:
+                            description = service.findtext(f"{DEVICE_NS}SCPDURL")
+                            if description:
+                                scpd = urllib.parse.urljoin(base, description)
             if AV_TRANSPORT not in urls:
                 continue
             return cls(
@@ -341,8 +371,35 @@ class Renderer:
                 av_transport_url=urls[AV_TRANSPORT],
                 rendering_control_url=urls.get(RENDERING_CONTROL),
                 connection_manager_url=urls.get(CONNECTION_MANAGER),
+                rendering_control_scpd=scpd,
             )
         return None
+
+
+def read_volume_range(location: str) -> tuple[int, int]:
+    """The volume range a device's volume control description gives, 0 to 100
+    when it gives none that makes sense"""
+    with urllib.request.urlopen(location, timeout=TIMEOUT) as response:
+        return parse_volume_range(response.read())
+
+
+def parse_volume_range(description: bytes) -> tuple[int, int]:
+    root = ET.fromstring(description)
+    for variable in root.iter(f"{SERVICE_NS}stateVariable"):
+        if (variable.findtext(f"{SERVICE_NS}name") or "").strip() != "Volume":
+            continue
+        allowed = variable.find(f"{SERVICE_NS}allowedValueRange")
+        if allowed is None:
+            break
+        try:
+            low = int(allowed.findtext(f"{SERVICE_NS}minimum") or "")
+            high = int(allowed.findtext(f"{SERVICE_NS}maximum") or "")
+        except ValueError:
+            break
+        if 0 <= low < high:
+            return low, high
+        break
+    return 0, 100
 
 
 def local_addresses() -> list[str]:
