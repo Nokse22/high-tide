@@ -178,6 +178,10 @@
 	  <key name="discord-rpc" type="b">
       <default>true</default>
     </key>
+	  <key name="external-lyrics" type="b">
+      <default>false</default>
+      <summary>Also look up lyrics on LRCLIB, not only on TIDAL</summary>
+    </key>
 	  <key name="hide-ai-music" type="b">
       <default>false</default>
     </key>

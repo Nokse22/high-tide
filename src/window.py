@@ -36,7 +36,7 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
                   ListenBrainzClient, ListenBrainzScrobbler,
                   ListenBrainzSecretStore, PlayerObject, RepeatType, SecretStore,
                   ai, utils)
-from .lib import cast, dlna
+from .lib import cast, dlna, lyrics
 from .lib.cover_video import CoverVideo
 from .lib import answers, scramble
 from .lib.tidal_compat import AbuseDetected, TidalBackoffError
@@ -281,6 +281,8 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.settings.get_boolean("fade-on-pause"),
         )
         utils.player_object = self.player_object
+        self.lyrics_widget.position_func = (
+            lambda: self.player_object.query_position(default=None))
 
         utils.prefer_clean_versions = self.settings.get_boolean("prefer-clean-versions")
         self.settings.connect(
@@ -344,6 +346,14 @@ class HighTideWindow(Adw.ApplicationWindow):
             "autoplay", self.player_object, "autoplay", Gio.SettingsBindFlags.DEFAULT
         )
         self.player_object.connect("notify::playing", self.update_controls)
+        self.player_object.connect(
+            "notify::playing",
+            lambda player, _: self.lyrics_widget.set_playing(player.playing),
+        )
+        # Lyrics from other sources, turned on or off: look the song up again
+        self.settings.connect(
+            "changed::external-lyrics", self.on_external_lyrics_changed
+        )
 
         self.suspend_inhibit_cookie: int = 0
         self.player_object.connect(
@@ -2222,21 +2232,31 @@ class HighTideWindow(Adw.ApplicationWindow):
         playing, so a jump while paused left it where it was."""
         self._show_position(new_position)
 
+    def on_external_lyrics_changed(self, *_args):
+        track = self.player_object.playing_track
+        if track is not None:
+            threading.Thread(
+                target=self.th_add_lyrics_to_page, args=(track,), daemon=True
+            ).start()
+
     def th_add_lyrics_to_page(self, track=None):
         track = track or self.player_object.playing_track
+        if track is None:
+            return
+        external = self.settings.get_boolean("external-lyrics")
         try:
-            lyrics = track.lyrics()
-            text = (lyrics.subtitles or lyrics.text) if lyrics else None
+            found = lyrics.fetch(track, external)
         except Exception:
-            text = None
-        GLib.idle_add(self._show_lyrics, track, text)
+            logger.exception("lyrics")
+            found = None
+        GLib.idle_add(self._show_lyrics, track, found)
 
-    def _show_lyrics(self, track, text) -> bool:
+    def _show_lyrics(self, track, found) -> bool:
         # Skipping fast, an earlier song's lyrics can come after this one's
         if track is not self.player_object.playing_track:
             return False
-        if text:
-            self.lyrics_widget.set_lyrics(text)
+        if found:
+            self.lyrics_widget.set_lines(*found)
         else:
             self.lyrics_widget.clear()
         return False

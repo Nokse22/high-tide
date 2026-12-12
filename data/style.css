@@ -136,6 +136,15 @@
   color: alpha(var(--accent-color), 0.9);
 }
 
+/* Untimed lyrics: plain text, nothing to click */
+.lyrics-widget.plain>row label {
+  color: var(--view-fg-color);
+}
+
+.lyrics-widget.plain>row label:hover {
+  background-color: transparent;
+}
+
 .tracks-list-box {
   border-radius: 12px;
   background-color: transparent;

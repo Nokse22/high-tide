@@ -17,9 +17,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-import re
+from bisect import bisect_right
 
-from gi.repository import Adw, Gio, GObject, Gtk
+from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from ..disconnectable_iface import IDisconnectable
 
@@ -32,8 +32,9 @@ class HTLine(GObject.Object):
 
 
 class LineItemFactory(Gtk.SignalListItemFactory):
-    def __init__(self):
+    def __init__(self, widget):
         super().__init__()
+        self.widget = widget
         self.connect("setup", self._on_setup)
         self.connect("bind", self._on_bind)
 
@@ -65,6 +66,11 @@ class LineItemFactory(Gtk.SignalListItemFactory):
         else:
             label.set_text("...")
 
+        # Plain lyrics are just text: nothing to click or focus
+        timed = self.widget.has_timestamps
+        list_item.set_activatable(timed)
+        list_item.set_focusable(timed)
+
 
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/widgets/lyrics_widget.ui")
 class HTLyricsWidget(Gtk.Box, IDisconnectable):
@@ -86,7 +92,7 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         Gtk.Box.__init__(self, orientation=Gtk.Orientation.VERTICAL)
 
         self.list_store = Gio.ListStore.new(HTLine)
-        self.factory = LineItemFactory()
+        self.factory = LineItemFactory(self)
         self.selection_model = None
 
         self.list_view.set_factory(self.factory)
@@ -100,6 +106,16 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         self.prev_index = 0
         self.prev_value = 0
         self._animation = None
+
+        # Returns the playback position in nanoseconds, or None; set by the window
+        self.position_func = None
+        self.times = []
+        # Follows the song between the player's once-a-second updates, only
+        # while it plays and the lyrics are on screen
+        self.playing = False
+        self._timer_id = None
+        self.connect("map", lambda *_: self._update_clock())
+        self.connect("unmap", lambda *_: self._update_clock())
 
         # The user scrolled away: keep marking the line, but leave the view alone
         self.detached = False
@@ -121,20 +137,22 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         bar_press.connect("pressed", lambda *_: self._set_detached(True))
         self.scrolled_window.get_vscrollbar().add_controller(bar_press)
 
-    def set_lyrics(self, lyrics_text: str):
+    def set_lines(self, kind: str, lines: list):
         """Set the lyrics.
 
         Args:
-            lyrics_text (str): The lyrics (may or may not contain timestamps).
+            kind (str): "line" or "plain", see lib/lyrics.py
+            lines (list[lyrics.Line]): the lines
         """
         self.stack.set_visible_child_name("lyrics_page")
         self.list_store.remove_all()
 
-        lines = lyrics_text.splitlines()
-        timestamp_pattern = re.compile(r"\[(\d+):(\d+\.\d+)\](.*)")
-
-        self.has_timestamps = any(timestamp_pattern.match(line) for line in lines)
+        self.has_timestamps = kind != "plain"
         self._set_detached(False)
+        if self.has_timestamps:
+            self.list_view.remove_css_class("plain")
+        else:
+            self.list_view.add_css_class("plain")
 
         if self.has_timestamps:
             self.selection_model = Gtk.SingleSelection.new(self.list_store)
@@ -144,22 +162,13 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
 
         self.list_view.set_model(self.selection_model)
 
-        if self.has_timestamps:
-            for line in lines:
-                match = timestamp_pattern.match(line)
-                if match:
-                    minutes = int(match.group(1))
-                    seconds = float(match.group(2))
-                    text = match.group(3).strip()
-                    time_ms = int((minutes * 60 + seconds) * 1000)
-                    self.list_store.append(HTLine(text, time_ms))
-        else:
-            for line in lines:
-                text = line.strip()
-                if text:
-                    self.list_store.append(HTLine(text))
+        self.list_store.splice(
+            0, 0, [HTLine(line.text, line.time_ms) for line in lines]
+        )
+        self.times = [line.time_ms for line in lines] if self.has_timestamps else []
 
         self._reset_scroll()
+        self._update_clock()
 
     def clear(self, loading: bool = False):
         """Clears the lyrics
@@ -174,8 +183,22 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
         # Reset selection model
         self.selection_model = None
         self.has_timestamps = False
+        self.times = []
         self._set_detached(False)
+        self._update_clock()
         self._reset_scroll()
+
+    def set_playing(self, playing: bool):
+        self.playing = playing
+        self._update_clock()
+
+    def _update_clock(self):
+        running = self.has_timestamps and self.playing and self.get_mapped()
+        if running and self._timer_id is None:
+            self._timer_id = GLib.timeout_add(100, self._on_tick)
+        elif not running and self._timer_id is not None:
+            GLib.source_remove(self._timer_id)
+            self._timer_id = None
 
     def set_time(self, time_seconds: float):
         """Updates the time of the widget to highlight the correct line
@@ -186,17 +209,19 @@ class HTLyricsWidget(Gtk.Box, IDisconnectable):
             return
 
         time_ms = time_seconds * 1000
+        self._go_to(self._index_at(time_ms))
 
-        lines = self.list_store.get_n_items()
+    def _index_at(self, time_ms):
+        return max(0, bisect_right(self.times, time_ms) - 1)
 
-        new_index = 0
-        for i in range(lines):
-            line = self.list_store.get_item(i)
-            if line.time <= time_ms:
-                new_index = i
-            else:
-                break
-        self._go_to(new_index)
+    def _on_tick(self, *_args):
+        position = self.position_func() if self.position_func else None
+        if position is None or not self.has_timestamps or not self.times:
+            return True
+        new_index = self._index_at(position / 1_000_000)
+        if new_index != self.prev_index:
+            self._go_to(new_index)
+        return True
 
     def _go_to(self, new_index):
         """Marks line new_index and scrolls it to the middle, unless the user
