@@ -3155,6 +3155,9 @@ class PlayerObject(GObject.GObject):
             if state == "TAKEN_OVER":
                 GLib.idle_add(self._remote_taken_over, renderer, token)
                 return
+            if state == "CLOSED":
+                GLib.idle_add(self._remote_closed, renderer, token)
+                return
             if state == "ERROR":
                 # It took the track and couldn't play it (a format it doesn't
                 # play): High Tide showed it playing for good, with no message
@@ -3259,6 +3262,16 @@ class PlayerObject(GObject.GObject):
         logger.info(f"{renderer.name} was taken over by another app")
         self._back_to_this_computer(renderer, False)
         utils.send_toast(_("{} is playing something else").format(renderer.name), 5)
+        return False
+
+    def _remote_closed(self, renderer, token) -> bool:
+        """The device's media player closed with no other app open: pause here
+        at the same position. It said another app was playing before"""
+        if token != self._remote_token:
+            return False
+        logger.info(f"{renderer.name} closed its media player")
+        self._back_to_this_computer(renderer, False)
+        utils.send_toast(_("{} closed its player").format(renderer.name), 5)
         return False
 
     def _remote_gone(self, renderer, token) -> bool:

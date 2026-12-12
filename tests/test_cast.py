@@ -19,6 +19,9 @@ class PretendConnection:
         self.sent.append((namespace, payload))
         return {}
 
+    def connect(self, transport):
+        pass
+
 
 class CastSeekTest(unittest.TestCase):
     def setUp(self):
@@ -74,6 +77,38 @@ class CastStateTest(unittest.TestCase):
         self.assertEqual(self.state("IDLE", "FINISHED"), "STOPPED")
         self.assertEqual(self.state("IDLE", "INTERRUPTED"), "TAKEN_OVER")
         self.assertEqual(self.state("IDLE", "CANCELLED"), "TAKEN_OVER")
+
+
+class CastPlayerGoneTest(unittest.TestCase):
+    """The media player High Tide was playing in isn't open on the device any
+    more: closed by the device, or replaced by another app"""
+
+    def state(self, apps) -> str:
+        connection = PretendConnection()
+        connection.media_session_id = 7
+        connection.idle_reason = None
+        connection.receiver_status = {"applications": apps}
+        device = cast.CastDevice(uuid="test", name="Test TV", host="127.0.0.1")
+        device._connection = connection
+        device._transport = "transport-1"
+        device._media_session = 7
+        return device.get_state()
+
+    def test_nothing_open_is_the_player_closing(self):
+        # As the test TV (an Android TV emulator) reports it
+        self.assertEqual(self.state([]), "CLOSED")
+
+    def test_only_the_idle_screen_is_the_player_closing(self):
+        idle = {"appId": cast.IDLE_SCREEN, "isIdleScreen": True, "transportId": "t2"}
+        self.assertEqual(self.state([idle]), "CLOSED")
+
+    def test_another_app_open_is_a_take_over(self):
+        other = {"appId": "233637DE", "transportId": "t3"}
+        self.assertEqual(self.state([other]), "TAKEN_OVER")
+
+    def test_its_own_player_still_open(self):
+        player = {"appId": cast.DEFAULT_MEDIA_RECEIVER, "transportId": "transport-1"}
+        self.assertEqual(self.state([player]), "STOPPED")
 
 
 if __name__ == "__main__":

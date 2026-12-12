@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 MDNS_ADDRESS = ("224.0.0.251", 5353)
 SERVICE = "_googlecast._tcp.local"
 DEFAULT_MEDIA_RECEIVER = "CC1AD845"
+# What a Chromecast shows when no app is open (Backdrop)
+IDLE_SCREEN = "E8C28D3C"
 NS_CONNECTION = "urn:x-cast:com.google.cast.tp.connection"
 NS_HEARTBEAT = "urn:x-cast:com.google.cast.tp.heartbeat"
 NS_RECEIVER = "urn:x-cast:com.google.cast.receiver"
@@ -41,6 +43,21 @@ class CastError(Exception):
 
 class TakenOver(CastError):
     """Another app is using the device now"""
+
+
+class PlayerClosed(TakenOver):
+    """The media player closed and no other app is open: it was stopped from
+    elsewhere or closed by the device, not replaced by another app"""
+
+
+def _player_gone(apps: list) -> TakenOver:
+    """Why the media player this device was playing in isn't open any more"""
+    others = [
+        a for a in apps if not a.get("isIdleScreen") and a.get("appId") != IDLE_SCREEN
+    ]
+    if others:
+        return TakenOver("Another app is playing")
+    return PlayerClosed("The media player closed")
 
 
 class Refused(CastError):
@@ -280,7 +297,7 @@ class CastDevice:
         """Connection and media receiver session, started when needed.
 
         Without launch, raises TakenOver when another app replaced the media
-        receiver this device was playing in.
+        receiver this device was playing in, PlayerClosed when it closed.
         """
         with self._lock:
             if self._connection is None or self._connection.closed:
@@ -294,7 +311,7 @@ class CastDevice:
                     apps = (connection.receiver_status or {}).get("applications") or []
                     app = next((a for a in apps if a.get("transportId") == self._transport), None)
                     if not app:
-                        raise TakenOver("Another app is playing")
+                        raise _player_gone(apps)
                 else:
                     self._transport = None
             connection = self._connection
@@ -302,7 +319,7 @@ class CastDevice:
                 apps = (connection.receiver_status or {}).get("applications") or []
                 if not any(a.get("transportId") == self._transport for a in apps):
                     if not launch and self._media_session is not None:
-                        raise TakenOver("Another app is playing")
+                        raise _player_gone(apps)
                     self._transport = None
             if not self._transport:
                 status = connection.request(NS_RECEIVER, "receiver-0", {"type": "GET_STATUS"})
@@ -401,10 +418,13 @@ class CastDevice:
 
     def get_state(self) -> str:
         """The same states as DLNA devices report, TAKEN_OVER when another app
-        loaded something else or stopped the track from elsewhere, and ERROR when
-        the device couldn't play the track"""
+        loaded something else or stopped the track from elsewhere, CLOSED when the
+        media player closed with nothing else open, and ERROR when the device
+        couldn't play the track"""
         try:
             status = self._status()
+        except PlayerClosed:
+            return "CLOSED"
         except TakenOver:
             return "TAKEN_OVER"
         connection = self._connection
