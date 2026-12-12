@@ -83,6 +83,10 @@ class AudioSink(IntEnum):
 # Seconds between seeks sent to a device while the progress slider is dragged
 SEEK_SPACING = 0.25
 
+# Seconds a device can go without answering before it counts as gone (switched
+# off): Kodi drops a request now and then, and a Cast request waits 10 s
+GONE_AFTER = 20
+
 
 def _same_song(track) -> set:
     """What makes two songs the same recording, whichever release they're from:
@@ -3022,14 +3026,21 @@ class PlayerObject(GObject.GObject):
         # Asking for its volume again when the first answer failed (the slider is
         # off until then): Kodi sometimes drops a request right after a switch
         volume_tries, volume_tried_at = 0, time.monotonic()
+        answered_at = time.monotonic()
         while token == self._remote_token:
             try:
                 position, duration = renderer.get_position()
                 state = renderer.get_state()
             except Exception as e:
                 logger.warning(f"DLNA device not answering: {e}")
+                if time.monotonic() - answered_at > GONE_AFTER:
+                    # Switched off or gone from the network: High Tide showed it
+                    # playing for good, with the slider stuck
+                    GLib.idle_add(self._remote_gone, renderer, token)
+                    return
                 time.sleep(2)
                 continue
+            answered_at = time.monotonic()
             if token != self._remote_token:
                 return
             if (
@@ -3142,6 +3153,15 @@ class PlayerObject(GObject.GObject):
         logger.info(f"{renderer.name} was taken over by another app")
         self._back_to_this_computer(renderer, False)
         utils.send_toast(_("{} is playing something else").format(renderer.name), 5)
+        return False
+
+    def _remote_gone(self, renderer, token) -> bool:
+        """Leave a device that stopped answering: pause here at the same position"""
+        if token != self._remote_token:
+            return False
+        logger.warning(f"{renderer.name} stopped answering, back to this computer")
+        self._back_to_this_computer(renderer, False)
+        utils.send_toast(_("{} stopped answering").format(renderer.name), 5)
         return False
 
     def _remote_ended(self, token) -> bool:
