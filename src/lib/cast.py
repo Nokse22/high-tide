@@ -542,10 +542,12 @@ def discover(timeout: float = 3.0) -> list[CastDevice]:
                 sent = False
                 for sock in sockets:
                     try:
-                        sock.sendto(_query(SERVICE, 12), MDNS_ADDRESS)
+                        dlna.send_everywhere(sock, _query(SERVICE, 12), MDNS_ADDRESS)
                         for device in found.values():
                             if not device.get("host") and device.get("target"):
-                                sock.sendto(_query(device["target"], 1), MDNS_ADDRESS)
+                                dlna.send_everywhere(
+                                    sock, _query(device["target"], 1), MDNS_ADDRESS
+                                )
                         sent = True
                     except OSError as e:
                         logger.warning(f"Couldn't search for Cast devices: {e}")
