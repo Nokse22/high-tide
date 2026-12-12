@@ -385,7 +385,8 @@ class CastDevice:
                     raise
 
     def seek(self, seconds: float) -> None:
-        self._media("SEEK", currentTime=seconds, resumeState="PLAYBACK_START")
+        # No resumeState: PLAYBACK_START made a paused device play from there
+        self._media("SEEK", currentTime=seconds)
 
     def seek_when_playing(self, seconds: float, timeout: float = 10) -> None:
         end = time.monotonic() + timeout
