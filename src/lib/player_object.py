@@ -87,6 +87,10 @@ SEEK_SPACING = 0.25
 # off): Kodi drops a request now and then, and a Cast request waits 10 s
 GONE_AFTER = 20
 
+# Seconds a device can stay stopped after being told to play a track before it
+# counts as unable to play it (Kodi once took 15 s to start one)
+NEVER_STARTED_AFTER = 20
+
 
 def _same_song(track) -> set:
     """What makes two songs the same recording, whichever release they're from:
@@ -3027,6 +3031,8 @@ class PlayerObject(GObject.GObject):
         # off until then): Kodi sometimes drops a request right after a switch
         volume_tries, volume_tried_at = 0, time.monotonic()
         answered_at = time.monotonic()
+        # Since when the device is stopped though told to play, before it ever played
+        stopped_since = None
         while token == self._remote_token:
             try:
                 position, duration = renderer.get_position()
@@ -3076,6 +3082,12 @@ class PlayerObject(GObject.GObject):
             if state == "TAKEN_OVER":
                 GLib.idle_add(self._remote_taken_over, renderer, token)
                 return
+            if state == "ERROR":
+                # It took the track and couldn't play it (a format it doesn't
+                # play): High Tide showed it playing for good, with no message
+                logger.warning(f"{renderer.name} couldn't play the track")
+                GLib.idle_add(self._remote_failed, renderer, token, True)
+                return
             if not reach_checked and self.playing:
                 play_sent_at = play_sent_at or time.monotonic()
                 if time.monotonic() - play_sent_at > dlna.REACH_TIMEOUT:
@@ -3096,6 +3108,21 @@ class PlayerObject(GObject.GObject):
             # A track that waits for play isn't on the device yet: its position
             # and length there are those of the track before
             ours = ours and self._remote_given == token
+            if (
+                state in ("STOPPED", "NO_MEDIA_PRESENT")
+                and ours
+                and self.playing
+                and not was_playing
+            ):
+                # Told to play, never started: it couldn't play the track, as with
+                # ERROR, from devices that only say they stopped
+                stopped_since = stopped_since or time.monotonic()
+                if time.monotonic() - stopped_since > NEVER_STARTED_AFTER:
+                    logger.warning(f"{renderer.name} never started the track")
+                    GLib.idle_add(self._remote_failed, renderer, token, True)
+                    return
+            else:
+                stopped_since = None
             if state in ("PLAYING", "PAUSED_PLAYBACK") and ours:
                 was_playing = was_playing or state == "PLAYING"
                 self.remote_position = self._shown_remote_position(position)
@@ -3103,7 +3130,13 @@ class PlayerObject(GObject.GObject):
                     self.remote_duration = duration
             elif state in ("STOPPED", "NO_MEDIA_PRESENT") and was_playing:
                 if self.playing:
-                    if self.remote_position < self.remote_duration - 5:
+                    ended = getattr(renderer, "ended_by_itself", lambda: False)()
+                    if self.remote_position < self.remote_duration - 5 and ended:
+                        # A Cast device that says the track finished long before
+                        # its end couldn't play the rest; no other app took it
+                        logger.warning(f"{renderer.name} ended the track early")
+                        GLib.idle_add(self._remote_failed, renderer, token, True)
+                    elif self.remote_position < self.remote_duration - 5:
                         # Stopped from elsewhere (its remote, another app), not ended
                         GLib.idle_add(self._remote_taken_over, renderer, token)
                     else:
