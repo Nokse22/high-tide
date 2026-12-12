@@ -2678,6 +2678,26 @@ class PlayerObject(GObject.GObject):
                 self.seek_after_sink_reload = position / self.playing_track.duration
             self.play_track(self.playing_track)
 
+    def stop_device(self, timeout: float = 3) -> None:
+        """Stop the device playing, as the app quits: its song comes from this
+        computer, so it would cut out with an error a little later. Waits at most
+        timeout seconds, so a device that doesn't answer can't hold up quitting"""
+        renderer = self.renderer
+        if not renderer:
+            return
+
+        def stop():
+            try:
+                renderer.stop()
+            except Exception as e:
+                logger.warning(f"Couldn't stop {renderer.name}: {e}")
+            if isinstance(renderer, cast.CastDevice):
+                renderer.close()
+
+        thread = threading.Thread(target=stop, daemon=True)
+        thread.start()
+        thread.join(timeout)
+
     def _send_remote_seek(self, renderer, seconds: float) -> None:
         """Seek on the device, only to the newest position: dragging the slider
         makes dozens of seeks a second, and a device answering each in turn
