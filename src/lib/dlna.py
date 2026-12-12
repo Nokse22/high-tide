@@ -657,6 +657,23 @@ class MediaServer:
                         pass
 
 
+def remove_prepared(folder: Path, keep: list[Path]) -> None:
+    """Delete the songs got ready in folder, but those in keep and those still
+    being got ready (prepare's .tmp, and the manifest or plain copy it reads)"""
+    keep = {Path(path) for path in keep}
+    try:
+        paths = list(folder.iterdir())
+    except OSError:
+        return
+    for path in paths:
+        if path in keep or path.suffix in (".tmp", ".mpd", ".m4a"):
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
 def file_details(path: Path) -> dict:
     """The sample rate, bit depth and bitrate of a prepared file, as the device
     gets it; empty when it can't be read"""
