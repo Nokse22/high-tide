@@ -76,13 +76,15 @@ class HighTideApplication(Adw.Application):
         self.settings.connect("changed::color-scheme", utils.apply_color_scheme)
 
     def on_shutdown(self, *args) -> None:
-        """Report the play in progress and stop downloads before the app closes"""
+        """Report the play in progress, stop the device playing and the downloads
+        before the app closes"""
         win = self.props.active_window
         if win and hasattr(win, "save_pending_volume"):
             win.save_pending_volume()
         if win and getattr(win, "play_reporter", None):
             win.play_reporter.flush()
         if utils.player_object:
+            utils.player_object.stop_device()
             utils.player_object.stop_caching()
         for window in self.get_windows():
             if getattr(window, "videoplayer", None) is not None:
