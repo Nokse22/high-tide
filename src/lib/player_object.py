@@ -3200,7 +3200,7 @@ class PlayerObject(GObject.GObject):
         call, so not on the main thread); else the answer it gave before"""
         if isinstance(renderer, dlna.Renderer):
             return renderer.audio_format() if ask else renderer.known_audio_format()
-        return dlna.FLAC
+        return dlna.CAST_FLAC
 
     def _remote_file_path(self, track: Track, audio_format=dlna.FLAC) -> Path:
         quality = utils.session.audio_quality if utils.session else ""
