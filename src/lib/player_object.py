@@ -91,6 +91,13 @@ GONE_AFTER = 20
 # counts as unable to play it (Kodi once took 15 s to start one)
 NEVER_STARTED_AFTER = 20
 
+# A jump right after a track is loaded sometimes makes GStreamer end the track at
+# once (playbin3, about 1 in 7 when continuing a track loaded again): the next one
+# started instead. A track that ends this soon after a jump, still this far from
+# its end, jumps there again instead
+FALSE_END_WITHIN = 1.0
+FALSE_END_LEFT = 10 * Gst.SECOND
+
 
 def _same_song(track) -> set:
     """What makes two songs the same recording, whichever release they're from:
@@ -282,6 +289,9 @@ class PlayerObject(GObject.GObject):
         self.position_stuck_since: float = 0.0
         # where the last seek went, as the position can't be queried until it's done
         self.last_seek_position: int | None = None
+        # (time.monotonic(), position, track length) of the last jump, to tell a
+        # false end after it
+        self._jumped: tuple[float, int, int] | None = None
 
         # next track variables for gapless
         self.next_track: Any | None = None
@@ -603,6 +613,17 @@ class PlayerObject(GObject.GObject):
             # A song was asked for and plays once it has loaded: going on to the
             # next one here played that instead, or the one after the song asked for
             return
+        position = self._false_end()
+        if position is not None:
+            logger.warning(
+                f"Track ended right after a jump to {position / Gst.SECOND:.1f}s, "
+                "jumping there again"
+            )
+            self._song_ended = False
+            self._seek_to(position)
+            # Only once: a track that really ends there isn't jumped back again
+            self._jumped = None
+            return
         if not self.gapless_enabled:
             GLib.idle_add(self.play_next)
         elif self.loading_gapless:
@@ -822,8 +843,30 @@ class PlayerObject(GObject.GObject):
             logger.info("Not ready to continue yet, doing it once the track is")
             self.seek_after_sink_reload = fraction
 
+    def _false_end(self) -> int | None:
+        """Where the track jumped to, if it ends now only because of that jump
+        (FALSE_END_WITHIN)"""
+        if self._jumped is None:
+            return None
+        jumped_at, position, duration = self._jumped
+        if time.monotonic() - jumped_at > FALSE_END_WITHIN:
+            return None
+        if not duration or duration - position < FALSE_END_LEFT:
+            return None
+        return position
+
+    def _note_jump(self, position: int, duration: int | None = None) -> None:
+        # The length as the pipeline knows it, asked for here: _false_end is also
+        # called from a streaming thread, where asking could wait on a lock that
+        # thread holds. TIDAL's length can differ (a preview of a song)
+        if duration is None:
+            success, duration = self.playbin.query_duration(Gst.Format.TIME)
+            duration = duration if success else 0
+        self._jumped = (time.monotonic(), position, duration)
+
     def _seek_to(self, position: int) -> bool:
         self.last_seek_position = position
+        self._note_jump(position)
         return self.playbin.seek_simple(
             Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, position
         )
@@ -1711,7 +1754,11 @@ class PlayerObject(GObject.GObject):
             playbin: required by Gst
         """
         # playbin is need as arg but we access it later over self
-        if self._loading_another():
+        if self._false_end() is not None:
+            # The track goes on from where it jumped to (_on_bus_eos): the next
+            # one would play instead
+            logger.info("Ignoring about to finish event right after a jump")
+        elif self._loading_another():
             # Another song was asked for and replaces this one once it has loaded
             logger.info("Ignoring about to finish event: another song is loading")
         elif (
@@ -2621,6 +2668,7 @@ class PlayerObject(GObject.GObject):
             return True
         flags = Gst.SeekFlags.ACCURATE if accurate else Gst.SeekFlags.KEY_UNIT
         self.last_seek_position = position
+        self._note_jump(position, duration)
         self._song_ended = False
         done = self.playbin.seek_simple(
             Gst.Format.TIME, Gst.SeekFlags.FLUSH | flags, position
