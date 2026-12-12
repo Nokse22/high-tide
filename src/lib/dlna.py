@@ -68,6 +68,16 @@ class AudioFormat:
 
 
 FLAC = AudioFormat("flac", "audio/flac", "flacenc")
+# For Google Cast devices: Google lists FLAC up to 96 kHz for its speakers, and no
+# Cast device is known to play more. A song above is resampled to the closest rate
+# (192 kHz -> 96 kHz), one at any of these rates is left alone
+CAST_RATES = (44100, 48000, 88200, 96000)
+CAST_FLAC = AudioFormat(
+    "flac",
+    "audio/flac",
+    "audioresample ! audio/x-raw,rate={44100,48000,88200,96000} ! flacenc",
+    CAST_RATES,
+)
 # For DLNA devices (pick_format): cached FLAC copied out instead of encoded again
 FLAC_COPY = AudioFormat("flac", "audio/flac", "flacenc", copy=True)
 # Lossless first; MP3 for devices that play neither

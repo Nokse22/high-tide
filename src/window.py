@@ -1366,6 +1366,10 @@ class HighTideWindow(Adw.ApplicationWindow):
                     "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
                 ).format(name, listed, sent_text)
             return _("{} doesn't play FLAC, so it gets {}").format(name, sent_text)
+        if limited and isinstance(renderer, cast.CastDevice):
+            return _("Cast devices play up to 96 kHz, so {} gets {}").format(
+                name, sent_text
+            )
         if limited:
             return _("{} lists only {} for FLAC, so it gets {}").format(
                 name, listed, sent_text
