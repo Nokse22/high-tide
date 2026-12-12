@@ -1366,7 +1366,12 @@ class PlayerObject(GObject.GObject):
         except Exception:
             logger.exception(f"Couldn't open {path.name} from the music cache")
             return
-        source.set_property("stream-type", 2)  # GST_APP_STREAM_TYPE_RANDOM_ACCESS
+        # Seekable, not random-access: in random-access mode appsrc can hand out
+        # data read for the place before a jump at the new place, and the MP4
+        # demuxer took the short read for the end of the song (the next one
+        # started). Here appsrc asks for the new place first, then drops what
+        # it has queued
+        source.set_property("stream-type", 1)  # GST_APP_STREAM_TYPE_SEEKABLE
         source.set_property("format", Gst.Format.BYTES)
         source.set_property("size", reader.size)
         lock = threading.Lock()
