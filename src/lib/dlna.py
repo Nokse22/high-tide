@@ -16,6 +16,7 @@ import re
 import secrets
 import select
 import socket
+import struct
 import threading
 import time
 import urllib.error
@@ -344,6 +345,52 @@ class Renderer:
         return None
 
 
+def local_addresses() -> list[str]:
+    """This computer's IPv4 address on each of its networks, but the loopback"""
+    import fcntl
+
+    addresses = []
+    try:
+        names = [name for _index, name in socket.if_nameindex()]
+    except OSError:
+        return addresses
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        for name in names:
+            try:
+                # SIOCGIFADDR: the network's address, if it has an IPv4 one
+                packed = fcntl.ioctl(
+                    sock.fileno(), 0x8915, struct.pack("256s", name.encode()[:15])
+                )
+            except OSError:
+                continue
+            address = socket.inet_ntoa(packed[20:24])
+            if not address.startswith("127.") and address not in addresses:
+                addresses.append(address)
+    return addresses
+
+
+def send_everywhere(sock: socket.socket, data: bytes, destination) -> None:
+    """Send a search to a multicast address out of every network this computer is
+    on. By default it only goes out where the default route leads, so with a VPN
+    on, or Wi-Fi and a cable at once, the devices' network could get nothing.
+    Raises OSError if it couldn't go out anywhere."""
+    sent = False
+    for address in local_addresses():
+        try:
+            sock.setsockopt(
+                socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address)
+            )
+            sock.sendto(data, destination)
+            sent = True
+        except OSError as e:
+            logger.debug(f"Couldn't search from {address}: {e}")
+    if not sent:
+        sock.setsockopt(
+            socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton("0.0.0.0")
+        )
+        sock.sendto(data, destination)
+
+
 def search_sockets(port: int, group: str | None = None) -> list[socket.socket]:
     """Sockets to ask the network from: one on a random port, as usual, and one
     on a fixed port, unless another program holds it alone. A firewall can only
@@ -355,10 +402,19 @@ def search_sockets(port: int, group: str | None = None) -> list[socket.socket]:
         standard.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         standard.bind(("", port))
         if group:
-            membership = socket.inet_aton(group) + socket.inet_aton("0.0.0.0")
-            standard.setsockopt(
-                socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership
-            )
+            # Answers to the group come in on every network: listen on each
+            joined = False
+            for address in local_addresses() or ["0.0.0.0"]:
+                membership = socket.inet_aton(group) + socket.inet_aton(address)
+                try:
+                    standard.setsockopt(
+                        socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership
+                    )
+                    joined = True
+                except OSError as e:
+                    logger.debug(f"Couldn't listen for {group} on {address}: {e}")
+            if not joined:
+                raise OSError(f"couldn't join {group}")
         sockets.append(standard)
     except OSError as e:
         logger.info(f"Not searching from port {port}: {e}")
@@ -405,7 +461,7 @@ def discover(timeout: float = 5.0) -> list[Renderer]:
                 sent = False
                 for sock in sockets:
                     try:
-                        sock.sendto(search, SSDP_ADDRESS)
+                        send_everywhere(sock, search, SSDP_ADDRESS)
                         sent = True
                     except OSError as e:
                         logger.warning(f"Couldn't search for DLNA devices: {e}")
