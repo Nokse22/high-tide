@@ -99,6 +99,22 @@
   </screenshots>
 
   <releases>
+    <release version="1.17.0" date="2026-12-14">
+      <description translate="no">
+        <p>Lyrics can come from LRCLIB when TIDAL has none, if turned on in Preferences</p>
+        <p>Jumping in a downloaded or cached song no longer sometimes skips to the next song</p>
+        <p>A song continued from where it was, such as after coming back from a device, no longer skips to the next song</p>
+        <p>Play On finds devices on every network the computer is on, such as with a VPN or both Wi-Fi and a cable</p>
+        <p>When a device stops answering, High Tide goes back to playing here, paused at the same spot</p>
+        <p>When a device can't play a song, High Tide says so instead of showing it as playing</p>
+        <p>Quitting High Tide stops the song on the device</p>
+        <p>Moving the slider while paused on a Chromecast no longer starts it playing</p>
+        <p>Songs above 96 kHz are sent to Chromecasts at 96 kHz, which they can play</p>
+        <p>A Chromecast that closed its player no longer shows as playing something else</p>
+        <p>The volume slider works across the whole range of DLNA devices whose volume doesn't go up to 100</p>
+        <p>Songs got ready for a device are deleted once they're no longer needed</p>
+      </description>
+    </release>
     <release version="1.16.0" date="2026-12-08">
       <description translate="no">
         <p>Page Up and Page Down scroll the page, the queue and the lyrics</p>
