@@ -1,5 +1,5 @@
 project('high-tide',
-          version: '1.16.0',
+          version: '1.17.0',
     meson_version: '>= 0.62.0',
   default_options: [ 'warning_level=2', 'werror=false', ],
 )
