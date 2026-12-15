@@ -1,71 +1,82 @@
 using Gtk 4.0;
 using Adw 1;
 
-Adw.ToolbarView _main {
-  [top]
-  Adw.HeaderBar _header_bar {
-    [end]
-    MenuButton _main_menu_button {
-      icon-name: "open-menu-symbolic";
-      tooltip-text: _("Main Menu");
-      primary: true;
-      menu-model: primary_menu;
-    }
+Adw.BreakpointBin _height_bin {
+  width-request: 100;
+  height-request: 100;
+
+  // Too low for a big cover above a page's buttons, like on a phone on its side:
+  // see Page.fit_header()
+  Adw.Breakpoint {
+    condition ("max-height: 430sp")
   }
 
-  content: Stack _content_stack {
-    StackPage {
-      child: Adw.Spinner _spinner {};
-
-      name: 'loading';
+  child: Adw.ToolbarView _main {
+    [top]
+    Adw.HeaderBar _header_bar {
+      [end]
+      MenuButton _main_menu_button {
+        icon-name: "open-menu-symbolic";
+        tooltip-text: _("Main Menu");
+        primary: true;
+        menu-model: primary_menu;
+      }
     }
 
-    StackPage {
-      child: ScrolledWindow _scrolled_window {
-        vexpand: true;
-        vexpand-set: true;
+    content: Stack _content_stack {
+      StackPage {
+        child: Adw.Spinner _spinner {};
 
-        styles [
-          "undershoot-top",
-        ]
+        name: 'loading';
+      }
 
-        Adw.Clamp {
-          maximum-size: 1000;
-          tightening-threshold: 700;
-          valign: fill;
+      StackPage {
+        child: ScrolledWindow _scrolled_window {
           vexpand: true;
-
-          Box _content {
-            orientation: vertical;
-            overflow: hidden;
-            vexpand: true;
-          }
-        }
-      };
-
-      name: 'content';
-    }
-
-    StackPage {
-      child: Adw.StatusPage {
-        icon-name: "dialog-warning-symbolic";
-        title: _("Couldn't Load This Page");
-        description: _("Something went wrong while getting it from TIDAL.");
-
-        child: Button _retry_button {
-          label: _("Try Again");
-          halign: center;
+          vexpand-set: true;
 
           styles [
-            "pill",
+            "undershoot-top",
           ]
+
+          Adw.Clamp {
+            maximum-size: 1000;
+            tightening-threshold: 700;
+            valign: fill;
+            vexpand: true;
+
+            Box _content {
+              orientation: vertical;
+              overflow: hidden;
+              vexpand: true;
+            }
+          }
         };
-      };
 
-      name: 'error';
-    }
+        name: 'content';
+      }
 
-    visible-child-name: 'loading';
+      StackPage {
+        child: Adw.StatusPage {
+          icon-name: "dialog-warning-symbolic";
+          title: _("Couldn't Load This Page");
+          description: _("Something went wrong while getting it from TIDAL.");
+
+          child: Button _retry_button {
+            label: _("Try Again");
+            halign: center;
+
+            styles [
+              "pill",
+            ]
+          };
+        };
+
+        name: 'error';
+      }
+
+      visible-child-name: 'loading';
+    };
   };
 }
 

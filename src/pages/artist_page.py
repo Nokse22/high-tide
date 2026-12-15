@@ -161,6 +161,7 @@ class HTArtistPage(Page):
         )
 
         self.append(builder.get_object("_main"))
+        self.fit_header(builder)
 
         builder.get_object("_name_label").set_label(self.artist.name)
 

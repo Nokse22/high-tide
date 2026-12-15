@@ -53,6 +53,7 @@ class TrackListPage(Page):
         self, builder, title, subtitle, tracks, reload_function=None, hide_share=False
     ):
         self.append(builder.get_object("_main"))
+        self.fit_header(builder)
 
         self.auto_load = builder.get_object("_auto_load")
         # Its rows are disconnected with the page

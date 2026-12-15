@@ -1,6 +1,6 @@
 # Starts High Tide, makes its window the size of a phone, upright and on its side,
 # and checks that the player and the buttons of the album, playlist, mix and artist
-# pages fit. Used by the Flatpak workflow, inside the sandbox:
+# pages fit and are in view without scrolling. Used by the Flatpak workflow, inside the sandbox:
 #   python3 phone-check.py [script [args...]]   (default /app/bin/high-tide)
 
 import os
@@ -82,25 +82,48 @@ def check_player(window, name):
         f"and has {height.get_page_size():.0f}",
     )
     cover = window.playing_track_picture
-    expect(cover.get_height() >= 64, f"{name}: the cover is {cover.get_height()} px high")
+    expect(
+        cover.get_height() >= 64, f"{name}: the cover is {cover.get_height()} px high"
+    )
+
+
+def open_page(window, template):
+    """One of the app's pages with made-up names and all its buttons shown"""
+    from high_tide.pages.page import Page
+
+    path = f"/io/github/nokse22/high-tide/ui/pages_ui/{template}.ui"
+    builder = Gtk.Builder.new_from_resource(path)
+    for part in builder.get_objects():
+        if isinstance(part, (Gtk.Button, Gtk.MenuButton)):
+            part.set_visible(part.get_buildable_id() != "_artist_button")
+        elif isinstance(part, Gtk.Label):
+            part.set_label(LONG)
+    page = Page()
+    page.append(builder.get_object("_main"))
+    page.fit_header(builder)
+    page.content_stack.set_visible_child_name("content")
+    window.navigation_view.push(page)
+    settle(window)
+    return page, builder
 
 
 def check_page(window, template, name):
-    """The page's buttons, all shown, in the space the page has"""
-    path = f"/io/github/nokse22/high-tide/ui/pages_ui/{template}.ui"
-    builder = Gtk.Builder.new_from_resource(path)
-    for button in builder.get_objects():
-        if isinstance(button, (Gtk.Button, Gtk.MenuButton)):
-            if button.get_buildable_id() != "_artist_button":
-                button.set_visible(True)
-    page = Adw.NavigationPage(title=template, child=builder.get_object("_main"))
-    page.disconnect_all = lambda: None  # what the window calls on its own pages
-    window.navigation_view.push(page)
-    settle(window)
+    page, builder = open_page(window, template)
     header = builder.get_object("multi_layout_view")
     needs = header.measure(Gtk.Orientation.HORIZONTAL, -1).minimum
     has = window.navigation_view.get_width()
-    expect(0 < needs <= has, f"{name}: {template} needs {needs} px of width and has {has}")
+    expect(
+        0 < needs <= has, f"{name}: {template} needs {needs} px of width and has {has}"
+    )
+    found, play = builder.get_object("_play_button").compute_bounds(
+        page.scrolled_window
+    )
+    bottom = play.get_y() + play.get_height()
+    room = page.scrolled_window.get_height()
+    expect(
+        found and 0 < bottom <= room,
+        f"{name}: {template}'s buttons end at {bottom:.0f} px of the {room} in view",
+    )
     window.navigation_view.pop()
 
 
@@ -115,7 +138,9 @@ def check():
             window.set_default_size(width, height)
             settle(window)
             size = (window.get_width(), window.get_height())
-            expect(size == (width, height), f"{name}: the window is {size[0]}x{size[1]}")
+            expect(
+                size == (width, height), f"{name}: the window is {size[0]}x{size[1]}"
+            )
             for sheet in walk(window):
                 if isinstance(sheet, Adw.BottomSheet):
                     sheet.set_open(True)
