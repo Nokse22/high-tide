@@ -201,7 +201,9 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
     def _add_queue_button(self) -> None:
         """Add to Queue in one click (#259): a button beside the menu, shown and
         clickable only while the pointer is over the row, so lists stay clean.
-        Touch screens keep using the menu."""
+        Touch screens keep using the menu. The phone layout leaves it out: never
+        seen there, it would only be a gap in the row (#618)"""
+        self.has_queue_button = True
         self.queue_button = Gtk.Button(
             icon_name="view-list-ordered-symbolic",
             tooltip_text=_("Add to Queue"),
@@ -221,10 +223,17 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
                     self.queue_button,
                     self.queue_button.connect("clicked", self._on_queue_clicked),
                 ),
+                # A change of layout maps the rows again
+                (self, self.connect("map", self._on_map)),
                 (hover, hover.connect("enter", lambda *_: self._show_queue_button(True))),
                 (hover, hover.connect("leave", lambda *_: self._show_queue_button(False))),
             ]
         )
+
+    def _on_map(self, *_args) -> None:
+        layouts = getattr(self.get_root(), "multilayout_view", None)
+        phone = layouts is not None and layouts.get_layout_name() == "mobile"
+        self.queue_button.set_visible(self.has_queue_button and not phone)
 
     def _show_queue_button(self, shown: bool) -> None:
         self.queue_button.set_opacity(1 if shown else 0)
@@ -237,6 +246,7 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
 
     def hide_queue_button(self) -> None:
         """For rows in the queue itself"""
+        self.has_queue_button = False
         self.queue_button.set_visible(False)
 
     def add_remove_button(self, on_clicked) -> None:

@@ -7,6 +7,7 @@ import os
 import runpy
 import sys
 import traceback
+from types import SimpleNamespace
 
 import gi
 
@@ -127,6 +128,40 @@ def check_page(window, template, name):
     window.navigation_view.pop()
 
 
+def check_song_row(window, name):
+    """The button shown only under a mouse takes no space in the phone layout"""
+    from high_tide.lib import utils
+    from high_tide.widgets import HTGenericTrackWidget
+
+    utils.add_image = lambda *_args: None  # the made-up song has no cover
+    album = SimpleNamespace(id=1, name=LONG, cover=None)
+    artist = SimpleNamespace(id=1, name=LONG)
+    track = SimpleNamespace(
+        id=1,
+        name=LONG,
+        full_name=LONG,
+        album=album,
+        artist=artist,
+        artists=[artist],
+        explicit=True,
+        available=True,
+        duration=200,
+    )
+    row = HTGenericTrackWidget(track)
+    rows = Gtk.ListBox()
+    rows.append(row)
+    page = Adw.NavigationPage(title=LONG, child=rows)
+    page.disconnect_all = row.disconnect_all  # what the window calls on its pages
+    window.navigation_view.push(page)
+    settle(window)
+    phone = window.multilayout_view.get_layout_name() == "mobile"
+    expect(
+        row.queue_button.get_visible() is not phone,
+        f"{name}: a song's Add to Queue button is {'left out' if phone else 'there'}",
+    )
+    window.navigation_view.pop()
+
+
 def check():
     try:
         window = Gio.Application.get_default().props.active_window
@@ -151,6 +186,7 @@ def check():
                     sheet.set_open(False)
             for template in PAGES:
                 check_page(window, template, name)
+            check_song_row(window, name)
     except Exception:
         traceback.print_exc()
         problems.append("the check itself failed")
