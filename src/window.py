@@ -982,6 +982,11 @@ class HighTideWindow(Adw.ApplicationWindow):
         else:
             self.queue_widget_updated = False
 
+    def _cover_dimensions(self) -> int:
+        """The size of cover to load for the player. The cover is small on a phone
+        on its side: loaded that small it would be blurry once it's upright again"""
+        return utils.get_best_dimensions(self.playing_track_picture, least=280)
+
     def _show_cover(self, album) -> None:
         """Show the album's cover in the player: moving if it has one and they're
         on and the window is in front, the still one otherwise"""
@@ -994,7 +999,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.videoplayer.clear()
             self.video_cover_album = None
 
-        dimensions = utils.get_best_dimensions(self.playing_track_picture)
+        dimensions = self._cover_dimensions()
 
         self.video_cover_pending = None
         if self.video_cover_timer:
@@ -1234,7 +1239,7 @@ class HighTideWindow(Adw.ApplicationWindow):
                 self.playing_track_picture,
                 self.videoplayer,
                 album,
-                utils.get_best_dimensions(self.playing_track_picture),
+                self._cover_dimensions(),
                 self.in_background,
                 self.image_canc,
             ),
@@ -2407,7 +2412,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.videoplayer.clear()
             self.video_cover_album = None
 
-            dimensions = utils.get_best_dimensions(self.playing_track_picture)
+            dimensions = self._cover_dimensions()
 
             if self.video_covers_enabled and album.video_cover:
                 self.video_cover_album = album.id

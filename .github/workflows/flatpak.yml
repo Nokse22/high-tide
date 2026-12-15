@@ -46,6 +46,16 @@ jobs:
           dbus-run-session -- flatpak run --no-a11y-bus --env=GSETTINGS_BACKEND=memory \
             --filesystem="$GITHUB_WORKSPACE:ro" --command=sh io.github.nokse22.high-tide -c \
             "gtk4-broadwayd :5 & sleep 2; GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 '$GITHUB_WORKSPACE/build-aux/startup-check.py'"
+      - name: Check that it fits on a phone
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          # The same virtual display, with the window the size of a phone, upright
+          # and on its side; the keyring is a throwaway file
+          dbus-run-session -- flatpak run --no-a11y-bus --env=GSETTINGS_BACKEND=memory \
+            --env=SECRET_BACKEND=file --env=SECRET_FILE_TEST_PATH=/tmp/phone-check.keyring \
+            --env=SECRET_FILE_TEST_PASSWORD=test \
+            --filesystem="$GITHUB_WORKSPACE:ro" --command=sh io.github.nokse22.high-tide -c \
+            "gtk4-broadwayd :5 & sleep 2; GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 '$GITHUB_WORKSPACE/build-aux/phone-check.py'"
       - name: Check that the Discord status gets through
         run: |
           export XDG_RUNTIME_DIR=$(mktemp -d)
