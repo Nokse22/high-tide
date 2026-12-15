@@ -185,10 +185,11 @@ class MPRIS(Server):
             self.__metadata["mpris:length"] = GLib.Variant("x", track.duration * 1_000_000)
 
         self.__bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        # Shells can query the player as soon as the bus name appears.
+        Server.__init__(self, self.__bus, self.__MPRIS_PATH)
         Gio.bus_own_name_on_connection(
             self.__bus, self.__MPRIS_HIGH_TIDE, Gio.BusNameOwnerFlags.NONE, None, None
         )
-        Server.__init__(self, self.__bus, self.__MPRIS_PATH)
 
         self.player.connect("song-changed", self._on_preset_changed)
         self.player.connect("duration-changed", self._on_preset_changed)
