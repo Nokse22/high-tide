@@ -58,6 +58,9 @@ logger = logging.getLogger(__name__)
 # Milliseconds a song must stay before its album's moving cover loads (#475)
 VIDEO_COVER_WAIT = 1500
 
+# Milliseconds the progress slider has to stay still before the song jumps there
+SEEK_WAIT = 250
+
 # from .new_playlist import NewPlaylistWindow
 
 GObject.type_register(HTGenericTrackWidget)
@@ -281,8 +284,12 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.settings.get_boolean("fade-on-pause"),
         )
         utils.player_object = self.player_object
-        self.lyrics_widget.position_func = (
-            lambda: self.player_object.query_position(default=None))
+        # Nothing while the slider is dragged: the lyrics show the place it's at
+        self.lyrics_widget.position_func = lambda: (
+            None
+            if self._seek_timer
+            else self.player_object.query_position(default=None)
+        )
 
         utils.prefer_clean_versions = self.settings.get_boolean("prefer-clean-versions")
         self.settings.connect(
@@ -432,6 +439,12 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.current_mix = None
         self.player_object.current_song_index = 0
         self.previous_fraction = 0
+        # A place picked on the progress slider that the song hasn't jumped to yet
+        self._seek_timer = 0
+        release = Gtk.EventControllerLegacy()
+        release.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        release.connect("event", self._on_progress_bar_event)
+        self.progress_bar.add_controller(release)
         self.favourite_playlists = []
         self.my_playlists = []
 
@@ -2096,9 +2109,10 @@ class HighTideWindow(Adw.ApplicationWindow):
         if abs(seek_fraction - self.previous_fraction) == 0.0:
             return
 
-        logger.info(f"seeking: {abs(seek_fraction - self.previous_fraction)}")
-
-        self.player_object.seek(seek_fraction)
+        # Dragging calls this dozens of times a second, so the song only jumps once
+        # the slider stays still or is let go
+        self._cancel_slider_seek()
+        self._seek_timer = GLib.timeout_add(SEEK_WAIT, self._seek_to_slider)
 
         duration_secs = self.duration / Gst.SECOND
         position_secs = seek_fraction * duration_secs
@@ -2106,6 +2120,26 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.lyrics_widget.set_time(position_secs)
         self.small_progress_bar.set_fraction(seek_fraction)
         self.previous_fraction = seek_fraction
+
+    def _on_progress_bar_event(self, controller, _event) -> bool:
+        # The event given here is None in Python
+        event = controller.get_current_event()
+        if self._seek_timer and event and event.get_event_type() in (
+            Gdk.EventType.BUTTON_RELEASE,
+            Gdk.EventType.TOUCH_END,
+        ):
+            self._seek_to_slider()
+        return False
+
+    def _seek_to_slider(self) -> bool:
+        self._cancel_slider_seek()
+        self.player_object.seek(self.previous_fraction)
+        return GLib.SOURCE_REMOVE
+
+    def _cancel_slider_seek(self) -> None:
+        if self._seek_timer:
+            GLib.source_remove(self._seek_timer)
+            self._seek_timer = 0
 
     @Gtk.Template.Callback("on_seek_from_lyrics")
     def on_seek_from_lyrics(self, lyrics_widget, time_ms):
@@ -2211,6 +2245,13 @@ class HighTideWindow(Adw.ApplicationWindow):
                 self._save_volume(volume)
         self.duration_label.set_label(utils.pretty_duration(end_value))
 
+        if new_song:
+            # The place was picked in the song before
+            self._cancel_slider_seek()
+        elif self._seek_timer:
+            # The slider stays where it's dragged
+            return
+
         position_ns = self.player_object.query_position(default=None)
         if position_ns is None:
             if new_song and not self.player_object.seek_after_sink_reload:
@@ -2239,6 +2280,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         """The song jumped (Back to its start, the lyrics, the slider): show the
         new place at once. The timer that moves the slider only runs while
         playing, so a jump while paused left it where it was."""
+        self._cancel_slider_seek()
         self._show_position(new_position)
 
     def on_external_lyrics_changed(self, *_args):
