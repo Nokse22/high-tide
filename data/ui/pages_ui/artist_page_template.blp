@@ -8,7 +8,7 @@ Box _main {
     width-request: 10;
     height-request: 150;
 
-    Adw.Breakpoint {
+    Adw.Breakpoint _narrow_breakpoint {
       condition ("max-width: 500px")
 
       setters {
@@ -17,6 +17,17 @@ Box _main {
         _avatar.size: 200;
         _first_subtitle_label.xalign: 0.5;
         _name_label.xalign: 0.5;
+      }
+    }
+
+    // Narrow on a low page: Page.fit_header() gives it the width above while the
+    // page is low
+    Adw.Breakpoint _low_breakpoint {
+      condition ("max-width: 0px")
+
+      setters {
+        multi_layout_view.layout-name: "low";
+        _avatar.size: 96;
       }
     }
 
@@ -118,8 +129,82 @@ Box _main {
 
           Box {
             halign: center;
-            spacing: 12;
+            spacing: 6;
             valign: center;
+
+            styles [
+              "narrow-page-buttons",
+            ]
+
+            Adw.LayoutSlot {
+              id: "play-button";
+            }
+
+            Adw.LayoutSlot {
+              id: "shuffle-button";
+            }
+
+            Adw.LayoutSlot {
+              id: "follow-button";
+            }
+
+            Adw.LayoutSlot {
+              id: "radio-button";
+            }
+
+            Adw.LayoutSlot {
+              id: "block-button";
+            }
+
+            Adw.LayoutSlot {
+              id: "share-button";
+            }
+          }
+        };
+      }
+
+      Adw.Layout {
+        name: "low";
+
+        content: Box _low_layout_box {
+          valign: center;
+          hexpand: true;
+          orientation: vertical;
+          spacing: 6;
+          margin-top: 6;
+          margin-bottom: 6;
+          margin-start: 12;
+          margin-end: 12;
+
+          Box {
+            spacing: 12;
+
+            Adw.LayoutSlot {
+              id: "avatar";
+            }
+
+            Box {
+              orientation: vertical;
+              valign: center;
+              hexpand: true;
+
+              Adw.LayoutSlot {
+                id: "name-label";
+              }
+
+              Adw.LayoutSlot {
+                id: "first-subtitle-label";
+              }
+            }
+          }
+
+          Box {
+            spacing: 6;
+            valign: center;
+
+            styles [
+              "narrow-page-buttons",
+            ]
 
             Adw.LayoutSlot {
               id: "play-button";

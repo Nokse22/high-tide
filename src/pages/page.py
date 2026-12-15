@@ -83,6 +83,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
         self.content = self.builder.get_object("_content")
         self.content_stack = self.builder.get_object("_content_stack")
         self.object = self.builder.get_object("_main")
+        self.height_bin = self.builder.get_object("_height_bin")
         self.scrolled_window = self.builder.get_object("_scrolled_window")
         retry_button = self.builder.get_object("_retry_button")
         self.signals.append(
@@ -95,7 +96,7 @@ class Page(Adw.NavigationPage, IDisconnectable):
             utils.style_switcher(self.signals), "style-switcher"
         )
 
-        self.set_child(self.object)
+        self.set_child(self.height_bin)
 
     def load(self):
         """Load the page content asynchronously.
@@ -138,6 +139,27 @@ class Page(Adw.NavigationPage, IDisconnectable):
         threading.Thread(target=_load).start()
 
         return self
+
+    def fit_header(self, builder) -> None:
+        """Put a narrow header's cover beside the name while the page is low, like
+        on a phone on its side. The header scrolls, so it can't tell by itself"""
+        low = builder.get_object("_low_breakpoint")
+        never = low.get_condition()
+        narrow = builder.get_object("_narrow_breakpoint").get_condition()
+
+        def on_height_changed(*_args):
+            is_low = self.height_bin.get_current_breakpoint() is not None
+            low.set_condition(narrow if is_low else never)
+
+        self.signals.append(
+            (
+                self.height_bin,
+                self.height_bin.connect(
+                    "notify::current-breakpoint", on_height_changed
+                ),
+            )
+        )
+        on_height_changed()
 
     def focus_entry_on_typing(self, search_entry) -> None:
         """Typing that goes into search_entry from elsewhere (key capture) moves

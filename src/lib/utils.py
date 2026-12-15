@@ -2201,16 +2201,17 @@ def pretty_duration(secs: int | None) -> str:
     return "00:00"
 
 
-def get_best_dimensions(widget: Any) -> int:
+def get_best_dimensions(widget: Any, least: int = 0) -> int:
     """Determine the best image dimensions for a widget.
 
     Args:
         widget: A GTK widget to measure
+        least: The size to count on when the widget is smaller right now
 
     Returns:
         int: The best image dimension from available sizes (80, 160, 320, 640, 1280)
     """
-    edge = widget.get_height()
+    edge = max(widget.get_height(), least)
     dimensions = [80, 160, 320, 640, 1280]
     # The function for fractional scaling is not available in GTKWidget
     scale = 1.0
