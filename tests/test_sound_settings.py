@@ -44,6 +44,7 @@ class Player:
 
     change_audio_sink = PlayerObject.change_audio_sink
     _start = PlayerObject._start
+    _next_given = PlayerObject._next_given
     seek = PlayerObject.seek
     _on_async_done = PlayerObject._on_async_done
     _on_bus_error = PlayerObject._on_bus_error
@@ -156,6 +157,17 @@ class ChangeOutputTest(unittest.TestCase):
         p.change_audio_sink(AudioSink.PULSE)
         self.assertEqual(p.released_at, (50 * SECOND, 200 * SECOND))
         self.assertNotIn(Gst.State.PLAYING, p.pipeline.asked)
+
+    def test_in_a_songs_last_seconds_that_song_goes_on(self):
+        # The pipeline has the next song by then, and says that one's length
+        p = Player()
+        p.handed_off_track = SimpleNamespace(id=2)
+        p.query_position = lambda: 198 * SECOND
+        p.query_duration = lambda: 60 * SECOND
+        p.change_audio_sink(AudioSink.PULSE)
+        p.play_track.assert_called_once_with(p.playing_track)
+        self.assertEqual(p.seek_after_sink_reload, 0.99)
+        self.assertIsNone(p.handed_off_track)
 
     def test_leaving_alsa_changes_only_the_output(self):
         # The card's row went back to the first card, which changed the output again

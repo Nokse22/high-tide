@@ -600,6 +600,7 @@ class PlayerObject(GObject.GObject):
         position: int = self.query_position()
         duration: int = self.query_duration()
         lined_up = self.next_track is not None or self.handed_off_track is not None
+        next_given = self._next_given()
         if self.resume_position:
             # On its way back to the place it was paused at
             position = self.resume_position
@@ -617,7 +618,13 @@ class PlayerObject(GObject.GObject):
         self.handed_off_track = None
         self._setup_audio_sink(sink_type)
 
-        if was_playing:
+        if next_given and self.playing_track and self.duration:
+            # The pipeline already had the next song, and would start that one, or
+            # go on at the next song's length. As for a jump then (seek): load this
+            # one again and continue from its place
+            self.seek_after_sink_reload = position / self.duration
+            self.play_track(self.playing_track)
+        elif was_playing:
             # Play the same track again after reload
             self.next_track = self.playing_track
             self.released_at = None
@@ -1914,6 +1921,13 @@ class PlayerObject(GObject.GObject):
         else:
             logger.info("Ignoring about to finish event")
 
+    def _next_given(self) -> bool:
+        """Whether the pipeline already has the song that follows this one (it gets
+        it about 3 s before this one ends)"""
+        return self.handed_off_track is not None or (
+            self.next_track is not None and self.next_track is self.gapless_request
+        )
+
     def _has_next_track(self) -> bool:
         """Whether play_next will play a track after the current one"""
         return bool(
@@ -2807,9 +2821,7 @@ class PlayerObject(GObject.GObject):
             position = int(seek_fraction * self.duration)
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
-        if self.handed_off_track is not None or (
-            self.next_track is not None and self.next_track is self.gapless_request
-        ):
+        if self._next_given():
             # The pipeline already has the next song (it's given about 3 s before
             # this one ends), and a seek makes it go on to that song at once: Back
             # or the slider in a song's last seconds started the next song. Load
