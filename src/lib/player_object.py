@@ -63,6 +63,9 @@ ALSA_RELEASE_SECONDS = 5
 # How long the music takes to fade out when pausing, and back in when playing
 FADE_SECONDS = 0.3
 
+# How often to start the JACK output again in a row before saying it isn't available
+JACK_TRIES = 8
+
 
 class RepeatType(IntEnum):
     NONE = 0
@@ -278,6 +281,12 @@ class PlayerObject(GObject.GObject):
         self.seek_after_sink_reload: int | None = None
         # Pending check whether the JACK output stopped after one of its errors
         self.jack_stall_check: int | None = None
+        # Getting ready silently, to start once the song is at its place (_start)
+        self._start_at_place: bool = False
+        # How often the output was started again in a row, for which song and when last
+        self.jack_restarts: int = 0
+        self.jack_restarted_track: Track | None = None
+        self.jack_restarted_at: float = 0
         self.last_stream_reload: int = 0
         # the track being loaded again by _reload_track
         self.reloading_track: Track | None = None
@@ -580,11 +589,26 @@ class PlayerObject(GObject.GObject):
             sink_type (int): The audio sink `AudioSink` enum
         """
         self._cancel_release()
+        if self.renderer:
+            # A device plays: only for when the music comes back to this computer.
+            # Starting the song here too played it in both places
+            self.pipeline.set_state(Gst.State.NULL)
+            self._setup_audio_sink(sink_type)
+            return
         self.use_about_to_finish = False
         was_playing: bool = self.playing
         position: int = self.query_position()
         duration: int = self.query_duration()
         lined_up = self.next_track is not None or self.handed_off_track is not None
+        if self.resume_position:
+            # On its way back to the place it was paused at
+            position = self.resume_position
+        elif (
+            self.last_seek_position
+            and self.pipeline.get_state(0)[0] == Gst.StateChangeReturn.ASYNC
+        ):
+            # On its way to where it jumped
+            position = self.last_seek_position
 
         self.pipeline.set_state(Gst.State.NULL)
         # The pipeline forgets a song lined up to follow this one
@@ -596,16 +620,27 @@ class PlayerObject(GObject.GObject):
         if was_playing:
             # Play the same track again after reload
             self.next_track = self.playing_track
-            if duration != 0:
-                self.pipeline.set_state(Gst.State.PLAYING)
-                self.seek_after_sink_reload = position / duration
-        elif duration != 0 and not lined_up and not self.renderer and not self.released_at:
+            self.released_at = None
+            self.resuming_released = False
+            self.resume_position = None
+            # Changed again before the last change was through: the song isn't at
+            # the place it continues from yet, so that place stays
+            length = duration or self.duration
+            if not self.seek_after_sink_reload and length:
+                self.seek_after_sink_reload = position / length
+            if self.playing_track:
+                self._start()
+        elif self.seek_after_sink_reload:
+            # Paused before it was back at its place: play continues from there
+            pass
+        elif duration != 0 and not lined_up and not self.released_at:
             # Paused: the pipeline would start the song from its beginning on
             # play. Keep the place, as when the sound card is let go while paused:
             # play continues from it, and the slider still shows and moves it.
             # Not in a song's last seconds (the next one lined up): continuing
             # that close to the end started the song over or cut its end
             self.released_at = (position, duration)
+            self.resume_position = None
         self.use_about_to_finish = True
 
     def _on_bus_eos(self, *args) -> None:
@@ -644,8 +679,11 @@ class PlayerObject(GObject.GObject):
         logger.error(f"Error: {err.message}")
         logger.error(f"Debug info: {debug}")
 
+        if self._is_output_failure(message.src, err):
+            self._on_output_failed()
+
         # Use string compare instead of error codes (Seems be just generic error)
-        if "Internal data stream error" in err.message and "not-linked" in debug:
+        elif "Internal data stream error" in err.message and "not-linked" in debug:
             logger.error(
                 "Stream error: Element not linked. Attempting to restart pipeline..."
             )
@@ -675,14 +713,67 @@ class PlayerObject(GObject.GObject):
         elif self.sink_type == AudioSink.JACK and message.src.get_name() == "jacksink":
             self._check_jack_stall()
 
+    def _is_output_failure(self, source: Any, err: GLib.Error) -> bool:
+        """Whether the error says the sound output couldn't be opened (OSS on a
+        computer without it, a sound card in use or gone)"""
+        if err.matches(Gst.ResourceError.quark(), Gst.ResourceError.NOT_FOUND) and (
+            source.get_name() == "jacksink"
+        ):
+            # JACK also says this when it only needs another try (_check_jack_stall)
+            return False
+        output = self.playbin.get_property("audio-sink")
+        return (
+            err.domain == GLib.quark_to_string(Gst.ResourceError.quark())
+            and output is not None
+            and source.has_as_ancestor(output)
+            # Once it plays, the output was opened: that's another kind of error
+            and self.pipeline.get_state(0)[1] < Gst.State.PAUSED
+        )
+
+    def _on_output_failed(self) -> None:
+        """Stop on the song and say so. The errors that follow this one look like
+        a broken stream, which loads the song again: it did that without end."""
+        # The pipeline may already have the next song to follow this one
+        uri = self.playbin.get_property("current-uri")
+        if not self.released_at and not self.seek_after_sink_reload and self.duration:
+            # It had jumped to its place already: play continues from there
+            position = self.resume_position or self.query_position()
+            self.seek_after_sink_reload = max(position, 0) / self.duration or None
+        self.resume_position = None
+        self.playing = False
+        self._reset_fade()
+        # Also drops the errors that follow
+        self.pipeline.set_state(Gst.State.NULL)
+        if uri:
+            self.playbin.set_property("uri", uri)
+        self.next_track = None
+        self.gapless_request = None
+        self.handed_off_track = None
+        # released_at stays: play continues from there
+        self.resuming_released = False
+        self._paused()
+        self._cancel_release()
+        utils.send_toast(
+            _("This sound output isn't available, pick another one in Preferences"), 5
+        )
+
     def _check_jack_stall(self) -> None:
         """GStreamer's JACK output stops while JACK runs at another sample rate
         than the one it started at (PipeWire switches it for other apps), and
         only reports a server shutdown. If the song stopped moving, start the
-        output again, at the new rate, from the same place."""
+        output again, at the new rate, from the same place. That can take a few
+        tries; without a JACK server none works, so it stops after JACK_TRIES."""
         if self.jack_stall_check:
             return
-        position = self.query_position()
+        position = 0
+
+        def note_position():
+            # Not right away: a song that was just started again still jumps back to
+            # its place, which looked like it was playing
+            nonlocal position
+            position = self.query_position()
+            self.jack_stall_check = GLib.timeout_add(750, check)
+            return False
 
         def check():
             self.jack_stall_check = None
@@ -691,11 +782,24 @@ class PlayerObject(GObject.GObject):
                 and self.sink_type == AudioSink.JACK
                 and self.query_position() - position < 200_000_000
             ):
+                now = time.monotonic()
+                if (
+                    now - self.jack_restarted_at > 10
+                    or self.jack_restarted_track is not self.playing_track
+                ):
+                    self.jack_restarts = 0
+                self.jack_restarted_track = self.playing_track
+                if self.jack_restarts >= JACK_TRIES:
+                    self.jack_restarts = 0
+                    self._on_output_failed()
+                    return False
+                self.jack_restarts += 1
+                self.jack_restarted_at = now
                 logger.warning("The JACK output stopped, starting it again")
                 self.change_audio_sink(AudioSink.JACK)
             return False
 
-        self.jack_stall_check = GLib.timeout_add(1500, check)
+        self.jack_stall_check = GLib.timeout_add(750, note_position)
 
     def _reload_track(self) -> None:
         """Load the playing track again and continue from the same position"""
@@ -777,8 +881,11 @@ class PlayerObject(GObject.GObject):
             position = self.released_at[0] if self.released_at else 0
             self.released_at = None
             logger.info(f"Continuing at {position / Gst.SECOND:.1f}s")
-            if position and not self._seek_to(position):
-                # Too early for the pipeline at times: once the track is ready
+            # Jumping while the pipeline is still starting is accepted at times, and
+            # then leaves it stuck before it plays (see _continue_after_reload)
+            starting = self.pipeline.get_state(0)[0] == Gst.StateChangeReturn.ASYNC
+            if position and (starting or not self._seek_to(position)):
+                # Too early for the pipeline: once the track is ready
                 logger.info("Not ready to continue yet, doing it once the track is")
                 self.resume_position = position
             return
@@ -877,8 +984,11 @@ class PlayerObject(GObject.GObject):
         if self.resume_position:
             position, self.resume_position = self.resume_position, None
             self._seek_to(position)
-            return
-        self._continue_after_reload()
+        else:
+            self._continue_after_reload()
+        if self._start_at_place and self.playing:
+            self._start_at_place = False
+            self.pipeline.set_state(Gst.State.PLAYING)
 
     def play_this(
         self,
@@ -1063,7 +1173,7 @@ class PlayerObject(GObject.GObject):
                 self._reset_fade()
                 self._reload_track()
                 return
-            self.pipeline.set_state(Gst.State.PLAYING)
+            self._start()
 
         if self.discord_rpc_enabled and self.playing_track:
             discord_rpc.set_activity(
@@ -1072,6 +1182,21 @@ class PlayerObject(GObject.GObject):
         if self.update_timer:
             GLib.source_remove(self.update_timer)
         self.update_timer = GLib.timeout_add(1000, self._update_slider_callback)
+
+    def _start(self) -> None:
+        """Start the pipeline. A song that goes on from a place gets ready silently
+        first, and starts once it's there (_on_async_done): its beginning was heard
+        for a moment otherwise."""
+        result, state, _pending = self.pipeline.get_state(0)
+        self._start_at_place = bool(
+            self.seek_after_sink_reload or self.resume_position or self.resuming_released
+        ) and not (
+            # Ready already: there's no async-done to come
+            result == Gst.StateChangeReturn.SUCCESS and state >= Gst.State.PAUSED
+        )
+        self.pipeline.set_state(
+            Gst.State.PAUSED if self._start_at_place else Gst.State.PLAYING
+        )
 
     def pause(self, fade=False) -> None:
         """Pause playback of the current track.
@@ -1958,6 +2083,9 @@ class PlayerObject(GObject.GObject):
         if self._loading_another():
             # Another song was asked for and replaces this one once it has loaded
             return
+        if self.pipeline.get_state(0)[1] == Gst.State.NULL:
+            # Stopped since it asked for the next song (_on_output_failed)
+            return
         if self._repeat_type != RepeatType.SONG and not self.queue:
             if self._restart_ended_list():
                 self.emit("next-songs-changed")
@@ -2667,9 +2795,13 @@ class PlayerObject(GObject.GObject):
             self.released_at = (position, self.released_at[1])
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
-        if self.pipeline.get_state(0)[1] == Gst.State.NULL:
+        result, state, _pending = self.pipeline.get_state(0)
+        if state == Gst.State.NULL or (
+            self.seek_after_sink_reload and result == Gst.StateChangeReturn.ASYNC
+        ):
             # Loaded but not started yet (after a restart, Next while paused):
-            # there is nothing to seek in, so play starts the song there
+            # there is nothing to seek in, so play starts the song there. Or on its
+            # way to the place it goes on from: it goes to this one instead
             self.seek_after_sink_reload = seek_fraction
             # The pipeline doesn't know the song's length yet: self.duration does
             position = int(seek_fraction * self.duration)

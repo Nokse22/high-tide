@@ -395,8 +395,6 @@ class HighTideApplication(Adw.Application):
 
             alsa_used = AudioSink.ALSA == self.settings.get_int("preferred-sink")
             self.alsa_row.set_sensitive(alsa_used)
-            if not alsa_used:
-                self.alsa_row.set_selected(0)
 
             builder.get_object("_sink_row").connect(
                 "notify::selected-item", self.deactive_alsa_device_row
@@ -683,10 +681,9 @@ class HighTideApplication(Adw.Application):
             self.win.change_jack_connect(self.jack_destinations[index])
 
     def deactive_alsa_device_row(self, widget: Any, *args) -> None:
-        alsa_used = widget.get_selected() == AudioSink.ALSA
-        self.alsa_row.set_sensitive(alsa_used)
-        if not alsa_used:
-            self.alsa_row.set_selected(0)
+        # The row keeps the chosen device: going back to the first one started the
+        # output again on top of the change to the other sink, and forgot the choice
+        self.alsa_row.set_sensitive(widget.get_selected() == AudioSink.ALSA)
 
     def create_action(
         self, name: str, callback: Callable, shortcuts: List[str] | None = None
