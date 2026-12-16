@@ -281,6 +281,8 @@ class PlayerObject(GObject.GObject):
         self.seek_after_sink_reload: int | None = None
         # Pending check whether the JACK output stopped after one of its errors
         self.jack_stall_check: int | None = None
+        # Getting ready silently, to start once the song is at its place (_start)
+        self._start_at_place: bool = False
         # How often the output was started again in a row, for which song and when last
         self.jack_restarts: int = 0
         self.jack_restarted_track: Track | None = None
@@ -625,7 +627,7 @@ class PlayerObject(GObject.GObject):
             if not self.seek_after_sink_reload and length:
                 self.seek_after_sink_reload = position / length
             if self.playing_track:
-                self.pipeline.set_state(Gst.State.PLAYING)
+                self._start()
         elif self.seek_after_sink_reload:
             # Paused before it was back at its place: play continues from there
             pass
@@ -980,8 +982,11 @@ class PlayerObject(GObject.GObject):
         if self.resume_position:
             position, self.resume_position = self.resume_position, None
             self._seek_to(position)
-            return
-        self._continue_after_reload()
+        else:
+            self._continue_after_reload()
+        if self._start_at_place and self.playing:
+            self._start_at_place = False
+            self.pipeline.set_state(Gst.State.PLAYING)
 
     def play_this(
         self,
@@ -1166,7 +1171,7 @@ class PlayerObject(GObject.GObject):
                 self._reset_fade()
                 self._reload_track()
                 return
-            self.pipeline.set_state(Gst.State.PLAYING)
+            self._start()
 
         if self.discord_rpc_enabled and self.playing_track:
             discord_rpc.set_activity(
@@ -1175,6 +1180,21 @@ class PlayerObject(GObject.GObject):
         if self.update_timer:
             GLib.source_remove(self.update_timer)
         self.update_timer = GLib.timeout_add(1000, self._update_slider_callback)
+
+    def _start(self) -> None:
+        """Start the pipeline. A song that goes on from a place gets ready silently
+        first, and starts once it's there (_on_async_done): its beginning was heard
+        for a moment otherwise."""
+        result, state, _pending = self.pipeline.get_state(0)
+        self._start_at_place = bool(
+            self.seek_after_sink_reload or self.resume_position or self.resuming_released
+        ) and not (
+            # Ready already: there's no async-done to come
+            result == Gst.StateChangeReturn.SUCCESS and state >= Gst.State.PAUSED
+        )
+        self.pipeline.set_state(
+            Gst.State.PAUSED if self._start_at_place else Gst.State.PLAYING
+        )
 
     def pause(self, fade=False) -> None:
         """Pause playback of the current track.
@@ -2756,9 +2776,13 @@ class PlayerObject(GObject.GObject):
             self.released_at = (position, self.released_at[1])
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
-        if self.pipeline.get_state(0)[1] == Gst.State.NULL:
+        result, state, _pending = self.pipeline.get_state(0)
+        if state == Gst.State.NULL or (
+            self.seek_after_sink_reload and result == Gst.StateChangeReturn.ASYNC
+        ):
             # Loaded but not started yet (after a restart, Next while paused):
-            # there is nothing to seek in, so play starts the song there
+            # there is nothing to seek in, so play starts the song there. Or on its
+            # way to the place it goes on from: it goes to this one instead
             self.seek_after_sink_reload = seek_fraction
             # The pipeline doesn't know the song's length yet: self.duration does
             position = int(seek_fraction * self.duration)
