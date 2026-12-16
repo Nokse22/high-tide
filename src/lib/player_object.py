@@ -589,6 +589,15 @@ class PlayerObject(GObject.GObject):
         position: int = self.query_position()
         duration: int = self.query_duration()
         lined_up = self.next_track is not None or self.handed_off_track is not None
+        if self.resume_position:
+            # On its way back to the place it was paused at
+            position = self.resume_position
+        elif (
+            self.last_seek_position
+            and self.pipeline.get_state(0)[0] == Gst.StateChangeReturn.ASYNC
+        ):
+            # On its way to where it jumped
+            position = self.last_seek_position
 
         self.pipeline.set_state(Gst.State.NULL)
         # The pipeline forgets a song lined up to follow this one
@@ -600,16 +609,27 @@ class PlayerObject(GObject.GObject):
         if was_playing:
             # Play the same track again after reload
             self.next_track = self.playing_track
-            if duration != 0:
+            self.released_at = None
+            self.resuming_released = False
+            self.resume_position = None
+            # Changed again before the last change was through: the song isn't at
+            # the place it continues from yet, so that place stays
+            length = duration or self.duration
+            if not self.seek_after_sink_reload and length:
+                self.seek_after_sink_reload = position / length
+            if self.playing_track:
                 self.pipeline.set_state(Gst.State.PLAYING)
-                self.seek_after_sink_reload = position / duration
-        elif duration != 0 and not lined_up and not self.renderer and not self.released_at:
+        elif self.seek_after_sink_reload:
+            # Paused before it was back at its place: play continues from there
+            pass
+        elif duration != 0 and not lined_up and not self.released_at:
             # Paused: the pipeline would start the song from its beginning on
             # play. Keep the place, as when the sound card is let go while paused:
             # play continues from it, and the slider still shows and moves it.
             # Not in a song's last seconds (the next one lined up): continuing
             # that close to the end started the song over or cut its end
             self.released_at = (position, duration)
+            self.resume_position = None
         self.use_about_to_finish = True
 
     def _on_bus_eos(self, *args) -> None:
