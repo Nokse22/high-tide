@@ -68,7 +68,7 @@ class Player:
         for name in (
             "next_track", "gapless_request", "handed_off_track", "released_at",
             "resume_position", "last_seek_position", "seek_after_sink_reload",
-            "stream",
+            "_fade_timer", "stream",
         ):
             setattr(self, name, None)
         self.jack_stall_check = self.jack_restarted_track = None
@@ -171,6 +171,14 @@ class ChangeOutputTest(unittest.TestCase):
         p.play_track.assert_called_once_with(p.playing_track)
         self.assertEqual(p.seek_after_sink_reload, 0.99)
         self.assertIsNone(p.handed_off_track)
+
+    def test_changed_while_the_pause_fades_out_it_is_paused(self):
+        # Discord went on showing it as playing
+        p = Player()
+        p.playing = False
+        p._fade_timer = 1
+        p.change_audio_sink(AudioSink.PULSE)
+        p._paused.assert_called_once_with()
 
     def test_leaving_alsa_changes_only_the_output(self):
         # The card's row went back to the first card, which changed the output again

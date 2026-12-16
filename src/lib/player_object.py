@@ -599,6 +599,7 @@ class PlayerObject(GObject.GObject):
         duration: int = self.query_duration()
         lined_up = self.next_track is not None or self.handed_off_track is not None
         next_given = self._next_given()
+        pausing = self._fade_timer is not None and not self.playing
         if self.resume_position:
             # On its way back to the place it was paused at
             position = self.resume_position
@@ -616,6 +617,9 @@ class PlayerObject(GObject.GObject):
         self.handed_off_track = None
         self._setup_audio_sink(sink_type)
 
+        if pausing:
+            # Changed while the music faded out: it's paused now
+            self._paused()
         if next_given and self.playing_track and self.duration:
             # The pipeline already had the next song, and would start that one, or
             # go on at the next song's length. As for a jump then (seek): load this
