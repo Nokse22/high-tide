@@ -1,0 +1,121 @@
+Let JACK start while PipeWire runs at another sample rate than its default, e.g. because
+another program plays music at 44.1 kHz. PipeWire gives a new program its defaults first and
+the real values a moment later; GStreamer took that change as JACK shutting down, and failed.
+Now it waits until PipeWire runs it for the first time, then reads the real values.
+
+Also forget the sample rate when the output closes: it was kept from the first song, so after
+the rate changed, the next song failed with "Wrong samplerate".
+
+https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/3092
+
+--- a/ext/jack/gstjackaudioclient.c
++++ b/ext/jack/gstjackaudioclient.c
+@@ -86,6 +86,13 @@
+   gchar *server;
+   jack_client_t *client;
+ 
++  /* TRUE once the server ran us for the first time */
++  gboolean started;
++
++  /* what the server runs at, to notice when it changes */
++  jack_nframes_t sample_rate;
++  jack_nframes_t buffer_size;
++
+   /* lists of GstJackAudioClients */
+   gint n_clients;
+   GList *src_clients;
+@@ -167,6 +174,10 @@
+   }
+ 
+   g_mutex_lock (&conn->lock);
++  if (!conn->started) {
++    conn->started = TRUE;
++    g_cond_broadcast (&conn->flush_cond);
++  }
+   /* call sources first, then sinks. Sources will either push data into the
+    * ringbuffer of the sinks, which will then pull the data out of it, or
+    * sinks will pull the data from the sources. */
+@@ -249,19 +260,30 @@
+   g_mutex_unlock (&conn->lock);
+ }
+ 
+-/* we error out */
++/* we error out when it changes. PipeWire also calls this with the same value
++ * when the client starts, and late */
+ static int
+ jack_sample_rate_cb (jack_nframes_t nframes, void *arg)
+ {
+-  jack_shutdown_cb (arg);
++  GstJackAudioConnection *conn = (GstJackAudioConnection *) arg;
++
++  if (nframes != conn->sample_rate) {
++    conn->sample_rate = nframes;
++    jack_shutdown_cb (arg);
++  }
+   return 0;
+ }
+ 
+-/* we error out */
++/* we error out when it changes, as for the sample rate */
+ static int
+ jack_buffer_size_cb (jack_nframes_t nframes, void *arg)
+ {
+-  jack_shutdown_cb (arg);
++  GstJackAudioConnection *conn = (GstJackAudioConnection *) arg;
++
++  if (nframes != conn->buffer_size) {
++    conn->buffer_size = nframes;
++    jack_shutdown_cb (arg);
++  }
+   return 0;
+ }
+ 
+@@ -300,6 +322,7 @@
+ {
+   GstJackAudioConnection *conn;
+   jack_options_t options;
++  gint64 end_time;
+   gint res;
+ 
+   *status = 0;
+@@ -326,6 +349,9 @@
+   conn->id = g_strdup (id);
+   conn->server = g_strdup (server);
+   conn->client = jclient;
++  conn->started = FALSE;
++  conn->sample_rate = gst_jack_get_sample_rate (jclient);
++  conn->buffer_size = gst_jack_get_buffer_size (jclient);
+   conn->n_clients = 0;
+   conn->src_clients = NULL;
+   conn->sink_clients = NULL;
+@@ -344,6 +370,19 @@
+   if ((res = gst_jack_activate (jclient)))
+     goto could_not_activate;
+ 
++  /* PipeWire only knows the real sample rate and buffer size once it runs us:
++   * until then it gives its defaults, and the change right after looked like
++   * the server shutting down. The timeout is for a server that doesn't run us */
++  end_time = g_get_monotonic_time () + G_TIME_SPAN_SECOND / 2;
++  g_mutex_lock (&conn->lock);
++  while (!conn->started) {
++    if (!g_cond_wait_until (&conn->flush_cond, &conn->lock, end_time))
++      break;
++  }
++  conn->sample_rate = gst_jack_get_sample_rate (jclient);
++  conn->buffer_size = gst_jack_get_buffer_size (jclient);
++  g_mutex_unlock (&conn->lock);
++
+   GST_DEBUG ("opened connection %p", conn);
+ 
+   return conn;
+--- a/ext/jack/gstjackaudiosink.c
++++ b/ext/jack/gstjackaudiosink.c
+@@ -381,6 +381,8 @@
+   gst_jack_audio_sink_free_channels (sink);
+   gst_jack_audio_client_free (sink->client);
+   sink->client = NULL;
++  /* the server can run at another sample rate when it's opened again */
++  gst_caps_replace (&sink->caps, NULL);
+ 
+   return TRUE;
+ }
