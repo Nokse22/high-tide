@@ -76,6 +76,7 @@ You need:
 - libsecret, libportal, and a keyring such as GNOME Keyring or KWallet
 - The Python packages tidalapi 0.8.11 or newer (0.9.0 or newer copes better when TIDAL asks to slow down), requests, and pypresence 4.6.2 or newer (older versions show no Discord status, or one without links)
 - Optional: ffmpeg to keep played songs in the cache, alsa-utils for the ALSA output, and the Python package segno to show the login as a QR code
+- Optional, for JACK output: songs can stay silent while another program plays at a different sample rate. It's a [bug in GStreamer](https://gitlab.freedesktop.org/gstreamer/gstreamer/-/work_items/3092) that the Flatpak already fixes. To fix it in your own build, apply [this patch](build-aux/gst-plugin-jack-start.patch) to GStreamer's JACK plugin (in gst-plugins-good)
 
 On Fedora 43 or newer, for example:
 
