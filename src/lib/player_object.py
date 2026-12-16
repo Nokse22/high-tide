@@ -246,11 +246,9 @@ class PlayerObject(GObject.GObject):
         # with the radio they come from
         self._autoplay_loading_for = None
         self._autoplay_sources: dict = {}
-        # Turned on during the list's last song: carry on from it too
-        self.connect(
-            "notify::autoplay",
-            lambda *_: self.playing and self._autoplay_if_ending(),
-        )
+        # Turned on during the list's last song, also while it's paused: carry on
+        # from it too
+        self.connect("notify::autoplay", lambda *_: self._autoplay_if_ending())
         self.playing_from_queue = False
         self._last_queued_track = None
         self._tracks_to_play: List[Track] = []
