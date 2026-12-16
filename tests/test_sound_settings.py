@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import support  # noqa: F401
 from gi.repository import GLib, Gst
 
+from high_tide import window
 from high_tide.lib import player_object, utils
 from high_tide.lib.player_object import AudioSink, PlayerObject
 from high_tide.main import HighTideApplication
@@ -236,6 +237,18 @@ class LoudnessTest(unittest.TestCase):
     def test_not_known_replaces_the_song_befores(self):
         self.check(None, "-10.0", "1.0")
         self.check(self.stream(1.0, 1.0), "-10.0", "1.0")
+
+
+class MovingCoverTest(unittest.TestCase):
+    def test_turned_off_right_after_a_song_started_it_doesnt_come(self):
+        win = Mock(video_cover_timer=7)
+        win.settings.get_boolean.return_value = True
+        with patch.object(window.GLib, "source_remove") as removed, \
+                patch.object(window.threading, "Thread"):
+            window.HighTideWindow.change_video_covers_enabled(win, False)
+        removed.assert_called_once_with(7)
+        self.assertEqual(win.video_cover_timer, 0)
+        self.assertIsNone(win.video_cover_pending)
 
 
 class OutputFailedTest(unittest.TestCase):

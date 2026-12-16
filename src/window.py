@@ -2453,6 +2453,11 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.videoplayer.pause()
             self.videoplayer.clear()
             self.video_cover_album = None
+            # The song just started: its moving cover was still to come
+            self.video_cover_pending = None
+            if self.video_cover_timer:
+                GLib.source_remove(self.video_cover_timer)
+                self.video_cover_timer = 0
 
             dimensions = self._cover_dimensions()
 
