@@ -8,6 +8,18 @@ Box _main {
     width-request: 10;
     height-request: 150;
 
+    // Too narrow for the buttons beside the name: they go below
+    Adw.Breakpoint {
+      condition ("max-width: 720sp")
+
+      setters {
+        multi_layout_view.layout-name: "compact";
+        _compact_layout_box.margin-top: 12;
+        _compact_layout_box.margin-bottom: 12;
+        _compact_layout_box.spacing: 12;
+      }
+    }
+
     Adw.Breakpoint _narrow_breakpoint {
       condition ("max-width: 500px")
 
@@ -26,7 +38,7 @@ Box _main {
       condition ("max-width: 0px")
 
       setters {
-        multi_layout_view.layout-name: "low";
+        multi_layout_view.layout-name: "compact";
         _avatar.size: 96;
       }
     }
@@ -164,9 +176,9 @@ Box _main {
       }
 
       Adw.Layout {
-        name: "low";
+        name: "compact";
 
-        content: Box _low_layout_box {
+        content: Box _compact_layout_box {
           valign: center;
           hexpand: true;
           orientation: vertical;

@@ -10,6 +10,18 @@ Box _main {
     valign: start;
     vexpand-set: true;
 
+    // Too narrow for the buttons beside the name: they go below
+    Adw.Breakpoint {
+      condition ("max-width: 720sp")
+
+      setters {
+        multi_layout_view.layout-name: "compact";
+        _compact_layout_box.margin-top: 12;
+        _compact_layout_box.margin-bottom: 12;
+        _compact_layout_box.spacing: 12;
+      }
+    }
+
     Adw.Breakpoint _narrow_breakpoint {
       condition ("max-width: 500px")
 
@@ -32,8 +44,9 @@ Box _main {
       condition ("max-width: 0px")
 
       setters {
-        multi_layout_view.layout-name: "low";
+        multi_layout_view.layout-name: "compact";
         _image.pixel-size: 96;
+        _compact_sort_box.visible: false;
       }
     }
 
@@ -126,17 +139,8 @@ Box _main {
                 id: "search-button";
               }
 
-              DropDown _sort_by_dropdown {
-                model: StringList {
-                  strings [
-                    _("Sort by"),
-                    _("Title"),
-                    _("Artist"),
-                    _("Album"),
-                    _("Duration"),
-                    _("Recently added"),
-                  ]
-                };
+              Adw.LayoutSlot {
+                id: "sort-by-dropdown";
               }
             }
           }
@@ -215,9 +219,9 @@ Box _main {
       }
 
       Adw.Layout {
-        name: "low";
+        name: "compact";
 
-        content: Box _low_layout_box {
+        content: Box _compact_layout_box {
           valign: center;
           hexpand: true;
           orientation: vertical;
@@ -288,7 +292,31 @@ Box _main {
             Adw.LayoutSlot {
               id: "search-button";
             }
+
+            // Left out on a phone on its side, where it doesn't fit
+            Box _compact_sort_box {
+              hexpand: true;
+              halign: end;
+
+              Adw.LayoutSlot {
+                id: "sort-by-dropdown";
+              }
+            }
           }
+        };
+      }
+
+      [sort-by-dropdown]
+      DropDown _sort_by_dropdown {
+        model: StringList {
+          strings [
+            _("Sort by"),
+            _("Title"),
+            _("Artist"),
+            _("Album"),
+            _("Duration"),
+            _("Recently added"),
+          ]
         };
       }
 
