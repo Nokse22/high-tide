@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 20:45+0000\n"
+"POT-Creation-Date: 2026-12-16 13:34+0000\n"
 "PO-Revision-Date: 2025-12-11 15:03+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -20,26 +20,26 @@ msgstr ""
 "X-Generator: Poedit 3.8\n"
 
 #: data/ui/detailed_track_listing.blp:46
-#: data/ui/pages_ui/tracks_list_template.blp:124 src/widgets/card_widget.py:47
-#: src/widgets/card_widget.py:48 src/widgets/top_hit_widget.py:156
-#: src/lib/utils.py:680
+#: data/ui/pages_ui/tracks_list_template.blp:135 src/widgets/card_widget.py:47
+#: src/widgets/card_widget.py:48 src/widgets/top_hit_widget.py:159
+#: src/lib/utils.py:705
 msgid "Album"
 msgstr "Album"
 
 #: data/ui/detailed_track_listing.blp:62 data/ui/detailed_track_listing.blp:93
-#: data/ui/pages_ui/tracks_list_template.blp:122
-#: data/ui/widgets/generic_track_widget.blp:98 src/lib/utils.py:678
+#: data/ui/pages_ui/tracks_list_template.blp:133
+#: data/ui/widgets/generic_track_widget.blp:98 src/lib/utils.py:703
 msgid "Title"
 msgstr "Tytuł"
 
 #: data/ui/detailed_track_listing.blp:137
-#: data/ui/detailed_track_listing.blp:162 data/ui/window.blp:772
+#: data/ui/detailed_track_listing.blp:162 data/ui/window.blp:823
 #: src/widgets/track_menu.py:140
 msgid "Go to track radio"
 msgstr "Idź do radia utworu"
 
 #: data/ui/detailed_track_listing.blp:142
-#: data/ui/detailed_track_listing.blp:167 src/lib/utils.py:1248
+#: data/ui/detailed_track_listing.blp:167 src/lib/utils.py:1273
 #: src/widgets/track_menu.py:145
 msgid "Play next"
 msgstr "Odtwarzaj jako następny"
@@ -50,7 +50,7 @@ msgstr "Odtwarzaj jako następny"
 msgid "Add to my collection"
 msgstr "Dodaj do kolekcji"
 
-#: data/ui/detailed_track_listing.blp:172 src/lib/utils.py:1249
+#: data/ui/detailed_track_listing.blp:172 src/lib/utils.py:1274
 #: src/widgets/track_menu.py:146
 msgid "Add to queue"
 msgstr "Dodaj do kolejki"
@@ -110,7 +110,7 @@ msgstr "Tytuł playlisty"
 msgid "Playlist Description"
 msgstr "Opis playlisty"
 
-#: data/ui/new_playlist.blp:47 src/lib/utils.py:827
+#: data/ui/new_playlist.blp:47 src/lib/utils.py:852
 msgid "Create"
 msgstr "Stwórz"
 
@@ -269,7 +269,9 @@ msgstr "Pobieraj moje utwory"
 msgid ""
 "Keep every saved song on this device to play offline. Not on metered "
 "connections"
-msgstr "Przechowuje każdy zapisany utwór na tym urządzeniu do słuchania offline. Nie na połączeniach taryfowych"
+msgstr ""
+"Przechowuje każdy zapisany utwór na tym urządzeniu do słuchania offline. Nie "
+"na połączeniach taryfowych"
 
 # machine-translated
 #: data/ui/preferences.blp:102
@@ -279,7 +281,9 @@ msgstr "Miejsce zajęte przez pobrane"
 # machine-translated
 #: data/ui/preferences.blp:103
 msgid "Downloading stops when less than 2 GB is free on the disk"
-msgstr "Pobieranie zatrzymuje się, gdy na dysku zostaje mniej niż 2 GB wolnego miejsca"
+msgstr ""
+"Pobieranie zatrzymuje się, gdy na dysku zostaje mniej niż 2 GB wolnego "
+"miejsca"
 
 #: data/ui/preferences.blp:115
 msgid "App"
@@ -316,17 +320,41 @@ msgstr ""
 msgid "How see-through"
 msgstr "Poziom przezroczystości"
 
+# machine-translated
 #: data/ui/preferences.blp:148
+msgid "Blur menus and dialogs too"
+msgstr "Rozmyj także menu i okna dialogowe"
+
+# machine-translated
+#: data/ui/preferences.blp:149
+msgid "Menus, these settings, and the boxes over the lyrics and elsewhere"
+msgstr "Menu, te ustawienia oraz pola nad tekstem utworu i w innych miejscach"
+
+#: data/ui/preferences.blp:152
 msgid "Enable Discord Rich Presence"
 msgstr "Włączenie aktywności na Discordzie"
 
 # machine-translated
-#: data/ui/preferences.blp:151
+#: data/ui/preferences.blp:155
+msgid "Lyrics from other sources"
+msgstr "Teksty z innych źródeł"
+
+# machine-translated
+#: data/ui/preferences.blp:156
+msgid ""
+"Look up lyrics on LRCLIB too when TIDAL has none. It gets the song's name, "
+"artist and album"
+msgstr ""
+"Szukaj tekstów także w LRCLIB, gdy TIDAL ich nie ma. LRCLIB otrzymuje nazwę "
+"utworu, wykonawcę i album"
+
+# machine-translated
+#: data/ui/preferences.blp:159
 msgid "Prefer clean versions"
 msgstr "Preferowanie wersji bez wulgaryzmów"
 
 # machine-translated
-#: data/ui/preferences.blp:152
+#: data/ui/preferences.blp:160
 msgid ""
 "On artist pages, show the clean version of albums that also have an explicit "
 "one"
@@ -335,93 +363,95 @@ msgstr ""
 "wersję z wulgaryzmami"
 
 # machine-translated
-#: data/ui/preferences.blp:156
+#: data/ui/preferences.blp:164
 msgid "Last.fm Scrobbling"
 msgstr "Scrobblowanie do Last.fm"
 
 # machine-translated
-#: data/ui/preferences.blp:157
+#: data/ui/preferences.blp:165
 msgid "Send the songs you play to your Last.fm profile."
 msgstr "Wysyłaj odtwarzane utwory do swojego profilu Last.fm."
 
 # machine-translated
-#: data/ui/preferences.blp:160 src/main.py:521
+#: data/ui/preferences.blp:168 src/main.py:545
 msgid "Not connected"
 msgstr "Nie połączono"
 
 # machine-translated
-#: data/ui/preferences.blp:164 src/main.py:523
+#: data/ui/preferences.blp:172 src/main.py:547
 msgid "Connect"
 msgstr "Połącz"
 
 # machine-translated
-#: data/ui/preferences.blp:174 data/ui/preferences.blp:207
+#: data/ui/preferences.blp:182 data/ui/preferences.blp:215
 msgid "Disconnect"
 msgstr "Rozłącz"
 
 # machine-translated
-#: data/ui/preferences.blp:182
+#: data/ui/preferences.blp:190
 msgid "ListenBrainz"
 msgstr "ListenBrainz"
 
 # machine-translated
-#: data/ui/preferences.blp:183
+#: data/ui/preferences.blp:191
 msgid "Send the songs you play to your ListenBrainz profile."
 msgstr "Wysyłaj odtwarzane utwory do swojego profilu ListenBrainz."
 
 # machine-translated
-#: data/ui/preferences.blp:186
+#: data/ui/preferences.blp:194
 msgid "User Token"
 msgstr "Token użytkownika"
 
 # machine-translated
-#: data/ui/preferences.blp:191
+#: data/ui/preferences.blp:199
 msgid "Get Your User Token"
 msgstr "Uzyskaj token użytkownika"
 
 # machine-translated
-#: data/ui/preferences.blp:202
+#: data/ui/preferences.blp:210
 msgid "Connected"
 msgstr "Połączono"
 
 # machine-translated
-#: data/ui/preferences.blp:216
+#: data/ui/preferences.blp:224
 msgid "Blocked"
 msgstr "Zablokowane"
 
 # machine-translated
-#: data/ui/preferences.blp:220
+#: data/ui/preferences.blp:228
 msgid "Blocked artists and tracks are left out of your mixes and radio."
 msgstr "Zablokowani twórcy i utwory nie trafiają do twoich miksów i radia."
 
-#: data/ui/preferences.blp:224 src/pages/collection_page.py:149
+#: data/ui/preferences.blp:232 src/pages/collection_page.py:149
 #: src/pages/search_page.py:62
 msgid "Artists"
 msgstr "Twórcy"
 
-#: data/ui/preferences.blp:228 src/pages/collection_page.py:138
-#: src/pages/credits_page.py:170 src/pages/search_page.py:65
+#: data/ui/preferences.blp:236 src/pages/collection_page.py:138
+#: src/pages/credits_page.py:211 src/pages/search_page.py:65
 msgid "Tracks"
 msgstr "Utwory"
 
 # machine-translated
-#: data/ui/preferences.blp:232
+#: data/ui/preferences.blp:240
 msgid "Videos"
 msgstr "Wideo"
 
 # machine-translated
-#: data/ui/preferences.blp:237
+#: data/ui/preferences.blp:245
 msgid "Hidden"
 msgstr "Ukryte"
 
 # machine-translated
-#: data/ui/preferences.blp:241
+#: data/ui/preferences.blp:249
 msgid ""
 "Albums hidden from an artist's page with “Hide from this artist”. They still "
 "show in search, on their own page and in your collection."
-msgstr "Albumy ukryte na stronie twórcy opcją „Ukryj na stronie twórcy”. Nadal są widoczne w wyszukiwaniu, na własnej stronie i w twojej kolekcji."
+msgstr ""
+"Albumy ukryte na stronie twórcy opcją „Ukryj na stronie twórcy”. Nadal są "
+"widoczne w wyszukiwaniu, na własnej stronie i w twojej kolekcji."
 
-#: data/ui/preferences.blp:245 src/pages/artist_page.py:246
+#: data/ui/preferences.blp:253 src/pages/artist_page.py:243
 #: src/pages/collection_page.py:129 src/pages/search_page.py:63
 msgid "Albums"
 msgstr "Albumy"
@@ -461,17 +491,17 @@ msgstr ""
 msgid "Copy Command"
 msgstr "Kopiuj polecenie"
 
-#: data/ui/window.blp:121 data/ui/window.blp:949 data/ui/window.blp:964
+#: data/ui/window.blp:121 data/ui/window.blp:1001 data/ui/window.blp:1016
 #: data/ui/widgets/queue_widget.blp:88
 msgid "Queue"
 msgstr "Kolejka"
 
-#: data/ui/window.blp:181 data/ui/window.blp:465 data/ui/window.blp:580
+#: data/ui/window.blp:181 data/ui/window.blp:465 data/ui/window.blp:629
 msgid "No Song"
 msgstr "Brak piosenki"
 
 # machine-translated
-#: data/ui/window.blp:213 data/ui/window.blp:611
+#: data/ui/window.blp:213 data/ui/window.blp:660
 #: data/ui/widgets/card_widget.blp:106
 #: data/ui/widgets/generic_track_widget.blp:138
 #: data/ui/widgets/generic_track_widget.blp:194
@@ -479,15 +509,15 @@ msgstr "Brak piosenki"
 msgid "AI-generated"
 msgstr "Wygenerowane przez AI"
 
-#: data/ui/window.blp:237 data/ui/window.blp:476 data/ui/window.blp:882
+#: data/ui/window.blp:237 data/ui/window.blp:476 data/ui/window.blp:933
 msgid "Play/Pause"
 msgstr "Odtwarzaj/Pauza"
 
-#: data/ui/window.blp:248 data/ui/window.blp:488 data/ui/window.blp:895
+#: data/ui/window.blp:248 data/ui/window.blp:488 data/ui/window.blp:946
 msgid "Skip Forward"
 msgstr "Następny"
 
-#: data/ui/window.blp:293 src/pages/page.py:77 src/pages/page.py:202
+#: data/ui/window.blp:293 src/pages/page.py:77 src/pages/page.py:233
 msgid "Loading..."
 msgstr "Ładowanie..."
 
@@ -505,7 +535,7 @@ msgstr "Strona Główna"
 msgid "Explore (Alt+2)"
 msgstr "Eksploruj (Alt+2)"
 
-#: data/ui/window.blp:346 src/pages/explore_page.py:52
+#: data/ui/window.blp:346 src/pages/explore_page.py:55
 msgid "Explore"
 msgstr "Eksploruj"
 
@@ -518,189 +548,191 @@ msgstr "Kolekcja (Alt+3)"
 msgid "Collection"
 msgstr "Kolekcja"
 
-#: data/ui/window.blp:616
+#: data/ui/window.blp:665
 msgid "Nobody"
 msgstr "Nikt"
 
 # machine-translated
-#: data/ui/window.blp:669 data/ui/window.blp:685 src/window.py:1685
+#: data/ui/window.blp:720 data/ui/window.blp:736 src/window.py:2102
 msgid "Play On"
 msgstr "Odtwarzaj na"
 
 # machine-translated
-#: data/ui/window.blp:711
+#: data/ui/window.blp:762
 msgid "Looking for devices…"
 msgstr "Wyszukiwanie urządzeń…"
 
 # machine-translated
-#: data/ui/window.blp:728
+#: data/ui/window.blp:779
 msgid "No devices found"
 msgstr "Nie znaleziono urządzeń"
 
 # machine-translated
-#: data/ui/window.blp:737
+#: data/ui/window.blp:788
 msgid ""
 "Speakers and TVs need to be on the same network as this computer. A firewall "
 "can also hide them."
-msgstr "Głośniki i telewizory muszą być w tej samej sieci co ten komputer. Mogą je też ukrywać ustawienia zapory sieciowej."
+msgstr ""
+"Głośniki i telewizory muszą być w tej samej sieci co ten komputer. Mogą je "
+"też ukrywać ustawienia zapory sieciowej."
 
 # machine-translated
-#: data/ui/window.blp:749 src/lib/player_object.py:2411
+#: data/ui/window.blp:800 src/lib/player_object.py:3251
 msgid "Help"
 msgstr "Pomoc"
 
 # machine-translated
-#: data/ui/window.blp:760 data/ui/pages_ui/artist_page_template.blp:227
-#: data/ui/pages_ui/tracks_list_template.blp:343 src/lib/utils.py:1692
+#: data/ui/window.blp:811 data/ui/pages_ui/artist_page_template.blp:312
+#: data/ui/pages_ui/tracks_list_template.blp:436 src/lib/utils.py:1722
 msgid "Add to My Collection"
 msgstr "Dodaj do kolekcji"
 
 # machine-translated
-#: data/ui/window.blp:785
+#: data/ui/window.blp:836
 msgid "Block"
 msgstr "Zablokuj"
 
 # machine-translated
-#: data/ui/window.blp:797 data/ui/widgets/generic_track_widget.blp:215
+#: data/ui/window.blp:848 data/ui/widgets/generic_track_widget.blp:215
 #: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:198
 #: src/pages/generic_page.py:164
 msgid "More"
 msgstr "Więcej"
 
-#: data/ui/window.blp:857
+#: data/ui/window.blp:908
 msgid "Toggle Shuffle"
 msgstr "Losowo"
 
-#: data/ui/window.blp:870
+#: data/ui/window.blp:921
 msgid "Skip Backward"
 msgstr "Poprzedni"
 
 # machine-translated
-#: data/ui/window.blp:908 src/window.py:1118
+#: data/ui/window.blp:959 src/window.py:1444
 msgid "Repeat Off"
 msgstr "Powtarzanie wyłączone"
 
-#: data/ui/window.blp:924
+#: data/ui/window.blp:976
 msgid "Player"
 msgstr "Odtwarzacz"
 
-#: data/ui/window.blp:934 data/ui/widgets/lyrics_widget.blp:22
+#: data/ui/window.blp:986 data/ui/widgets/lyrics_widget.blp:22
 msgid "Lyrics"
 msgstr "Tekst utworu"
 
-#: data/ui/pages_ui/artist_page_template.blp:201
+#: data/ui/pages_ui/artist_page_template.blp:286
 msgid "Radio"
 msgstr "Radio"
 
-#: data/ui/pages_ui/artist_page_template.blp:215
-#: data/ui/pages_ui/tracks_list_template.blp:331
+#: data/ui/pages_ui/artist_page_template.blp:300
+#: data/ui/pages_ui/tracks_list_template.blp:424
 msgid "Copy Share URL"
 msgstr "Kopiuj link do udostępniania"
 
 # machine-translated
-#: data/ui/pages_ui/artist_page_template.blp:239
-#: data/ui/pages_ui/tracks_list_template.blp:355
+#: data/ui/pages_ui/artist_page_template.blp:324
+#: data/ui/pages_ui/tracks_list_template.blp:448
 #: data/ui/widgets/top_hit_widget.blp:131 src/pages/collection_page.py:226
-#: src/pages/from_function_page.py:81
+#: src/pages/from_function_page.py:82
 msgid "Shuffle"
 msgstr "Losowo"
 
 # machine-translated
-#: data/ui/pages_ui/artist_page_template.blp:255
-#: data/ui/pages_ui/tracks_list_template.blp:371
+#: data/ui/pages_ui/artist_page_template.blp:340
+#: data/ui/pages_ui/tracks_list_template.blp:464
 #: data/ui/widgets/card_widget.blp:73 data/ui/widgets/top_hit_widget.blp:121
-#: src/pages/collection_page.py:233 src/pages/from_function_page.py:76
+#: src/pages/collection_page.py:233 src/pages/from_function_page.py:77
 msgid "Play"
 msgstr "Odtwarzaj"
 
-#: data/ui/pages_ui/page_template.blp:10
+#: data/ui/pages_ui/page_template.blp:20
 msgid "Main Menu"
 msgstr "Menu główne"
 
 # machine-translated
-#: data/ui/pages_ui/page_template.blp:52
+#: data/ui/pages_ui/page_template.blp:62
 msgid "Couldn't Load This Page"
 msgstr "Nie udało się wczytać tej strony"
 
 # machine-translated
-#: data/ui/pages_ui/page_template.blp:53
+#: data/ui/pages_ui/page_template.blp:63
 msgid "Something went wrong while getting it from TIDAL."
 msgstr "Coś poszło nie tak podczas pobierania jej z TIDAL."
 
 # machine-translated
-#: data/ui/pages_ui/page_template.blp:56
+#: data/ui/pages_ui/page_template.blp:66
 msgid "Try Again"
 msgstr "Spróbuj ponownie"
 
-#: data/ui/pages_ui/page_template.blp:81
+#: data/ui/pages_ui/page_template.blp:92
 msgid "Logout"
 msgstr "Wyloguj"
 
-#: data/ui/pages_ui/page_template.blp:88
+#: data/ui/pages_ui/page_template.blp:99
 msgid "_Preferences"
 msgstr "Preferencje"
 
 # machine-translated
-#: data/ui/pages_ui/page_template.blp:93
+#: data/ui/pages_ui/page_template.blp:104
 msgid "Customize _Home"
 msgstr "Dostosuj stronę _główną"
 
-#: data/ui/pages_ui/page_template.blp:98
+#: data/ui/pages_ui/page_template.blp:109
 msgid "_Keyboard Shortcuts"
 msgstr "Skróty klawiszowe"
 
-#: data/ui/pages_ui/page_template.blp:103
+#: data/ui/pages_ui/page_template.blp:114
 msgid "_About High Tide"
 msgstr "O programie"
 
-#: data/ui/pages_ui/page_template.blp:110
+#: data/ui/pages_ui/page_template.blp:121
 msgid "_Quit"
 msgstr "Zamknij"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:121
+#: data/ui/pages_ui/tracks_list_template.blp:132
 #: src/pages/collection_page.py:179
 msgid "Sort by"
 msgstr "Sortuj według"
 
-#: data/ui/pages_ui/tracks_list_template.blp:123 src/pages/artist_page.py:234
-#: src/widgets/card_widget.py:433 src/widgets/top_hit_widget.py:211
-#: src/lib/utils.py:673 src/lib/utils.py:679
-#: src/widgets/search_suggestions.py:213 src/widgets/shortcuts_widget.py:83
+#: data/ui/pages_ui/tracks_list_template.blp:134 src/pages/artist_page.py:231
+#: src/widgets/card_widget.py:433 src/widgets/top_hit_widget.py:220
+#: src/lib/utils.py:698 src/lib/utils.py:704
+#: src/widgets/search_suggestions.py:213 src/widgets/shortcuts_widget.py:85
 msgid "Artist"
 msgstr "Twórca"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:125
+#: data/ui/pages_ui/tracks_list_template.blp:136
 msgid "Duration"
 msgstr "Czas trwania"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:126
+#: data/ui/pages_ui/tracks_list_template.blp:137
 msgid "Recently added"
 msgstr "Ostatnio dodane"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:205
-#: src/pages/from_function_page.py:141
+#: data/ui/pages_ui/tracks_list_template.blp:298
+#: src/pages/from_function_page.py:151
 msgid "Search in This List"
 msgstr "Szukaj na tej liście"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:303 src/pages/credits_page.py:126
+#: data/ui/pages_ui/tracks_list_template.blp:396 src/pages/credits_page.py:137
 msgid "Album Info"
 msgstr "Informacje o albumie"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:318
+#: data/ui/pages_ui/tracks_list_template.blp:411
 #: src/pages/collection_page.py:183 src/widgets/card_widget.py:348
-#: src/widgets/card_widget.py:352 src/pages/track_list_page.py:186
+#: src/widgets/card_widget.py:352 src/pages/track_list_page.py:225
 msgid "Playlist Options"
 msgstr "Opcje playlisty"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:382
-#: src/pages/collection_page.py:147 src/window.py:2108
+#: data/ui/pages_ui/tracks_list_template.blp:475
+#: src/pages/collection_page.py:147 src/window.py:2601
 msgid "Filter by title, artist or album"
 msgstr "Filtruj według tytułu, twórcy lub albumu"
 
@@ -711,18 +743,18 @@ msgid "View All"
 msgstr "Pokaż wszystko"
 
 # machine-translated
-#: data/ui/widgets/carousel_widget.blp:96 src/pages/page.py:305
+#: data/ui/widgets/carousel_widget.blp:96 src/pages/page.py:336
 msgid "Previous"
 msgstr "Poprzednie"
 
 # machine-translated
-#: data/ui/widgets/carousel_widget.blp:109 src/pages/page.py:298
+#: data/ui/widgets/carousel_widget.blp:109 src/pages/page.py:329
 msgid "Next"
 msgstr "Następne"
 
 # machine-translated
 #: data/ui/widgets/generic_track_widget.blp:121
-#: src/pages/track_list_page.py:152
+#: src/pages/track_list_page.py:191
 msgid "Downloaded"
 msgstr "Pobrane"
 
@@ -733,6 +765,11 @@ msgstr "Brak tekstu piosenki"
 #: data/ui/widgets/lyrics_widget.blp:17
 msgid "Lyrics are not available for this song"
 msgstr "Tekst nie jest dostępny dla tej piosenki"
+
+# machine-translated
+#: data/ui/widgets/lyrics_widget.blp:47
+msgid "Back to Current Line"
+msgstr "Wróć do bieżącego wiersza"
 
 #: data/ui/widgets/queue_widget.blp:36
 msgid "Played Songs"
@@ -785,8 +822,8 @@ msgstr "Klient muzyczny TIDAL"
 #: data/io.github.nokse22.high-tide.desktop.in:12
 msgid "music;audio;streaming;tidal;player;hi-fi;lossless;"
 msgstr ""
-"music;audio;streaming;tidal;player;hi-"
-"fi;lossless;muzyka;dźwięk;strumieniowanie;odtwarzacz;bezstratny;"
+"music;audio;streaming;tidal;player;hi-fi;lossless;muzyka;dźwięk;"
+"strumieniowanie;odtwarzacz;bezstratny;"
 
 #: data/io.github.nokse22.high-tide.appdata.xml.in:10
 msgid "TIDAL client"
@@ -798,7 +835,10 @@ msgid ""
 "High Tide is an unofficial TIDAL client for Linux, made for GNOME and just "
 "as at home on a phone. It plays your music at the best quality your account "
 "allows, up to hi-res lossless."
-msgstr "High Tide to nieoficjalny klient TIDAL dla Linuxa, stworzony dla GNOME i równie wygodny na telefonie. Odtwarza twoją muzykę w najlepszej jakości, na jaką pozwala twoje konto, aż do hi-res lossless."
+msgstr ""
+"High Tide to nieoficjalny klient TIDAL dla Linuxa, stworzony dla GNOME i "
+"równie wygodny na telefonie. Odtwarza twoją muzykę w najlepszej jakości, na "
+"jaką pozwala twoje konto, aż do hi-res lossless."
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:13
@@ -818,12 +858,15 @@ msgstr "Zsynchronizowane teksty, które podążają za utworem"
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:17
 msgid "A queue you can rearrange, and your own playlists to create and edit"
-msgstr "Kolejka, którą możesz układać po swojemu, oraz własne playlisty do tworzenia i edycji"
+msgstr ""
+"Kolejka, którą możesz układać po swojemu, oraz własne playlisty do tworzenia "
+"i edycji"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:18
 msgid "Playing on Chromecast and DLNA speakers and TVs on your network"
-msgstr "Odtwarzanie na głośnikach i telewizorach Chromecast i DLNA w twojej sieci"
+msgstr ""
+"Odtwarzanie na głośnikach i telewizorach Chromecast i DLNA w twojej sieci"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:19
@@ -833,7 +876,8 @@ msgstr "Scrobblowanie do Last.fm i ListenBrainz"
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:20
 msgid "Media keys, keyboard shortcuts and your desktop's media controls"
-msgstr "Klawisze multimedialne, skróty klawiszowe i sterowanie multimediami z pulpitu"
+msgstr ""
+"Klawisze multimedialne, skróty klawiszowe i sterowanie multimediami z pulpitu"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:21
@@ -845,32 +889,47 @@ msgstr "Odtwarzanie bit-perfect prosto do twojego DAC-a oraz wyjście do JACK"
 msgid ""
 "High Tide isn't made or endorsed by TIDAL. You need a TIDAL account to "
 "listen."
-msgstr "High Tide nie jest tworzony ani wspierany przez TIDAL. Do słuchania potrzebujesz konta TIDAL."
+msgstr ""
+"High Tide nie jest tworzony ani wspierany przez TIDAL. Do słuchania "
+"potrzebujesz konta TIDAL."
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:67
 msgid ""
 "The player, an album and the queue side by side, playing `Evil's Around the "
 "Corner` by Heart Healer"
-msgstr "Odtwarzacz, album i kolejka obok siebie, odtwarzane `Evil's Around the Corner` zespołu Heart Healer"
+msgstr ""
+"Odtwarzacz, album i kolejka obok siebie, odtwarzane `Evil's Around the "
+"Corner` zespołu Heart Healer"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.appdata.xml.in:72
+msgid "The same view in the dark style"
+msgstr "Ten sam widok w ciemnym stylu"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.appdata.xml.in:77
 msgid "A large window playing `Song 2` by Blur"
 msgstr "Duże okno odtwarzające `Song 2` zespołu Blur"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.appdata.xml.in:77
+#: data/io.github.nokse22.high-tide.appdata.xml.in:82
 msgid "Synced lyrics for `Hotel California` by Eagles"
 msgstr "Zsynchronizowany tekst utworu `Hotel California` zespołu Eagles"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.appdata.xml.in:82
+#: data/io.github.nokse22.high-tide.appdata.xml.in:87
+msgid "Choosing a speaker or TV to play on, next to the Gorillaz artist page"
+msgstr ""
+"Wybór głośnika lub telewizora do odtwarzania, obok strony wykonawcy Gorillaz"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.appdata.xml.in:92
 msgid "The queue in a small window, playing `Elenore` by The Turtles"
 msgstr "Kolejka w małym oknie, odtwarzane `Elenore` zespołu The Turtles"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.appdata.xml.in:87
+#: data/io.github.nokse22.high-tide.appdata.xml.in:97
 msgid "A small window playing `Light My Fire` by The Doors"
 msgstr "Małe okno odtwarzające `Light My Fire` zespołu The Doors"
 
@@ -946,41 +1005,56 @@ msgid "How see-through the window is with background-blur on"
 msgstr "Poziom przezroczystości okna przy włączonym rozmyciu tła"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:182
+#: data/io.github.nokse22.high-tide.gschema.xml:176
+msgid ""
+"With background-blur on, make menus and dialogs see-through and blurred too"
+msgstr ""
+"Gdy background-blur jest włączone, menu i okna dialogowe także są "
+"przezroczyste i rozmyte"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.gschema.xml:183
+msgid "Also look up lyrics on LRCLIB, not only on TIDAL"
+msgstr "Szukaj tekstów także w LRCLIB, nie tylko w TIDAL"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.gschema.xml:190
 msgid "Always show a My Tracks button on Home"
 msgstr "Zawsze pokazuj przycisk Moje utwory na stronie głównej"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:186
+#: data/io.github.nokse22.high-tide.gschema.xml:194
 msgid "Albums hidden from an artist's page"
 msgstr "Albumy ukryte na stronie twórcy"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:187
+#: data/io.github.nokse22.high-tide.gschema.xml:195
 msgid ""
 "Artist id, album id, album name and artist name of each album hidden from "
 "that artist's page"
-msgstr "Identyfikator twórcy, identyfikator albumu, nazwa albumu i nazwa twórcy każdego albumu ukrytego na stronie tego twórcy"
+msgstr ""
+"Identyfikator twórcy, identyfikator albumu, nazwa albumu i nazwa twórcy "
+"każdego albumu ukrytego na stronie tego twórcy"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:191
+#: data/io.github.nokse22.high-tide.gschema.xml:199
 msgid "Home rows turned off in Customize Home"
 msgstr "Wiersze strony głównej wyłączone w oknie Dostosuj stronę główną"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:192
+#: data/io.github.nokse22.high-tide.gschema.xml:200
 msgid "TIDAL's id of each hidden row, with its title when it was hidden"
 msgstr ""
 "Identyfikator TIDAL każdego ukrytego wiersza wraz z tytułem, jaki miał w "
 "chwili ukrycia"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:199
+#: data/io.github.nokse22.high-tide.gschema.xml:207
 msgid "Where the JACK output connects to"
 msgstr "Dokąd łączy się wyjście JACK"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:200
+#: data/io.github.nokse22.high-tide.gschema.xml:208
 msgid ""
 "A JACK client's name, '' for the sound card or '@nothing' to leave "
 "connecting to a patchbay"
@@ -1114,7 +1188,13 @@ msgid "Most Played Artists"
 msgstr "Najczęściej słuchani twórcy"
 
 # machine-translated
-#: src/pages/activity_page.py:155
+#. Not "Nothing played yet": what was played that month isn't known
+#: src/pages/activity_page.py:158
+msgid "Couldn't load this month"
+msgstr "Nie udało się wczytać tego miesiąca"
+
+# machine-translated
+#: src/pages/activity_page.py:161
 #, python-brace-format
 msgid "{} play in total"
 msgid_plural "{} plays in total"
@@ -1123,12 +1203,12 @@ msgstr[1] "Łącznie {} odtworzenia"
 msgstr[2] "Łącznie {} odtworzeń"
 
 # machine-translated
-#: src/pages/activity_page.py:160
+#: src/pages/activity_page.py:166
 msgid "Nothing played yet"
 msgstr "Jeszcze nic nie odtworzono"
 
 # machine-translated
-#: src/pages/activity_page.py:171
+#: src/pages/activity_page.py:177
 #, python-brace-format
 msgid "{} play"
 msgid_plural "{} plays"
@@ -1136,7 +1216,7 @@ msgstr[0] "{} odtworzenie"
 msgstr[1] "{} odtworzenia"
 msgstr[2] "{} odtworzeń"
 
-#: src/pages/album_page.py:46
+#: src/pages/album_page.py:44
 msgid "Unknown"
 msgstr "Nieznane"
 
@@ -1165,29 +1245,29 @@ msgstr "Dostępne w jakości Hi-Res Lossless"
 msgid "Available in Lossless"
 msgstr "Dostępne w jakości Lossless"
 
-#: src/pages/artist_page.py:237
+#: src/pages/artist_page.py:234
 msgid "Top Tracks"
 msgstr "Top utwory"
 
-#: src/pages/artist_page.py:250
+#: src/pages/artist_page.py:247
 msgid "EP & Singles"
 msgstr "EPki i Single"
 
-#: src/pages/artist_page.py:256
+#: src/pages/artist_page.py:253
 msgid "Similar Artists"
 msgstr "Podobni Twórcy"
 
-#: src/pages/artist_page.py:286
+#: src/pages/artist_page.py:283
 msgid "Bio"
 msgstr "Biografia"
 
 # machine-translated
-#: src/pages/artist_page.py:307
+#: src/pages/artist_page.py:304
 msgid "Unblock Artist"
 msgstr "Odblokuj twórcę"
 
 # machine-translated
-#: src/pages/artist_page.py:310
+#: src/pages/artist_page.py:307
 msgid "Block Artist"
 msgstr "Zablokuj twórcę"
 
@@ -1202,7 +1282,7 @@ msgstr "Moje miksy oraz radia"
 
 # machine-translated
 #: src/pages/collection_page.py:113 src/pages/collection_page.py:126
-#: src/pages/collection_page.py:157 src/window.py:2060
+#: src/pages/collection_page.py:157 src/window.py:2553
 msgid "Filter by name"
 msgstr "Filtruj według nazwy"
 
@@ -1216,7 +1296,7 @@ msgid "Filter by title or artist"
 msgstr "Filtruj według tytułu lub twórcy"
 
 # machine-translated
-#: src/pages/collection_page.py:177 src/lib/utils.py:1004
+#: src/pages/collection_page.py:177 src/lib/utils.py:1029
 #: src/widgets/track_menu.py:155
 msgid "New playlist…"
 msgstr "Nowa playlista…"
@@ -1237,40 +1317,59 @@ msgid "My Tracks Options"
 msgstr "Opcje moich utworów"
 
 # machine-translated
-#: src/pages/credits_page.py:115 src/pages/credits_page.py:150
+#: src/pages/credits_page.py:125 src/pages/credits_page.py:162
 msgid "Credits"
 msgstr "Autorzy"
 
 # machine-translated
-#: src/pages/credits_page.py:123
+#: src/pages/credits_page.py:134
 msgid "No credits available"
 msgstr "Brak informacji o autorach"
 
 # machine-translated
-#: src/pages/credits_page.py:135
+#: src/pages/credits_page.py:147
 msgid "Review"
 msgstr "Recenzja"
 
 # machine-translated
-#: src/pages/credits_page.py:139
+#: src/pages/credits_page.py:151
 #, python-brace-format
 msgid "Review by {}"
 msgstr "Recenzja autorstwa {}"
 
 # machine-translated
-#: src/pages/credits_page.py:166
+#: src/pages/credits_page.py:186
+msgid "Album released"
+msgstr "Data wydania albumu"
+
+# machine-translated
+#: src/pages/credits_page.py:207
 msgid "Released"
 msgstr "Data wydania"
 
-#: src/pages/credits_page.py:171 src/pages/track_list_page.py:64
+# machine-translated
+#: src/pages/credits_page.py:212 src/pages/track_list_page.py:137
 #, python-brace-format
-msgid "{} tracks ({})"
-msgstr "{} utwory ({})"
+msgid "{} track ({})"
+msgid_plural "{} tracks ({})"
+msgstr[0] "{} utwór ({})"
+msgstr[1] "{} utwory ({})"
+msgstr[2] "{} utworów ({})"
 
 # machine-translated
-#: src/pages/credits_page.py:175
+#: src/pages/credits_page.py:216
 msgid "Copyright"
 msgstr "Prawa autorskie"
+
+# machine-translated
+#: src/pages/mix_page.py:80
+msgid "This mix has only videos"
+msgstr "Ten mix zawiera tylko filmy"
+
+# machine-translated
+#: src/pages/not_logged_in_page.py:34
+msgid "Not Logged In"
+msgstr "Nie zalogowano"
 
 #: src/pages/not_logged_in_page.py:37
 msgid "Login"
@@ -1285,7 +1384,7 @@ msgid "To be able to use this app, you need to login with your TIDAL account."
 msgstr "Aby móc używać tej aplikacji, musisz zalogować się swoim kontem TIDAL"
 
 # machine-translated
-#: src/pages/page.py:198
+#: src/pages/page.py:229
 msgid "Error"
 msgstr "Błąd"
 
@@ -1295,7 +1394,7 @@ msgid "by {}"
 msgstr "od {}"
 
 # machine-translated
-#: src/widgets/auto_load_widget.py:259
+#: src/widgets/auto_load_widget.py:295
 #, python-brace-format
 msgid "Volume {}"
 msgstr "Dysk {}"
@@ -1316,7 +1415,7 @@ msgid "Track by {}"
 msgstr "Utwór od {}"
 
 # machine-translated
-#: src/widgets/card_widget.py:243 src/pages/track_list_page.py:185
+#: src/widgets/card_widget.py:243 src/pages/track_list_page.py:224
 msgid "Mix Options"
 msgstr "Opcje miksu"
 
@@ -1326,7 +1425,7 @@ msgid "Hide from this artist"
 msgstr "Ukryj na stronie twórcy"
 
 # machine-translated
-#: src/widgets/card_widget.py:294 src/pages/track_list_page.py:184
+#: src/widgets/card_widget.py:294 src/pages/track_list_page.py:223
 msgid "Album Options"
 msgstr "Opcje albumu"
 
@@ -1341,8 +1440,8 @@ msgstr "Ukryto „{}” na stronie twórcy {}"
 msgid "Undo"
 msgstr "Cofnij"
 
-#: src/widgets/card_widget.py:340 src/widgets/top_hit_widget.py:187
-#: src/widgets/shortcuts_widget.py:90
+#: src/widgets/card_widget.py:340 src/widgets/top_hit_widget.py:193
+#: src/widgets/shortcuts_widget.py:92
 #, python-brace-format
 msgid "By {}"
 msgstr "Od {}"
@@ -1357,7 +1456,7 @@ msgstr[1] "{} playlisty"
 msgstr[2] "{} playlist"
 
 # machine-translated
-#: src/widgets/card_widget.py:375 src/window.py:2071
+#: src/widgets/card_widget.py:375 src/window.py:2564
 msgid "Folder Options"
 msgstr "Opcje folderu"
 
@@ -1376,12 +1475,12 @@ msgid "Copy share url"
 msgstr "Kopiuj link do udostępniania"
 
 # machine-translated
-#: src/widgets/card_widget.py:480 src/lib/utils.py:1454
+#: src/widgets/card_widget.py:480 src/lib/utils.py:1481
 msgid "Unblock artist"
 msgstr "Odblokuj twórcę"
 
 # machine-translated
-#: src/widgets/card_widget.py:482 src/lib/utils.py:1454 src/lib/utils.py:1471
+#: src/widgets/card_widget.py:482 src/lib/utils.py:1481 src/lib/utils.py:1498
 msgid "Block artist"
 msgstr "Zablokuj twórcę"
 
@@ -1391,17 +1490,17 @@ msgid "Artist Options"
 msgstr "Opcje twórcy"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:207
+#: src/widgets/generic_track_widget.py:209
 msgid "Add to Queue"
 msgstr "Dodaj do kolejki"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:250
+#: src/widgets/generic_track_widget.py:260
 msgid "Remove"
 msgstr "Usuń"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:265
+#: src/widgets/generic_track_widget.py:275
 msgid "Drag to move"
 msgstr "Przeciągnij, aby przenieść"
 
@@ -1414,18 +1513,28 @@ msgid "Mix"
 msgstr "Mix"
 
 # machine-translated
-#: src/login.py:96 src/login.py:171
+#: src/login.py:112 src/login.py:212
 msgid "Login was rejected by TIDAL."
 msgstr "TIDAL odrzucił logowanie."
 
 # machine-translated
-#: src/login.py:135 src/login.py:195
+#: src/login.py:151
+msgid "TIDAL can't be reached"
+msgstr "Nie można połączyć się z TIDAL"
+
+# machine-translated
+#: src/login.py:162 src/login.py:242
 #, python-brace-format
 msgid "Login failed: {error}"
 msgstr "Logowanie nie powiodło się: {error}"
 
 # machine-translated
-#: src/login.py:190
+#: src/login.py:198
+msgid "this isn't the address of the “Page not found” page"
+msgstr "to nie jest adres strony „Page not found”"
+
+# machine-translated
+#: src/login.py:237
 msgid ""
 "Couldn't save your login to the keyring, so you'll need to log in again next "
 "time"
@@ -1434,63 +1543,68 @@ msgstr ""
 "będzie zalogować się ponownie"
 
 # machine-translated
-#: src/main.py:436
+#: src/main.py:282
+msgid "Needs GStreamer's GTK 4 plugin, which isn't installed"
+msgstr "Wymaga wtyczki GTK 4 dla GStreamera, która nie jest zainstalowana"
+
+# machine-translated
+#: src/main.py:460
 msgid "Unblock"
 msgstr "Odblokuj"
 
 # machine-translated
-#: src/main.py:462
+#: src/main.py:486
 msgid "Show"
 msgstr "Pokaż"
 
 # machine-translated
-#: src/main.py:505 src/main.py:580
+#: src/main.py:529 src/main.py:604
 msgid "Connection failed"
 msgstr "Połączenie nie powiodło się"
 
 # machine-translated
-#: src/main.py:509 src/main.py:584
+#: src/main.py:533 src/main.py:608
 #, python-brace-format
 msgid "Connected as {username}"
 msgstr "Połączono jako {username}"
 
 # machine-translated
-#: src/main.py:512
+#: src/main.py:536
 msgid "Now playing and completed listens will be sent to Last.fm."
 msgstr "Aktualnie odtwarzane i wysłuchane utwory będą wysyłane do Last.fm."
 
 # machine-translated
-#: src/main.py:515
+#: src/main.py:539
 msgid "Waiting for authorization"
 msgstr "Oczekiwanie na autoryzację"
 
 # machine-translated
-#: src/main.py:517
+#: src/main.py:541
 msgid "Authorize High Tide in your browser, then click Finish."
 msgstr "Autoryzuj High Tide w przeglądarce, a następnie kliknij Zakończ."
 
 # machine-translated
-#: src/main.py:519
+#: src/main.py:543
 msgid "Finish"
 msgstr "Zakończ"
 
 # machine-translated
-#: src/main.py:587
+#: src/main.py:611
 msgid "Songs you listen to will be sent to ListenBrainz."
 msgstr "Słuchane utwory będą wysyłane do ListenBrainz."
 
 # machine-translated
-#: src/main.py:623 src/main.py:631
+#: src/main.py:647 src/main.py:655
 msgid "Nothing (Use a Patchbay)"
 msgstr "Nic (użyj patchbaya)"
 
 # machine-translated
-#: src/main.py:624
+#: src/main.py:648
 msgid "Apps from Flathub can't connect themselves"
 msgstr "Aplikacje z Flathub nie mogą łączyć się samodzielnie"
 
 # machine-translated
-#: src/main.py:631
+#: src/main.py:655
 msgid "Sound Card"
 msgstr "Karta dźwiękowa"
 
@@ -1509,280 +1623,328 @@ msgstr "Edytuj playlistę"
 msgid "Save"
 msgstr "Zapisz"
 
-#: src/window.py:432
+#: src/window.py:498
 msgid "Playing Music"
 msgstr "Odtwarzanie Muzyki"
 
 # machine-translated
-#: src/window.py:1095
+#: src/window.py:1376
+#, python-brace-format
+msgid "{} and {}"
+msgstr "{} i {}"
+
+# machine-translated
+#: src/window.py:1380
+#, python-brace-format
+msgid "{} plays neither FLAC nor WAV, so it gets {}"
+msgstr "{} nie odtwarza FLAC ani WAV, więc otrzymuje {}"
+
+# machine-translated
+#: src/window.py:1384
+#, python-brace-format
+msgid "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
+msgstr "{} nie odtwarza FLAC i podaje tylko {} dla WAV, więc otrzymuje {}"
+
+# machine-translated
+#: src/window.py:1386
+#, python-brace-format
+msgid "{} doesn't play FLAC, so it gets {}"
+msgstr "{} nie odtwarza FLAC, więc otrzymuje {}"
+
+# machine-translated
+#: src/window.py:1388
+#, python-brace-format
+msgid "Cast devices play up to 96 kHz, so {} gets {}"
+msgstr "Urządzenia Cast odtwarzają do 96 kHz, więc {} otrzymuje {}"
+
+# machine-translated
+#: src/window.py:1392
+#, python-brace-format
+msgid "{} lists only {} for FLAC, so it gets {}"
+msgstr "{} podaje tylko {} dla FLAC, więc otrzymuje {}"
+
+# machine-translated
+#: src/window.py:1400
+#, python-brace-format
+msgid "{} gets the same {}"
+msgstr "{} otrzymuje ten sam {}"
+
+# machine-translated
+#: src/window.py:1401
+#, python-brace-format
+msgid "{} gets it as {}"
+msgstr "{} otrzymuje to jako {}"
+
+# machine-translated
+#: src/window.py:1421
 msgid "Playback of music is in progress"
 msgstr "Trwa odtwarzanie muzyki"
 
 # machine-translated
-#: src/window.py:1112
+#: src/window.py:1438
 msgid "Repeat One"
 msgstr "Powtarzanie jednego utworu"
 
 # machine-translated
-#: src/window.py:1116
+#: src/window.py:1442
 msgid "Repeat All"
 msgstr "Powtarzanie wszystkich"
 
 # machine-translated
-#: src/window.py:1151 src/window.py:1163
+#: src/window.py:1477 src/window.py:1489
 #, python-brace-format
 msgid "Playing from: {}"
 msgstr "Odtwarzanie z: {}"
 
 # machine-translated
-#: src/window.py:1651
+#: src/window.py:2067
 msgid "This Computer"
 msgstr "Ten komputer"
 
 # machine-translated
-#: src/window.py:1682
+#: src/window.py:2099
 #, python-brace-format
 msgid "Playing on {}"
 msgstr "Odtwarzanie na {}"
 
 # machine-translated
-#: src/window.py:1871
+#: src/window.py:2355
 msgid "Customize Home"
 msgstr "Dostosuj stronę główną"
 
 # machine-translated
-#: src/window.py:1876 src/window.py:2101 src/lib/utils.py:69
+#: src/window.py:2360 src/window.py:2594 src/lib/utils.py:69
 msgid "My Tracks"
 msgstr "Moje utwory"
 
 # machine-translated
-#: src/window.py:1877
+#: src/window.py:2361
 msgid "Always show a button to your liked songs at the top"
 msgstr "Zawsze pokazuj u góry przycisk do polubionych utworów"
 
 # machine-translated
-#: src/window.py:1890
+#: src/window.py:2374
 msgid "Turn off the rows you don't want on Home"
 msgstr "Wyłącz wiersze, których nie chcesz na stronie głównej"
 
 # machine-translated
-#: src/window.py:1920
+#: src/window.py:2408
 msgid "Genre picks based on what you listen to"
 msgstr "Gatunki wybrane na podstawie tego, czego słuchasz"
 
 # machine-translated
-#: src/window.py:1925
+#: src/window.py:2413
 msgid "Not on Home today"
 msgstr "Dziś nieobecne na stronie głównej"
 
 # machine-translated
-#: src/window.py:2003
+#: src/window.py:2496
 msgid "AI-generated tracks are now hidden"
 msgstr "Utwory wygenerowane przez AI są teraz ukryte"
 
 # machine-translated
-#: src/window.py:2050 src/window.py:2081
+#: src/window.py:2543 src/window.py:2574
 msgid "Folder"
 msgstr "Folder"
 
 # machine-translated
-#: src/lib/utils.py:156
+#: src/lib/utils.py:154
 msgid "Follow System Style"
 msgstr "Styl systemu"
 
 # machine-translated
-#: src/lib/utils.py:157
+#: src/lib/utils.py:155
 msgid "Light Style"
 msgstr "Jasny styl"
 
 # machine-translated
-#: src/lib/utils.py:158
+#: src/lib/utils.py:156
 msgid "Dark Style"
 msgstr "Ciemny styl"
 
-#: src/lib/utils.py:287 src/lib/utils.py:298 src/lib/utils.py:344
+#: src/lib/utils.py:285 src/lib/utils.py:296 src/lib/utils.py:342
 msgid "Default"
 msgstr "Domyślne"
 
 # machine-translated
-#: src/lib/utils.py:666
+#: src/lib/utils.py:691
 msgid "Created date"
 msgstr "Data utworzenia"
 
 # machine-translated
-#: src/lib/utils.py:667
+#: src/lib/utils.py:692
 msgid "Updated date"
 msgstr "Data aktualizacji"
 
 # machine-translated
-#: src/lib/utils.py:668 src/lib/utils.py:672 src/lib/utils.py:685
-#: src/lib/utils.py:689
+#: src/lib/utils.py:693 src/lib/utils.py:697 src/lib/utils.py:710
+#: src/lib/utils.py:714
 msgid "Alphabetical"
 msgstr "Alfabetycznie"
 
 # machine-translated
-#: src/lib/utils.py:671 src/lib/utils.py:677 src/lib/utils.py:684
-#: src/lib/utils.py:688
+#: src/lib/utils.py:696 src/lib/utils.py:702 src/lib/utils.py:709
+#: src/lib/utils.py:713
 msgid "Date added"
 msgstr "Data dodania"
 
 # machine-translated
-#: src/lib/utils.py:674
+#: src/lib/utils.py:699
 msgid "Release date"
 msgstr "Data wydania"
 
 # machine-translated
-#: src/lib/utils.py:681
+#: src/lib/utils.py:706
 msgid "Length"
 msgstr "Długość"
 
 # machine-translated
-#: src/lib/utils.py:690
+#: src/lib/utils.py:715
 msgid "Mix type"
 msgstr "Typ miksu"
 
 # machine-translated
-#: src/lib/utils.py:815
+#: src/lib/utils.py:840
 msgid "Reverse order"
 msgstr "Odwrotna kolejność"
 
 # machine-translated
-#: src/lib/utils.py:826
+#: src/lib/utils.py:851
 msgid "New Folder"
 msgstr "Nowy folder"
 
 # machine-translated
-#: src/lib/utils.py:841
+#: src/lib/utils.py:866
 msgid "Failed to create the folder"
 msgstr "Nie udało się utworzyć folderu"
 
 # machine-translated
-#: src/lib/utils.py:843 src/lib/utils.py:1847
+#: src/lib/utils.py:868 src/lib/utils.py:1877
 #, python-brace-format
 msgid "Created {}"
 msgstr "Utworzono {}"
 
 # machine-translated
-#: src/lib/utils.py:884
+#: src/lib/utils.py:909
 #, python-brace-format
 msgid "Failed to move {}"
 msgstr "Nie udało się przenieść {}"
 
 # machine-translated
-#: src/lib/utils.py:888
+#: src/lib/utils.py:913
 #, python-brace-format
 msgid "Moved {} out of its folder"
 msgstr "Przeniesiono {} poza folder"
 
 # machine-translated
-#: src/lib/utils.py:890
+#: src/lib/utils.py:915
 #, python-brace-format
 msgid "Moved {} to {}"
 msgstr "Przeniesiono {} do {}"
 
 # machine-translated
-#: src/lib/utils.py:902
+#: src/lib/utils.py:927
 msgid "Failed to rename the folder"
 msgstr "Nie udało się zmienić nazwy folderu"
 
 # machine-translated
-#: src/lib/utils.py:905
+#: src/lib/utils.py:930
 #, python-brace-format
 msgid "Renamed to {}"
 msgstr "Zmieniono nazwę na {}"
 
 # machine-translated
-#: src/lib/utils.py:922
+#: src/lib/utils.py:947
 msgid "Failed to delete the folder"
 msgstr "Nie udało się usunąć folderu"
 
 # machine-translated
-#: src/lib/utils.py:926 src/lib/utils.py:1924
+#: src/lib/utils.py:951 src/lib/utils.py:1954
 #, python-brace-format
 msgid "Deleted {}"
 msgstr "Usunięto {}"
 
 # machine-translated
-#: src/lib/utils.py:934
+#: src/lib/utils.py:959
 msgid "Name"
 msgstr "Nazwa"
 
 # machine-translated
-#: src/lib/utils.py:936 src/lib/utils.py:978
+#: src/lib/utils.py:961 src/lib/utils.py:1003
 #: src/widgets/playlist_options.py:136
 msgid "Cancel"
 msgstr "Anuluj"
 
 # machine-translated
-#: src/lib/utils.py:965
+#: src/lib/utils.py:990
 msgid "Rename Folder"
 msgstr "Zmień nazwę folderu"
 
 # machine-translated
-#: src/lib/utils.py:966
+#: src/lib/utils.py:991
 msgid "Rename"
 msgstr "Zmień nazwę"
 
 # machine-translated
-#: src/lib/utils.py:975 src/widgets/playlist_options.py:133
+#: src/lib/utils.py:1000 src/widgets/playlist_options.py:133
 #, python-brace-format
 msgid "Delete {}?"
 msgstr "Usunąć {}?"
 
 # machine-translated
-#: src/lib/utils.py:976
+#: src/lib/utils.py:1001
 msgid "The playlists in it move to the top level."
 msgstr "Playlisty z tego folderu zostaną przeniesione na najwyższy poziom."
 
 # machine-translated
-#: src/lib/utils.py:979 src/widgets/playlist_options.py:137
+#: src/lib/utils.py:1004 src/widgets/playlist_options.py:137
 msgid "Delete"
 msgstr "Usuń"
 
 # machine-translated
-#: src/lib/utils.py:1002
+#: src/lib/utils.py:1027
 msgid "Rename folder…"
 msgstr "Zmień nazwę folderu…"
 
 # machine-translated
-#: src/lib/utils.py:1003
+#: src/lib/utils.py:1028
 msgid "Delete folder…"
 msgstr "Usuń folder…"
 
 # machine-translated
-#: src/lib/utils.py:1234
+#: src/lib/utils.py:1259
 msgid "Added to queue"
 msgstr "Dodano do kolejki"
 
 # machine-translated
-#: src/lib/utils.py:1250 src/widgets/track_menu.py:147
+#: src/lib/utils.py:1275 src/widgets/track_menu.py:147
 msgid "Play last"
 msgstr "Odtwarzaj jako ostatni"
 
 # machine-translated
-#: src/lib/utils.py:1262
+#: src/lib/utils.py:1287
 msgid "Download"
 msgstr "Pobierz"
 
 # machine-translated
-#: src/lib/utils.py:1284
+#: src/lib/utils.py:1309
 #, python-brace-format
 msgid "Downloading {}"
 msgstr "Pobieranie {}"
 
 # machine-translated
-#: src/lib/utils.py:1287
+#: src/lib/utils.py:1312
 #, python-brace-format
 msgid "Removed the download of {}"
 msgstr "Usunięto pobrane {}"
 
 # machine-translated
-#: src/lib/utils.py:1312
+#: src/lib/utils.py:1337
 msgid "Couldn't add the songs to the queue"
 msgstr "Nie udało się dodać utworów do kolejki"
 
 # machine-translated
-#: src/lib/utils.py:1317
+#: src/lib/utils.py:1342
 #, python-brace-format
 msgid "{} song plays last"
 msgid_plural "{} songs play last"
@@ -1791,7 +1953,7 @@ msgstr[1] "{} utwory zostaną odtworzone jako ostatnie"
 msgstr[2] "{} utworów zostanie odtworzonych jako ostatnie"
 
 # machine-translated
-#: src/lib/utils.py:1321
+#: src/lib/utils.py:1346
 #, python-brace-format
 msgid "{} song plays next"
 msgid_plural "{} songs play next"
@@ -1800,7 +1962,7 @@ msgstr[1] "{} utwory zostaną odtworzone jako następne"
 msgstr[2] "{} utworów zostanie odtworzonych jako następne"
 
 # machine-translated
-#: src/lib/utils.py:1323
+#: src/lib/utils.py:1348
 #, python-brace-format
 msgid "{} song added to the queue"
 msgid_plural "{} songs added to the queue"
@@ -1809,51 +1971,51 @@ msgstr[1] "Dodano {} utwory do kolejki"
 msgstr[2] "Dodano {} utworów do kolejki"
 
 # machine-translated
-#: src/lib/utils.py:1391
+#: src/lib/utils.py:1416
 msgid "Failed to block"
 msgstr "Nie udało się zablokować"
 
 # machine-translated
-#: src/lib/utils.py:1412
+#: src/lib/utils.py:1437
 msgid "Failed to unblock"
 msgstr "Nie udało się odblokować"
 
 # machine-translated
-#: src/lib/utils.py:1424
+#: src/lib/utils.py:1449
 #, python-brace-format
 msgid "Blocked {}"
 msgstr "Zablokowano {}"
 
 # machine-translated
-#: src/lib/utils.py:1427
+#: src/lib/utils.py:1452
 #, python-brace-format
 msgid "Unblocked {}"
 msgstr "Odblokowano {}"
 
 # machine-translated
-#: src/lib/utils.py:1447
+#: src/lib/utils.py:1472
 msgid "Unblock track"
 msgstr "Odblokuj utwór"
 
 # machine-translated
-#: src/lib/utils.py:1447
+#: src/lib/utils.py:1472
 msgid "Block track"
 msgstr "Zablokuj utwór"
 
 # machine-translated
-#: src/lib/utils.py:1465
+#: src/lib/utils.py:1492
 #, python-brace-format
 msgid "Unblock {}"
 msgstr "Odblokuj {}"
 
 # machine-translated
-#: src/lib/utils.py:1465
+#: src/lib/utils.py:1492
 #, python-brace-format
 msgid "Block {}"
 msgstr "Zablokuj {}"
 
 # machine-translated
-#: src/lib/utils.py:1603
+#: src/lib/utils.py:1633
 msgid ""
 "TIDAL sent this song in lower quality than chosen. To get full quality "
 "again, log out and log back in with “Sign in another way”."
@@ -1863,122 +2025,158 @@ msgstr ""
 "inny sposób”."
 
 # machine-translated
-#: src/lib/utils.py:1607
+#: src/lib/utils.py:1637
 msgid "TIDAL sent this song in lower quality than chosen"
 msgstr "TIDAL przesłał ten utwór w niższej jakości niż wybrana"
 
-#: src/lib/utils.py:1645
+#: src/lib/utils.py:1675
 msgid "Successfully added to my collection"
 msgstr "Dodanie elementu do mojej kolekcji powiodło się"
 
-#: src/lib/utils.py:1648
+#: src/lib/utils.py:1678
 msgid "Failed to add item to my collection"
 msgstr "Dodanie elementu do mojej kolekcji nie powiodło się"
 
-#: src/lib/utils.py:1674
+#: src/lib/utils.py:1704
 msgid "Successfully removed from my collection"
 msgstr "Usunięcie elementu z mojej kolekcji powiodło się"
 
-#: src/lib/utils.py:1677
+#: src/lib/utils.py:1707
 msgid "Failed to remove item from my collection"
 msgstr "Usunięcie elementu z mojej kolekcji nie powiodło się"
 
 # machine-translated
-#: src/lib/utils.py:1689
+#: src/lib/utils.py:1719
 msgid "Remove from My Collection"
 msgstr "Usuń z kolekcji"
 
 # machine-translated
-#: src/lib/utils.py:1759
+#: src/lib/utils.py:1789
 msgid "Failed to add to playlist"
 msgstr "Nie udało się dodać do playlisty"
 
 # machine-translated
-#: src/lib/utils.py:1763 src/lib/utils.py:1845
+#: src/lib/utils.py:1793 src/lib/utils.py:1875
 #, python-brace-format
 msgid "Added to {}"
 msgstr "Dodano do {}"
 
 # machine-translated
-#: src/lib/utils.py:1765
+#: src/lib/utils.py:1795
 #, python-brace-format
 msgid "Already in {}"
 msgstr "Już jest w {}"
 
 # machine-translated
-#: src/lib/utils.py:1793
+#: src/lib/utils.py:1823
 msgid "Failed to remove from playlist"
 msgstr "Nie udało się usunąć z playlisty"
 
 # machine-translated
-#: src/lib/utils.py:1796
+#: src/lib/utils.py:1826
 #, python-brace-format
 msgid "Removed from {}"
 msgstr "Usunięto z {}"
 
 # machine-translated
-#: src/lib/utils.py:1841
+#: src/lib/utils.py:1871
 msgid "Failed to create playlist"
 msgstr "Nie udało się utworzyć playlisty"
 
 # machine-translated
-#: src/lib/utils.py:1871
+#: src/lib/utils.py:1901
 msgid "Failed to save the playlist"
 msgstr "Nie udało się zapisać playlisty"
 
 # machine-translated
-#: src/lib/utils.py:1897
+#: src/lib/utils.py:1927
 msgid "Failed to change the playlist"
 msgstr "Nie udało się zmienić playlisty"
 
 # machine-translated
-#: src/lib/utils.py:1901
+#: src/lib/utils.py:1931
 #, python-brace-format
 msgid "{} is now public"
 msgstr "Playlista {} jest teraz publiczna"
 
 # machine-translated
-#: src/lib/utils.py:1903
+#: src/lib/utils.py:1933
 #, python-brace-format
 msgid "{} is now private"
 msgstr "Playlista {} jest teraz prywatna"
 
 # machine-translated
-#: src/lib/utils.py:1920
+#: src/lib/utils.py:1950
 msgid "Failed to delete the playlist"
 msgstr "Nie udało się usunąć playlisty"
 
-#: src/lib/utils.py:1954
+#: src/lib/utils.py:1984
 msgid "Copied share URL in the clipboard"
 msgstr "Skopiowano link udostępniania do schowka"
 
-#: src/lib/player_object.py:535
+#: src/lib/player_object.py:705
 msgid "ALSA Audio Device is not available"
 msgstr "Urządzenie Audio ALSA nie dostępne"
 
 # machine-translated
-#: src/lib/player_object.py:980
+#: src/lib/player_object.py:766
+msgid "This sound output isn't available, pick another one in Preferences"
+msgstr "To wyjście dźwięku jest niedostępne, wybierz inne w Preferencjach"
+
+# machine-translated
+#: src/lib/player_object.py:859
+#, python-brace-format
+msgid "Couldn't play {}, skipped it"
+msgstr "Nie udało się odtworzyć {}, pominięto"
+
+# machine-translated
+#: src/lib/player_object.py:1328
 #, python-brace-format
 msgid "The download of {} expired, connect to renew it"
 msgstr "Pobrany utwór {} wygasł, połącz się z internetem, aby go odnowić"
 
 # machine-translated
-#: src/lib/player_object.py:2387
+#: src/lib/player_object.py:1394
+#, python-brace-format
+msgid "Couldn't play {}"
+msgstr "Nie udało się odtworzyć {}"
+
+# machine-translated
+#: src/lib/player_object.py:1397
+#, python-brace-format
+msgid "Couldn't play {} and the songs after it"
+msgstr "Nie udało się odtworzyć {} i następnych utworów"
+
+# machine-translated
+#: src/lib/player_object.py:3225
 #, python-brace-format
 msgid "Couldn't play on {}"
 msgstr "Nie udało się odtworzyć na {}"
 
 # machine-translated
-#: src/lib/player_object.py:2408
+#: src/lib/player_object.py:3248
 #, python-brace-format
 msgid "{} couldn't reach this computer. A firewall may be blocking it"
-msgstr "{} nie może połączyć się z tym komputerem. Może go blokować zapora sieciowa"
+msgstr ""
+"{} nie może połączyć się z tym komputerem. Może go blokować zapora sieciowa"
 
 # machine-translated
-#: src/lib/player_object.py:2503
+#: src/lib/player_object.py:3431
 #, python-brace-format
 msgid "{} is playing something else"
 msgstr "{} odtwarza coś innego"
+
+# machine-translated
+#: src/lib/player_object.py:3441
+#, python-brace-format
+msgid "{} closed its player"
+msgstr "{} – odtwarzacz został zamknięty"
+
+# machine-translated
+#: src/lib/player_object.py:3450
+#, python-brace-format
+msgid "{} stopped answering"
+msgstr "{} przestał odpowiadać"
 
 # machine-translated
 #: src/lib/lastfm.py:83
@@ -2023,23 +2221,23 @@ msgid "ListenBrainz doesn't accept this token"
 msgstr "ListenBrainz nie akceptuje tego tokenu"
 
 # machine-translated
-#: src/lib/downloads.py:359
+#: src/lib/downloads.py:487
 msgid "TIDAL didn't allow downloads on this device"
 msgstr "TIDAL nie zezwolił na pobieranie na tym urządzeniu"
 
 # machine-translated
-#: src/lib/downloads.py:362
+#: src/lib/downloads.py:493 src/lib/downloads.py:514
 #, python-brace-format
 msgid "Couldn't download {}"
 msgstr "Nie udało się pobrać {}"
 
 # machine-translated
-#: src/lib/downloads.py:477
+#: src/lib/downloads.py:636
 msgid "Not enough disk space to download more songs"
 msgstr "Za mało miejsca na dysku, aby pobrać więcej utworów"
 
 # machine-translated
-#: src/lib/downloads.py:512
+#: src/lib/downloads.py:671
 #, python-brace-format
 msgid "{} song of {} couldn't be downloaded"
 msgid_plural "{} songs of {} couldn't be downloaded"
@@ -2048,13 +2246,13 @@ msgstr[1] "Nie udało się pobrać {} utworów z {}"
 msgstr[2] "Nie udało się pobrać {} utworów z {}"
 
 # machine-translated
-#: src/lib/downloads.py:517
+#: src/lib/downloads.py:676
 #, python-brace-format
 msgid "{} is downloaded"
 msgstr "Pobrano {}"
 
 # machine-translated
-#: src/lib/downloads.py:534
+#: src/lib/downloads.py:693
 #, python-brace-format
 msgid "{} song couldn't be downloaded"
 msgid_plural "{} songs couldn't be downloaded"
@@ -2063,24 +2261,24 @@ msgstr[1] "Nie udało się pobrać {} utworów"
 msgstr[2] "Nie udało się pobrać {} utworów"
 
 # machine-translated
-#: src/pages/from_function_page.py:167
+#: src/pages/from_function_page.py:177
 msgid "Sort"
 msgstr "Sortuj"
 
 # machine-translated
-#: src/pages/track_list_page.py:139 src/pages/track_list_page.py:145
+#: src/pages/track_list_page.py:178 src/pages/track_list_page.py:184
 #, python-brace-format
 msgid "{} of {}"
 msgstr "{} z {}"
 
 # machine-translated
-#: src/pages/track_list_page.py:141
+#: src/pages/track_list_page.py:180
 #, python-brace-format
 msgid "Downloading: {} of {} songs saved"
 msgstr "Pobieranie: zapisano {} z {} utworów"
 
 # machine-translated
-#: src/pages/track_list_page.py:147
+#: src/pages/track_list_page.py:186
 #, python-brace-format
 msgid "{} of {} songs saved. The rest will be downloaded later"
 msgstr "Zapisano {} z {} utworów. Reszta zostanie pobrana później"
@@ -2175,17 +2373,3 @@ msgstr "Nie znaleziono playlist"
 #: src/widgets/track_menu.py:235
 msgid "Search playlists"
 msgstr "Szukaj playlist"
-
-#~ msgid ""
-#~ "Third party unofficial TIDAL music client. Listen to your favorite music "
-#~ "from your desktop or mobile Linux device at the highest quality."
-#~ msgstr ""
-#~ "Nieoficjalny klient TIDAL. Słuchaj ulubionej muzyki na komputerze lub "
-#~ "urządzeniu mobilnym z Linuxem w najwyższej jakości."
-
-#~ msgid ""
-#~ "High Tide in a large window format playing `Sultan Of Swing` by Dire "
-#~ "Straits"
-#~ msgstr ""
-#~ "High Tide w trybie dużego okna, odtwarzający `Sultan Of Swing` zespołu "
-#~ "Dire Straits"
