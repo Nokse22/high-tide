@@ -18,6 +18,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import threading
+import weakref
 from gettext import gettext as _
 from typing import Any, Callable, List, Tuple
 
@@ -66,13 +67,29 @@ class TrackMenu:
         owner.insert_action_group("trackwidget", self.action_group)
 
         if menu_button is not None:
-            menu_button.set_menu_model(self.menu)
+            # The popover is made when the menu is first opened: it's half of all
+            # the widgets in a song's row, and GTK goes through every one of them
+            # when the window's layout changes. Weak, or the button would keep the
+            # row alive after its page is gone.
+            open_menu = weakref.WeakMethod(self._on_button_opens)
+
+            def on_open(_button):
+                method = open_menu()
+                if method is not None:
+                    method()
+
+            menu_button.set_create_popup_func(on_open)
+
+    def _on_button_opens(self) -> None:
+        if self.menu_button.get_popover() is None:
             # Submenus (Add to a playlist, Block artist) open beside the menu when
             # hovered, instead of replacing it after a click
-            menu_button.get_popover().set_flags(Gtk.PopoverMenuFlags.NESTED)
-            self.signals.append(
-                (menu_button, menu_button.connect("notify::active", self.prepare))
+            self.menu_button.set_popover(
+                Gtk.PopoverMenu.new_from_model_full(
+                    self.menu, Gtk.PopoverMenuFlags.NESTED
+                )
             )
+        self.prepare()
 
     def set_playlist(self, playlist, on_removed=None) -> None:
         """Show a "Remove from this playlist" option for one of the user's
@@ -116,10 +133,9 @@ class TrackMenu:
         if not self.built:
             self._add_remove_section()
             self.built = True
-        if self.menu_button is not None:
+        if self.menu_button is not None and self.menu_button.get_active():
             self._popover = self.menu_button.get_popover()
             self._attach_playlist_search(self._popover)
-        if self.menu_button is not None and self.menu_button.get_active():
             self._reload_playlists()
 
     def _reload_playlists(self) -> None:
