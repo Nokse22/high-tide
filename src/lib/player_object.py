@@ -775,8 +775,11 @@ class PlayerObject(GObject.GObject):
             position = self.released_at[0] if self.released_at else 0
             self.released_at = None
             logger.info(f"Continuing at {position / Gst.SECOND:.1f}s")
-            if position and not self._seek_to(position):
-                # Too early for the pipeline at times: once the track is ready
+            # Jumping while the pipeline is still starting is accepted at times, and
+            # then leaves it stuck before it plays (see _continue_after_reload)
+            starting = self.pipeline.get_state(0)[0] == Gst.StateChangeReturn.ASYNC
+            if position and (starting or not self._seek_to(position)):
+                # Too early for the pipeline: once the track is ready
                 logger.info("Not ready to continue yet, doing it once the track is")
                 self.resume_position = position
             return
