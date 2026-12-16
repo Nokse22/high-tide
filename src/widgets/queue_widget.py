@@ -170,9 +170,13 @@ class HTQueueWidget(Gtk.Box):
         if whole_rows == self.drag_whole_rows:
             return
         self.drag_whole_rows = whole_rows
-        if utils.player_object is not None:
-            self.update_queue(utils.player_object)
-            self.update_next_songs(utils.player_object)
+        # Not by building the lists again: this runs while the window is being
+        # resized, and with many songs it froze for a moment
+        for list_box in (self.queued_songs_list, self.next_songs_list):
+            row = list_box.get_first_child()
+            while row is not None:
+                self._place_drag_source(row)
+                row = row.get_next_sibling()
 
     def _make_draggable(self, row) -> None:
         """Let a queued or next song row be dragged to another place in the same
@@ -184,10 +188,9 @@ class HTQueueWidget(Gtk.Box):
             (source, source.connect("drag-begin", self._on_drag_begin, row)),
             (source, source.connect("drag-end", self._on_drag_end)),
         ]
-        if self.drag_whole_rows:
-            row.add_controller(source)
-        else:
-            row.add_drag_handle().add_controller(source)
+        row.drag_source = source
+        row.drag_handle = None
+        self._place_drag_source(row)
 
         target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
         row.signals += [
@@ -196,6 +199,17 @@ class HTQueueWidget(Gtk.Box):
             (target, target.connect("drop", self._on_drop, row)),
         ]
         row.add_controller(target)
+
+    def _place_drag_source(self, row) -> None:
+        """Have the row dragged by all of it, or by its handle"""
+        source = row.drag_source
+        if source.get_widget() is not None:
+            source.get_widget().remove_controller(source)
+        if row.drag_handle is None and not self.drag_whole_rows:
+            row.drag_handle = row.add_drag_handle()
+        if row.drag_handle is not None:
+            row.drag_handle.set_visible(not self.drag_whole_rows)
+        (row if self.drag_whole_rows else row.drag_handle).add_controller(source)
 
     def _on_drag_prepare(self, source, x, y, row):
         if self.drag_whole_rows:
