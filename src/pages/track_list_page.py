@@ -22,7 +22,7 @@ import threading
 from gettext import gettext as _
 from gettext import ngettext
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gio, GLib, Gtk, Pango
 
 from ..lib import utils
 from .page import Page
@@ -32,6 +32,19 @@ logger = logging.getLogger(__name__)
 # The sort choices that order the whole list: by title, artist, album, duration
 SORTED_WHOLE = (1, 2, 3, 4)
 RECENTLY_ADDED = 5
+
+
+def shortening_factory() -> Gtk.SignalListItemFactory:
+    """For a dropdown's button: a text too long for the space ends in "…", where the
+    button would otherwise be as wide as the text"""
+
+    def on_bind(_factory, item):
+        text = item.get_item().get_string()
+        item.set_child(Gtk.Label(label=text, ellipsize=Pango.EllipsizeMode.END, xalign=0))
+
+    factory = Gtk.SignalListItemFactory()
+    factory.connect("bind", on_bind)
+    return factory
 
 
 class TrackListPage(Page):
@@ -128,6 +141,9 @@ class TrackListPage(Page):
 
         sort_dropdown = builder.get_object("_sort_by_dropdown")
         sort_dropdown.connect("notify::selected", self.on_sort_changed)
+        # The open list keeps the full texts and the check mark
+        sort_dropdown.set_list_factory(sort_dropdown.get_factory())
+        sort_dropdown.set_factory(shortening_factory())
         self.sort_dropdown = sort_dropdown
 
         self._setup_search(builder)

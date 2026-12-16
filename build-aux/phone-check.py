@@ -1,6 +1,7 @@
 # Starts High Tide, makes its window the size of a phone, upright and on its side,
-# and checks that the player and the buttons of the album, playlist, mix and artist
-# pages fit and are in view without scrolling. Used by the Flatpak workflow, inside the sandbox:
+# and a small desktop window, and checks that the player and the buttons of the album,
+# playlist, mix and artist pages fit and are in view without scrolling. Used by the
+# Flatpak workflow, inside the sandbox:
 #   python3 phone-check.py [script [args...]]   (default /app/bin/high-tide)
 
 import os
@@ -20,6 +21,8 @@ sys.argv = [script] + sys.argv[2:]
 
 # What a 360x720 phone leaves the app, next to the system's own bars
 SIZES = {"upright": (360, 670), "on its side": (720, 310)}
+# The player beside a page just too wide for the phone layout
+SIZES["small window"] = (840, 670)
 PAGES = ("tracks_list_template", "artist_page_template")
 LONG = "A Song With a Title Much Longer Than Any Phone Is Wide (Remastered)"
 problems = []
@@ -168,7 +171,7 @@ def check():
         Gtk.Settings.get_default().set_property("gtk-enable-animations", False)
         fill_player(window)
         # Upright again at the end: turning the phone back has to work too
-        for name in ("upright", "on its side", "upright"):
+        for name in ("upright", "on its side", "small window", "upright"):
             width, height = SIZES[name]
             window.set_default_size(width, height)
             settle(window)
