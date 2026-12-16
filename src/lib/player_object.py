@@ -578,6 +578,12 @@ class PlayerObject(GObject.GObject):
             sink_type (int): The audio sink `AudioSink` enum
         """
         self._cancel_release()
+        if self.renderer:
+            # A device plays: only for when the music comes back to this computer.
+            # Starting the song here too played it in both places
+            self.pipeline.set_state(Gst.State.NULL)
+            self._setup_audio_sink(sink_type)
+            return
         self.use_about_to_finish = False
         was_playing: bool = self.playing
         position: int = self.query_position()
