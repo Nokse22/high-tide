@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import support  # noqa: F401
 from gi.repository import GLib, Gst
 
+from high_tide import window
 from high_tide.lib import player_object, utils
 from high_tide.lib.player_object import AudioSink, PlayerObject
 from high_tide.main import HighTideApplication
@@ -44,6 +45,8 @@ class Player:
 
     change_audio_sink = PlayerObject.change_audio_sink
     _start = PlayerObject._start
+    _next_given = PlayerObject._next_given
+    apply_replaygain_tags = PlayerObject.apply_replaygain_tags
     seek = PlayerObject.seek
     _on_async_done = PlayerObject._on_async_done
     _on_bus_error = PlayerObject._on_bus_error
@@ -65,6 +68,7 @@ class Player:
         for name in (
             "next_track", "gapless_request", "handed_off_track", "released_at",
             "resume_position", "last_seek_position", "seek_after_sink_reload",
+            "_fade_timer", "stream",
         ):
             setattr(self, name, None)
         self.jack_stall_check = self.jack_restarted_track = None
@@ -157,6 +161,25 @@ class ChangeOutputTest(unittest.TestCase):
         self.assertEqual(p.released_at, (50 * SECOND, 200 * SECOND))
         self.assertNotIn(Gst.State.PLAYING, p.pipeline.asked)
 
+    def test_in_a_songs_last_seconds_that_song_goes_on(self):
+        # The pipeline has the next song by then, and says that one's length
+        p = Player()
+        p.handed_off_track = SimpleNamespace(id=2)
+        p.query_position = lambda: 198 * SECOND
+        p.query_duration = lambda: 60 * SECOND
+        p.change_audio_sink(AudioSink.PULSE)
+        p.play_track.assert_called_once_with(p.playing_track)
+        self.assertEqual(p.seek_after_sink_reload, 0.99)
+        self.assertIsNone(p.handed_off_track)
+
+    def test_changed_while_the_pause_fades_out_it_is_paused(self):
+        # Discord went on showing it as playing
+        p = Player()
+        p.playing = False
+        p._fade_timer = 1
+        p.change_audio_sink(AudioSink.PULSE)
+        p._paused.assert_called_once_with()
+
     def test_leaving_alsa_changes_only_the_output(self):
         # The card's row went back to the first card, which changed the output again
         app = Mock(alsa_row=Mock())
@@ -184,6 +207,56 @@ class PlayAfterChangeTest(unittest.TestCase):
         p._on_track_start(None, None)
         self.assertEqual(p.jumps, [50 * SECOND])
         self.assertIsNone(p.resume_position)
+
+
+class LoudnessTest(unittest.TestCase):
+    """What the output is told a song's loudness is (normalizing)"""
+
+    def told(self, stream):
+        p = Player()
+        p.stream = stream
+        p.apply_replaygain_tags()
+        name, tags = p.playbin.get_property().get_by_name().set_property.call_args[0]
+        self.assertEqual(p.most_recent_rg_tags, f"tags={tags}")
+        return dict(tag.split("=") for tag in tags.split(","))
+
+    def stream(self, track, album):
+        return SimpleNamespace(
+            track_replay_gain=track, track_peak_amplitude=0.8,
+            album_replay_gain=album, album_peak_amplitude=0.9,
+        )
+
+    def check(self, stream, gain, peak):
+        # The output keeps the track's and the album's apart until they are replaced
+        self.assertEqual(
+            self.told(stream),
+            {
+                "replaygain-track-gain": gain, "replaygain-track-peak": peak,
+                "replaygain-album-gain": gain, "replaygain-album-peak": peak,
+            },
+        )
+
+    def test_the_albums_comes_first(self):
+        self.check(self.stream(-5.0, -7.0), "-7.0", "0.9")
+
+    def test_the_songs_own_without_the_albums(self):
+        self.check(self.stream(-5.0, 1.0), "-5.0", "0.8")
+
+    def test_not_known_replaces_the_song_befores(self):
+        self.check(None, "-10.0", "1.0")
+        self.check(self.stream(1.0, 1.0), "-10.0", "1.0")
+
+
+class MovingCoverTest(unittest.TestCase):
+    def test_turned_off_right_after_a_song_started_it_doesnt_come(self):
+        win = Mock(video_cover_timer=7)
+        win.settings.get_boolean.return_value = True
+        with patch.object(window.GLib, "source_remove") as removed, \
+                patch.object(window.threading, "Thread"):
+            window.HighTideWindow.change_video_covers_enabled(win, False)
+        removed.assert_called_once_with(7)
+        self.assertEqual(win.video_cover_timer, 0)
+        self.assertIsNone(win.video_cover_pending)
 
 
 class OutputFailedTest(unittest.TestCase):

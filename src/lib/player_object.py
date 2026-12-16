@@ -246,11 +246,9 @@ class PlayerObject(GObject.GObject):
         # with the radio they come from
         self._autoplay_loading_for = None
         self._autoplay_sources: dict = {}
-        # Turned on during the list's last song: carry on from it too
-        self.connect(
-            "notify::autoplay",
-            lambda *_: self.playing and self._autoplay_if_ending(),
-        )
+        # Turned on during the list's last song, also while it's paused: carry on
+        # from it too
+        self.connect("notify::autoplay", lambda *_: self._autoplay_if_ending())
         self.playing_from_queue = False
         self._last_queued_track = None
         self._tracks_to_play: List[Track] = []
@@ -600,6 +598,8 @@ class PlayerObject(GObject.GObject):
         position: int = self.query_position()
         duration: int = self.query_duration()
         lined_up = self.next_track is not None or self.handed_off_track is not None
+        next_given = self._next_given()
+        pausing = self._fade_timer is not None and not self.playing
         if self.resume_position:
             # On its way back to the place it was paused at
             position = self.resume_position
@@ -617,7 +617,16 @@ class PlayerObject(GObject.GObject):
         self.handed_off_track = None
         self._setup_audio_sink(sink_type)
 
-        if was_playing:
+        if pausing:
+            # Changed while the music faded out: it's paused now
+            self._paused()
+        if next_given and self.playing_track and self.duration:
+            # The pipeline already had the next song, and would start that one, or
+            # go on at the next song's length. As for a jump then (seek): load this
+            # one again and continue from its place
+            self.seek_after_sink_reload = position / self.duration
+            self.play_track(self.playing_track)
+        elif was_playing:
             # Play the same track again after reload
             self.next_track = self.playing_track
             self.released_at = None
@@ -904,8 +913,7 @@ class PlayerObject(GObject.GObject):
 
         # apply replaygain first to avoid volume clipping
         # (Idk if that will happen but its the only thing that has effect on audio in here)
-        if self.stream:
-            self.apply_replaygain_tags()
+        self.apply_replaygain_tags()
         self.set_track()
         self.stream_loaded_at = time.time()
 
@@ -1802,27 +1810,30 @@ class PlayerObject(GObject.GObject):
             tmp.unlink(missing_ok=True)
 
     def apply_replaygain_tags(self):
-        """Apply ReplayGain normalization tags to the current track if enabled."""
+        """Apply ReplayGain normalization tags to the current track if enabled.
+
+        The output keeps a value until another one replaces it, the track's and
+        the album's apart. So every song gets both: the song before's was used for
+        a song with only the other one, or with none.
+        """
         audio_sink = self.playbin.get_property("audio-sink")
+        rgtags = audio_sink.get_by_name("rgtags") if audio_sink else None
 
-        if audio_sink:
-            rgtags = audio_sink.get_by_name("rgtags")
-
-        tags = ""
-
+        # Not known (offline, or TIDAL is slow): as fallback-gain in _setup_audio_sink
+        gain, peak = -10.0, 1.0
+        # 1.0 means TIDAL didn't give it:
         # https://github.com/EbbLabs/python-tidal/issues/332
         # Rather quiet album than broken eardrums
-        if self.stream.track_replay_gain != 1.0:
-            tags = (
-                f"replaygain-track-gain={self.stream.track_replay_gain},"
-                f"replaygain-track-peak={self.stream.track_peak_amplitude}"
-            )
-
-        if self.stream.album_replay_gain != 1.0:
-            tags = (
-                f"replaygain-album-gain={self.stream.album_replay_gain},"
-                f"replaygain-album-peak={self.stream.album_peak_amplitude}"
-            )
+        if self.stream and self.stream.album_replay_gain != 1.0:
+            gain = self.stream.album_replay_gain
+            peak = self.stream.album_peak_amplitude
+        elif self.stream and self.stream.track_replay_gain != 1.0:
+            gain = self.stream.track_replay_gain
+            peak = self.stream.track_peak_amplitude
+        tags = (
+            f"replaygain-track-gain={gain},replaygain-track-peak={peak},"
+            f"replaygain-album-gain={gain},replaygain-album-peak={peak}"
+        )
 
         if rgtags:
             rgtags.set_property("tags", tags)
@@ -1913,6 +1924,13 @@ class PlayerObject(GObject.GObject):
             logger.info("Trying gapless playbck")
         else:
             logger.info("Ignoring about to finish event")
+
+    def _next_given(self) -> bool:
+        """Whether the pipeline already has the song that follows this one (it gets
+        it about 3 s before this one ends)"""
+        return self.handed_off_track is not None or (
+            self.next_track is not None and self.next_track is self.gapless_request
+        )
 
     def _has_next_track(self) -> bool:
         """Whether play_next will play a track after the current one"""
@@ -2807,9 +2825,7 @@ class PlayerObject(GObject.GObject):
             position = int(seek_fraction * self.duration)
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
-        if self.handed_off_track is not None or (
-            self.next_track is not None and self.next_track is self.gapless_request
-        ):
+        if self._next_given():
             # The pipeline already has the next song (it's given about 3 s before
             # this one ends), and a seek makes it go on to that song at once: Back
             # or the slider in a song's last seconds started the next song. Load
