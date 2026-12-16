@@ -299,6 +299,8 @@ class PlayerObject(GObject.GObject):
         # before the current one ends so its uri can be set in about-to-finish
         self.prefetched: tuple | None = None
         self.prefetch_id: int | None = None
+        # The quality setting it was fetched with
+        self.prefetch_quality: str | None = None
         # track whose uri was set in about-to-finish from the prefetched stream
         self.handed_off_track: Track | None = None
         # a gapless track is being loaded / the current one ended before it was
@@ -1205,6 +1207,7 @@ class PlayerObject(GObject.GObject):
             return
 
         try:
+            quality = utils.session.audio_quality
             stream = utils.get_stream(track)
             if self._is_outdated(track, request):
                 return
@@ -1213,7 +1216,7 @@ class PlayerObject(GObject.GObject):
             self.manifest = self.stream.get_stream_manifest()
             urls = self.manifest.get_urls()
 
-            music_url = self._get_cached_or_stream_url(track, gapless)
+            music_url = self._get_cached_or_stream_url(track, quality, gapless)
 
             GLib.idle_add(self._play_track_url, track, music_url, gapless, request)
         except Exception:
@@ -1416,16 +1419,20 @@ class PlayerObject(GObject.GObject):
         older = cached_music.with_suffix(".m4a")
         return older if older.exists() else None
 
-    def _get_cached_or_stream_url(self, track, gapless=False):
-        """Get URL from cache or stream, caching if not cached."""
+    def _get_cached_or_stream_url(self, track, quality, gapless=False):
+        """Get URL from cache or stream, caching if not cached.
+
+        Args:
+            quality: The quality setting the stream was asked for with
+        """
         cached_music = self._cached_music_path(track)
         if cached_music:
             logger.info(f"Playing from music cache: {track.id}")
             return self.cached_uri(cached_music)
 
-        return self._get_stream_url(track, gapless)
+        return self._get_stream_url(track, quality, gapless)
 
-    def _get_stream_url(self, track, gapless=False):
+    def _get_stream_url(self, track, quality, gapless=False):
         """Get stream URL and start background caching."""
         if not gapless:
             self.apply_replaygain_tags()
@@ -1443,7 +1450,7 @@ class PlayerObject(GObject.GObject):
                     f.write(data)
 
                 if not self.monitor.get_network_metered():
-                    self._start_caching(track, self._cache_mpd_track, data)
+                    self._start_caching(track, quality, self._cache_mpd_track, data)
 
                 return f"file://{mpd_path}"
             else:
@@ -1459,16 +1466,21 @@ class PlayerObject(GObject.GObject):
             stream_url = urls[0] if isinstance(urls, list) else urls
 
             if not self.monitor.get_network_metered():
-                self._start_caching(track, self._cache_bts_track, stream_url)
+                self._start_caching(
+                    track, quality, self._cache_bts_track, stream_url
+                )
 
             return stream_url
 
         raise AttributeError(f"Unhandled manifest mime type: {self.stream.manifest_mime_type}")
 
-    def _start_caching(self, track, download, source) -> None:
+    def _start_caching(self, track, quality, download, source) -> None:
         """Download a track into the music cache in the background, unless it's
-        already being downloaded (playing it again while it downloads, e.g. repeat)."""
-        cached_music = scramble.cache_file(track.id, utils.session.audio_quality)
+        already being downloaded (playing it again while it downloads, e.g. repeat).
+
+        quality is the setting its stream was asked for with: by now it may have
+        changed, and the song was then kept as a quality it isn't."""
+        cached_music = scramble.cache_file(track.id, quality)
         if not utils.disk_has_room(utils.MUSIC_DIR):
             logger.warning(f"Not caching {track.id}: under 2 GB free on the disk")
             return
@@ -1819,18 +1831,24 @@ class PlayerObject(GObject.GObject):
         if not self._has_next_track():
             return
         track = self._peek_next_track()
-        if not track or track.id == self.prefetch_id:
+        quality = utils.session.audio_quality
+        if not track or (
+            track.id == self.prefetch_id and quality == self.prefetch_quality
+        ):
             return
+        # Also again when the quality setting changed since it was fetched
+        self.prefetched = None
         self.prefetch_id = track.id
-        threading.Thread(target=self._prefetch_thread, args=(track,)).start()
+        self.prefetch_quality = quality
+        threading.Thread(target=self._prefetch_thread, args=(track, quality)).start()
 
-    def _prefetch_thread(self, track: Track) -> None:
+    def _prefetch_thread(self, track: Track, quality: str) -> None:
         try:
             stream = utils.get_stream(track)
             utils.check_stream_quality(track, stream)
             manifest = stream.get_stream_manifest()
-            if self.prefetch_id != track.id:
-                return  # the next track changed meanwhile
+            if self.prefetch_id != track.id or self.prefetch_quality != quality:
+                return  # the next track or the quality changed meanwhile
             self.prefetched = (track.id, stream, manifest, GLib.get_monotonic_time())
             logger.info(f"Prefetched stream: {track.id}")
         except Exception:
@@ -1842,6 +1860,7 @@ class PlayerObject(GObject.GObject):
         Called from a streaming thread in about-to-finish.
         """
         prefetched = self.prefetched
+        quality = self.prefetch_quality
         self.prefetched = None
         self.prefetch_id = None
         track = self._peek_next_track()
@@ -1850,12 +1869,12 @@ class PlayerObject(GObject.GObject):
         track_id, stream, manifest, fetched_at = prefetched
         # Stream urls expire an hour after they are fetched
         too_old = GLib.get_monotonic_time() - fetched_at > 30 * 60 * 1_000_000
-        if track_id != track.id or too_old:
+        if track_id != track.id or too_old or quality != utils.session.audio_quality:
             return
         try:
             self.stream = stream
             self.manifest = manifest
-            music_url = self._get_cached_or_stream_url(track, gapless=True)
+            music_url = self._get_cached_or_stream_url(track, quality, gapless=True)
         except Exception:
             logger.exception("Error using prefetched stream")
             return
