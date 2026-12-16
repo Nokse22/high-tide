@@ -99,6 +99,21 @@
   </screenshots>
 
   <releases>
+    <release version="1.17.1" date="2026-12-16">
+      <description translate="no">
+        <p>Changing the sound output or another sound setting no longer makes the song start over, go silent or freeze the window</p>
+        <p>When a sound output isn't available, High Tide says so and keeps your place</p>
+        <p>JACK starts in the Flatpak while another program plays at another sample rate</p>
+        <p>After changing the quality, the next song is no longer kept in the old one</p>
+        <p>Dragging the progress slider jumps once, when you let go, instead of at every small movement</p>
+        <p>The player and the buttons on pages fit on phones, also held sideways</p>
+        <p>Desktop media controls no longer miss High Tide when it starts</p>
+        <p>With Normalize on, a song whose loudness isn't known no longer plays at the loudness of the song before it</p>
+        <p>Autoplay turned on while the last song is paused adds similar songs</p>
+        <p>Small fixes to the Discord status and moving covers when settings are changed</p>
+        <p>Updated translations for all 8 languages. Corrections from native speakers are welcome</p>
+      </description>
+    </release>
     <release version="1.17.0" date="2026-12-14">
       <description translate="no">
         <p>Lyrics can come from LRCLIB when TIDAL has none, if turned on in Preferences</p>
