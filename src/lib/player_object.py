@@ -911,8 +911,7 @@ class PlayerObject(GObject.GObject):
 
         # apply replaygain first to avoid volume clipping
         # (Idk if that will happen but its the only thing that has effect on audio in here)
-        if self.stream:
-            self.apply_replaygain_tags()
+        self.apply_replaygain_tags()
         self.set_track()
         self.stream_loaded_at = time.time()
 
@@ -1809,27 +1808,30 @@ class PlayerObject(GObject.GObject):
             tmp.unlink(missing_ok=True)
 
     def apply_replaygain_tags(self):
-        """Apply ReplayGain normalization tags to the current track if enabled."""
+        """Apply ReplayGain normalization tags to the current track if enabled.
+
+        The output keeps a value until another one replaces it, the track's and
+        the album's apart. So every song gets both: the song before's was used for
+        a song with only the other one, or with none.
+        """
         audio_sink = self.playbin.get_property("audio-sink")
+        rgtags = audio_sink.get_by_name("rgtags") if audio_sink else None
 
-        if audio_sink:
-            rgtags = audio_sink.get_by_name("rgtags")
-
-        tags = ""
-
+        # Not known (offline, or TIDAL is slow): as fallback-gain in _setup_audio_sink
+        gain, peak = -10.0, 1.0
+        # 1.0 means TIDAL didn't give it:
         # https://github.com/EbbLabs/python-tidal/issues/332
         # Rather quiet album than broken eardrums
-        if self.stream.track_replay_gain != 1.0:
-            tags = (
-                f"replaygain-track-gain={self.stream.track_replay_gain},"
-                f"replaygain-track-peak={self.stream.track_peak_amplitude}"
-            )
-
-        if self.stream.album_replay_gain != 1.0:
-            tags = (
-                f"replaygain-album-gain={self.stream.album_replay_gain},"
-                f"replaygain-album-peak={self.stream.album_peak_amplitude}"
-            )
+        if self.stream and self.stream.album_replay_gain != 1.0:
+            gain = self.stream.album_replay_gain
+            peak = self.stream.album_peak_amplitude
+        elif self.stream and self.stream.track_replay_gain != 1.0:
+            gain = self.stream.track_replay_gain
+            peak = self.stream.track_peak_amplitude
+        tags = (
+            f"replaygain-track-gain={gain},replaygain-track-peak={peak},"
+            f"replaygain-album-gain={gain},replaygain-album-peak={peak}"
+        )
 
         if rgtags:
             rgtags.set_property("tags", tags)

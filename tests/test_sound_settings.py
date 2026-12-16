@@ -45,6 +45,7 @@ class Player:
     change_audio_sink = PlayerObject.change_audio_sink
     _start = PlayerObject._start
     _next_given = PlayerObject._next_given
+    apply_replaygain_tags = PlayerObject.apply_replaygain_tags
     seek = PlayerObject.seek
     _on_async_done = PlayerObject._on_async_done
     _on_bus_error = PlayerObject._on_bus_error
@@ -66,6 +67,7 @@ class Player:
         for name in (
             "next_track", "gapless_request", "handed_off_track", "released_at",
             "resume_position", "last_seek_position", "seek_after_sink_reload",
+            "stream",
         ):
             setattr(self, name, None)
         self.jack_stall_check = self.jack_restarted_track = None
@@ -196,6 +198,44 @@ class PlayAfterChangeTest(unittest.TestCase):
         p._on_track_start(None, None)
         self.assertEqual(p.jumps, [50 * SECOND])
         self.assertIsNone(p.resume_position)
+
+
+class LoudnessTest(unittest.TestCase):
+    """What the output is told a song's loudness is (normalizing)"""
+
+    def told(self, stream):
+        p = Player()
+        p.stream = stream
+        p.apply_replaygain_tags()
+        name, tags = p.playbin.get_property().get_by_name().set_property.call_args[0]
+        self.assertEqual(p.most_recent_rg_tags, f"tags={tags}")
+        return dict(tag.split("=") for tag in tags.split(","))
+
+    def stream(self, track, album):
+        return SimpleNamespace(
+            track_replay_gain=track, track_peak_amplitude=0.8,
+            album_replay_gain=album, album_peak_amplitude=0.9,
+        )
+
+    def check(self, stream, gain, peak):
+        # The output keeps the track's and the album's apart until they are replaced
+        self.assertEqual(
+            self.told(stream),
+            {
+                "replaygain-track-gain": gain, "replaygain-track-peak": peak,
+                "replaygain-album-gain": gain, "replaygain-album-peak": peak,
+            },
+        )
+
+    def test_the_albums_comes_first(self):
+        self.check(self.stream(-5.0, -7.0), "-7.0", "0.9")
+
+    def test_the_songs_own_without_the_albums(self):
+        self.check(self.stream(-5.0, 1.0), "-5.0", "0.8")
+
+    def test_not_known_replaces_the_song_befores(self):
+        self.check(None, "-10.0", "1.0")
+        self.check(self.stream(1.0, 1.0), "-10.0", "1.0")
 
 
 class OutputFailedTest(unittest.TestCase):
