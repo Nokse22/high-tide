@@ -107,8 +107,9 @@ class TrackListPage(Page):
                     in_my_collection_btn,
                     in_my_collection_btn.connect(
                         "clicked",
-                        utils.on_in_to_my_collection_button_clicked,
-                        getattr(self, "item", None),
+                        lambda btn: utils.on_in_to_my_collection_button_clicked(
+                            btn, getattr(self, "item", None)
+                        ),
                     ),
                 ),
             ]

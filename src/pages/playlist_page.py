@@ -73,9 +73,7 @@ class HTPlaylistPage(TrackListPage):
 
     def _setup_playlist_menu(self, builder):
         self.title_label = builder.get_object("_title_label")
-        self.options = PlaylistOptions(
-            self.item, self._on_playlist_changed, self._on_deleted
-        )
+        self.options = PlaylistOptions(self.item, self._on_playlist_changed)
         # On the content, not the page: the page's scrolled window doesn't see
         # action groups inserted on the page
         builder.get_object("_main").insert_action_group("playlist", self.options.actions)
@@ -102,9 +100,3 @@ class HTPlaylistPage(TrackListPage):
         self.item = playlist
         self.set_title(playlist.name)
         self.title_label.set_label(playlist.name)
-
-    def _on_deleted(self):
-        if utils.navigation_view.get_visible_page() is self:
-            utils.navigation_view.pop()
-        else:
-            utils.navigation_view.remove(self)

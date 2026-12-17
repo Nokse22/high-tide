@@ -21,7 +21,7 @@ import threading
 from gettext import gettext as _
 from typing import Any, Callable
 
-from gi.repository import Adw, Gio, GLib
+from gi.repository import Gio, GLib
 
 from ..lib import utils
 
@@ -40,11 +40,9 @@ class PlaylistOptions:
         self,
         playlist: Any,
         on_changed: Callable[[Any], None] | None = None,
-        on_deleted: Callable[[], None] | None = None,
     ) -> None:
         self.playlist = playlist
         self.on_changed = on_changed
-        self.on_deleted = on_deleted
         self.menu = Gio.Menu()
         self.actions = Gio.SimpleActionGroup()
         for name, callback in (
@@ -129,23 +127,4 @@ class PlaylistOptions:
         ).start()
 
     def _on_delete(self, *args) -> None:
-        dialog = Adw.AlertDialog(
-            heading=_("Delete {}?").format(self.playlist.name),
-            body=_("The playlist will be deleted from your TIDAL account."),
-        )
-        dialog.add_response("cancel", _("Cancel"))
-        dialog.add_response("delete", _("Delete"))
-        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
-
-        def on_response(dialog, response):
-            if response != "delete":
-                return
-            threading.Thread(
-                target=utils.th_delete_playlist,
-                args=(self.playlist, self.on_deleted),
-            ).start()
-
-        dialog.connect("response", on_response)
-        dialog.present(utils.navigation_view.get_root())
+        utils.ask_delete_playlist(self.playlist)
