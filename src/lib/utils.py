@@ -956,7 +956,12 @@ def th_delete_folder(folder: Any, callback: Any = None) -> None:
 
 def ask_folder_name(heading: str, response_label: str, name: str, on_name: Callable) -> None:
     """Ask for a folder name; on_name(name) is called with it"""
-    entry = Gtk.Entry(placeholder_text=_("Name"), activates_default=True, text=name)
+    entry = Gtk.Entry(
+        placeholder_text=_("Name"),
+        activates_default=True,
+        text=name,
+        max_length=250,  # the longest TIDAL takes
+    )
     dialog = Adw.AlertDialog(heading=heading, extra_child=entry)
     dialog.add_response("cancel", _("Cancel"))
     dialog.add_response("ok", response_label)
@@ -1490,7 +1495,7 @@ def fill_block_menu(menu: Gio.Menu, track: Track, action_prefix: str) -> None:
     artists_submenu = Gio.Menu()
     for index, artist in enumerate(artists):
         label = _("Unblock {}") if is_blocked(artist) else _("Block {}")
-        item = Gio.MenuItem.new(label.format(artist.name), None)
+        item = Gio.MenuItem.new(label.format(menu_label(artist.name)), None)
         item.set_action_and_target_value(
             f"{action_prefix}.toggle-block-artist", GLib.Variant.new_int16(index)
         )
@@ -1645,7 +1650,16 @@ def send_toast(toast_title: str, timeout: int) -> None:
         toast_title (str): The message to display in the toast
         timeout (int): Duration in seconds before the toast disappears
     """
-    toast_overlay.add_toast(Adw.Toast(title=toast_title, timeout=timeout))
+    # Not markup: a name with & or < in it would leave the message empty
+    toast_overlay.add_toast(
+        Adw.Toast(title=toast_title, timeout=timeout, use_markup=False)
+    )
+
+
+def menu_label(name: str | None) -> str:
+    """A name (a playlist's, an artist's) as a menu item's label: an underscore in
+    one marks the letter to press, so a name's own have to be doubled"""
+    return (name or "").replace("_", "__")
 
 
 def th_add_to_my_collection(btn: Any, item: Any) -> None:

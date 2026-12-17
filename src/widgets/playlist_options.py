@@ -83,7 +83,7 @@ class PlaylistOptions:
         move_menu.append(_("No folder"), "playlist.move-to-folder::root")
         folder_section = Gio.Menu()
         for folder in folders:
-            item = Gio.MenuItem.new(folder.name, None)
+            item = Gio.MenuItem.new(utils.menu_label(folder.name), None)
             item.set_action_and_target_value(
                 "playlist.move-to-folder", GLib.Variant.new_string(str(folder.id))
             )

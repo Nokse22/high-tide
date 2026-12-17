@@ -27,6 +27,8 @@ template $NewPlaylistWindow: Adw.Dialog {
 
       Adw.EntryRow playlist_name_entry {
         title: _("Playlist Name");
+        // The longest TIDAL takes
+        max-length: 250;
       }
 
       Adw.EntryRow playlist_description_entry {
