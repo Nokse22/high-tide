@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 # is logged in (see keep_login), and nothing about streams.
 KEPT = re.compile(
     r"v1/users/\d+(/(favorites/\w+|playlists|blocks/\w+))?$"
-    r"|v2/(my-collection/playlists/folders|favorites/mixes)$"
+    r"|v2/(my-collection/playlists/folders(/flattened)?|favorites/mixes)$"
     r"|v1/(albums/\d+|playlists/[\w-]+)(/[\w/]+)?$"
     r"|v1/tracks/\d+(/(lyrics|credits))?$"
 )

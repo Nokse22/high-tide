@@ -83,8 +83,10 @@ blocked_loaded = threading.Event()
 favourites_loaded = threading.Event()
 # Kept, so changes to the sort settings keep being reported
 _sort_settings = None
-# The user's playlist folders seen so far, by id (their pages look them up here)
+# The user's playlist folders seen so far, by id (their pages look them up here), and
+# which ones were in each folder when it was last listed
 folders: Dict[str, Any] = {}
+_folders_in: Dict[str, set] = {}
 # Pick clean over explicit album versions (the prefer-clean-versions setting)
 prefer_clean_versions = False
 
@@ -580,6 +582,8 @@ def forget_account() -> None:
     global blocked_tracks
     global blocked_videos
 
+    folders.clear()
+    _folders_in.clear()
     favourite_mixes = []
     favourite_tracks = []
     favourite_artists = []
@@ -618,7 +622,7 @@ def get_favourites() -> None:
         "albums", sorted_fetch("albums", user.favorites.albums), favourite_albums
     )
     favourite_playlists = _load_favourites(
-        "playlists", user.favorites.playlists, favourite_playlists
+        "playlists", _load_all_playlists, favourite_playlists
     )
     favourite_mixes = _load_favourites(
         "mixes", sorted_fetch("mixes", user.favorites.mixes), favourite_mixes
@@ -766,38 +770,68 @@ def _parse_collection_item(item: dict) -> Any:
     return session.parse_playlist(data)
 
 
-def folder_contents(folder_id: str = "root") -> list:
-    """The playlists and folders in one of the user's playlist folders ("root" for
-    the top level), in the chosen order (TIDAL sorts them; it pages them with a
-    cursor). Like TIDAL, a playlist in a folder is only listed in that folder."""
-    order, direction = sort_order("playlists")
+def _playlist_listing(path: str, **params) -> list:
+    """All of one of TIDAL's listings of the user's playlists, as TIDAL sends them
+    (it pages them with a cursor)"""
     items = []
     cursor = None
     while True:
-        params = {
-            "folderId": folder_id,
-            "limit": 50,
-            "order": order,
-            "orderDirection": direction,
-        }
         if cursor:
             params["cursor"] = cursor
         json_obj = session.request.request(
             "GET",
-            "my-collection/playlists/folders",
+            path,
             base_url=session.config.api_v2_location,
-            params=params,
+            params={"limit": 50, **params},
         ).json()
-        page = []
-        for item in json_obj.get("items", []):
-            try:
-                page.append(_parse_collection_item(item))
-            except Exception:
-                logger.exception("Could not read an item of a playlist folder")
+        page = json_obj.get("items") or []
         items.extend(page)
         cursor = json_obj.get("cursor")
-        if not cursor or not json_obj.get("items"):
+        if not cursor or not page:
             return items
+
+
+def _parse_collection_items(items: list) -> list:
+    parsed = []
+    for item in items:
+        try:
+            parsed.append(_parse_collection_item(item))
+        except Exception:
+            logger.exception("Could not read an item of a playlist folder")
+    return parsed
+
+
+def folder_contents(folder_id: str = "root") -> list:
+    """The playlists and folders in one of the user's playlist folders ("root" for
+    the top level), in the chosen order (TIDAL sorts them). Like TIDAL, a playlist
+    in a folder is only listed in that folder."""
+    order, direction = sort_order("playlists")
+    contents = _parse_collection_items(
+        _playlist_listing(
+            "my-collection/playlists/folders",
+            folderId=folder_id,
+            order=order,
+            orderDirection=direction,
+        )
+    )
+    # Folders deleted in another app aren't offered to move playlists into
+    found = {str(item.id) for item in contents if isinstance(item, Folder)}
+    for gone in _folders_in.get(folder_id, set()) - found:
+        folders.pop(gone, None)
+    _folders_in[folder_id] = found
+    return contents
+
+
+def _load_all_playlists() -> list:
+    """The user's own and saved playlists, also those in folders"""
+    return _parse_collection_items(
+        _playlist_listing(
+            "my-collection/playlists/folders/flattened",
+            includeOnly="PLAYLIST",
+            order="DATE",
+            orderDirection="DESC",
+        )
+    )
 
 
 def _load_sorted_playlists() -> list:
@@ -910,13 +944,21 @@ def _trn(item: Any) -> str:
     return f"trn:playlist:{item.id}"
 
 
-def _move_to_folder(items: list, folder_id: str) -> None:
-    session.request.request(
-        "PUT",
-        "my-collection/playlists/folders/move",
-        base_url=session.config.api_v2_location,
-        params={"folderId": folder_id, "trns": ",".join(_trn(i) for i in items)},
-    )
+# TIDAL moves at most this many playlists at once
+MOVE_AT_ONCE = 20
+
+
+def _move_to_folder(trns: List[str], folder_id: str) -> None:
+    for start in range(0, len(trns), MOVE_AT_ONCE):
+        session.request.request(
+            "PUT",
+            "my-collection/playlists/folders/move",
+            base_url=session.config.api_v2_location,
+            params={
+                "folderId": folder_id,
+                "trns": ",".join(trns[start : start + MOVE_AT_ONCE]),
+            },
+        )
 
 
 def th_move_to_folder(item: Any, folder_id: str) -> None:
@@ -927,7 +969,7 @@ def th_move_to_folder(item: Any, folder_id: str) -> None:
         folder_id: The folder to move it into, or "root"
     """
     try:
-        _move_to_folder([item], folder_id)
+        _move_to_folder([_trn(item)], folder_id)
     except Exception:
         logger.exception(f"Failed to move {item.id} to folder {folder_id}")
         GLib.idle_add(send_toast, _("Failed to move {}").format(item.name), 2)
@@ -961,9 +1003,16 @@ def th_delete_folder(folder: Any, callback: Any = None) -> None:
     """Thread function to delete one of the user's playlist folders. What's in it
     is moved to the top level first, so no playlist goes with it."""
     try:
-        contents = folder_contents(folder.id)
-        if contents:
-            _move_to_folder(contents, "root")
+        # As TIDAL lists it, also what High Tide can't read: what's left in a deleted
+        # folder is gone from the collection
+        answers.ask_again()
+        contents = _playlist_listing(
+            "my-collection/playlists/folders",
+            folderId=folder.id,
+            order="DATE",
+            orderDirection="DESC",
+        )
+        _move_to_folder([item["trn"] for item in contents], "root")
         if not folder.remove():
             raise RuntimeError("remove failed")
     except Exception:
