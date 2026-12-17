@@ -41,6 +41,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 import tidalapi
 from tidalapi.album import Album
 from tidalapi.artist import Artist
+from tidalapi.exceptions import ObjectNotFound
 from tidalapi.mix import Mix, MixV2
 from tidalapi.playlist import Folder, Playlist, UserPlaylist
 from tidalapi.media import Track, Video
@@ -405,17 +406,18 @@ def get_track(track_id: str) -> Track:
     return cache.get_track(track_id)
 
 
-def get_playlist(playlist_id: str) -> Playlist:
+def get_playlist(playlist_id: str, fresh: bool = False) -> Playlist:
     """Get a playlist object by ID from the cache.
 
     Args:
         playlist_id: The TIDAL playlist ID
+        fresh: Ask TIDAL for it as it is now
 
     Returns:
         Playlist: The playlist object from TIDAL API
     """
     global cache
-    return cache.get_playlist(playlist_id)
+    return cache.get_playlist(playlist_id, fresh)
 
 
 def get_mix(mix_id: str) -> Mix:
@@ -758,6 +760,9 @@ def _parse_collection_item(item: dict) -> Any:
     if isinstance(creator, dict):
         for key in [k for k, v in creator.items() if v is None]:
             del creator[key]
+    # It also says whether a playlist is public in other words than the old one
+    if "publicPlaylist" not in data and data.get("sharingLevel"):
+        data["publicPlaylist"] = data["sharingLevel"] == "PUBLIC"
     return session.parse_playlist(data)
 
 
@@ -869,13 +874,32 @@ def th_create_folder(name: str) -> None:
     GLib.idle_add(_on_folders_changed)
 
 
-# Called on the main thread after folders or what's in them changed (open folder
-# pages load again)
+# Called on the main thread after playlists, folders or what's in them changed (open
+# lists of them load again)
 folder_listeners: List[Callable[[], None]] = []
+
+
+def reload_when_playlists_change(page: Any, get_title: Callable | None = None) -> None:
+    """Load a page listing playlists (a folder's, the Collection's Playlists) again
+    after one was made, renamed, moved or deleted, as long as it's open"""
+
+    def on_changed():
+        if page not in _navigation_pages():
+            folder_listeners.remove(on_changed)
+            return
+        if get_title is not None:
+            page.set_title(get_title())
+        page.load_again()
+
+    folder_listeners.append(on_changed)
 
 
 def _on_folders_changed() -> None:
     resort("playlists")
+    _tell_folder_listeners()
+
+
+def _tell_folder_listeners() -> None:
     for listener in list(folder_listeners):
         listener()
 
@@ -1820,6 +1844,22 @@ def _on_playlists_changed() -> None:
     answers.ask_again()
     get_playlists()
     GLib.idle_add(_update_collection_page)
+    GLib.idle_add(_tell_folder_listeners)
+
+
+def _playlist_pages(playlist_id: Any) -> list:
+    """The open pages of a playlist, also further back"""
+    return _pages_with_key(f"playlist-{playlist_id}")
+
+
+def _show_added_track(playlist_id: Any, track: Track) -> None:
+    for page in _playlist_pages(playlist_id):
+        page.on_track_added(track)
+
+
+def _show_changed_playlist(playlist: Playlist) -> None:
+    for page in _playlist_pages(playlist.id):
+        page._on_playlist_changed(playlist)
 
 
 def _update_collection_page() -> None:
@@ -1844,6 +1884,7 @@ def th_add_to_playlist(playlist: Playlist, track: Track) -> None:
         return
 
     if added:
+        GLib.idle_add(_show_added_track, playlist.id, track)
         GLib.idle_add(send_toast, _("Added to {}").format(playlist.name), 2)
     else:
         GLib.idle_add(send_toast, _("Already in {}").format(playlist.name), 2)
@@ -1985,6 +2026,7 @@ def th_edit_playlist(
         GLib.idle_add(send_toast, _("Failed to save the playlist"), 2)
         return
 
+    GLib.idle_add(_show_changed_playlist, fresh)
     if callback:
         GLib.idle_add(callback, fresh)
     _on_playlists_changed()
@@ -2016,8 +2058,10 @@ def th_set_playlist_public(
         GLib.idle_add(send_toast, _("{} is now public").format(fresh.name), 2)
     else:
         GLib.idle_add(send_toast, _("{} is now private").format(fresh.name), 2)
+    GLib.idle_add(_show_changed_playlist, fresh)
     if callback:
         GLib.idle_add(callback, fresh)
+    _on_playlists_changed()
 
 
 def ask_delete_playlist(playlist: Playlist) -> None:
@@ -2059,12 +2103,16 @@ def th_delete_playlist(playlist: Playlist) -> None:
     try:
         if not _get_fresh_user_playlist(playlist).delete():
             raise RuntimeError("delete failed")
+    except ObjectNotFound:
+        pass  # deleted in another app already: it goes from here too
     except Exception:
         logger.exception(f"Failed to delete playlist {playlist.id}")
         GLib.idle_add(send_toast, _("Failed to delete the playlist"), 2)
         return
 
     cache.playlists.pop(str(playlist.id), None)
+    if downloads is not None:
+        downloads.remove(playlist)
     GLib.idle_add(send_toast, _("Deleted {}").format(playlist.name), 2)
     GLib.idle_add(_close_playlist_pages, str(playlist.id))
     _on_playlists_changed()

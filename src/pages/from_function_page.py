@@ -188,7 +188,11 @@ class HTFromFunctionPage(Page):
             )
 
     def _on_sort_changed(self, *args) -> None:
-        # The function asks TIDAL for the chosen order: load the list again
+        # The function asks TIDAL for the chosen order
+        self.load_again()
+
+    def load_again(self) -> None:
+        """Load the list again from its start"""
         self.all_items = None
         self.items_before_search = []
         self.offset_before_search = 0

@@ -39,7 +39,8 @@ class HTPlaylistPage(TrackListPage):
     current_sort = 0
 
     def _load_async(self):
-        self.item = utils.get_playlist(self.id)
+        # As it is now: opened before, it may have been changed in another app since
+        self.item = utils.get_playlist(self.id, fresh=True)
         self.tracks = self.item.tracks(limit=50)
         self.original_tracks = self.tracks.copy()
 
@@ -97,6 +98,10 @@ class HTPlaylistPage(TrackListPage):
         )
 
     def _on_playlist_changed(self, playlist):
+        """The playlist was renamed, or made public or private, here or on a card"""
+        if not hasattr(self, "options"):
+            return  # still loading
         self.item = playlist
+        self.options.playlist = playlist
         self.set_title(playlist.name)
         self.title_label.set_label(playlist.name)

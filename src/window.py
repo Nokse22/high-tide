@@ -2567,14 +2567,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             page.builder.get_object("_header_bar").pack_end(button)
             button.set_menu_model(menu)
 
-            def on_folders_changed():
-                if page.get_root() is None:
-                    utils.folder_listeners.remove(on_folders_changed)
-                    return
-                page.set_title(folder.name or _("Folder"))
-                page._on_sort_changed()  # loads what's in it again
-
-            utils.folder_listeners.append(on_folders_changed)
+            utils.reload_when_playlists_change(page, lambda: folder.name or _("Folder"))
             return page.load()
 
         utils.push_page(f"folder-{folder.id}", make_page)

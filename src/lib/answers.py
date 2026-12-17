@@ -177,6 +177,9 @@ def _read(what: str, params: dict | None, url: str) -> requests.Response | None:
     response.status_code = 200
     response.encoding = "utf-8"
     response._content = text.encode()
+    # python-tidal reads a playlist's version from here, and can't go on without one.
+    # None known: TIDAL turns down a change to a playlist that isn't there as it was
+    response.headers["etag"] = ""
     response.url = url
     response.request = requests.Request("GET", url).prepare()
     return response

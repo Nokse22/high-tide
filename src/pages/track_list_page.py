@@ -23,6 +23,7 @@ from gettext import gettext as _
 from gettext import ngettext
 
 from gi.repository import Gio, GLib, Gtk, Pango
+from tidalapi.playlist import Playlist
 
 from ..lib import utils
 from .page import Page
@@ -60,7 +61,7 @@ class TrackListPage(Page):
     current_sort = 0
     auto_load = None
     loading_all = False
-    removed_while_loading = False
+    changed_while_loading = False
 
     def _setup_ui(
         self, builder, title, subtitle, tracks, reload_function=None, hide_share=False
@@ -149,6 +150,15 @@ class TrackListPage(Page):
 
         self._setup_search(builder)
 
+    def _whole_length(self) -> int:
+        """How long the whole list is. A playlist's videos are in its list too, but
+        TIDAL doesn't count them as tracks"""
+        item = getattr(self, "item", None)
+        length = getattr(item, "num_tracks", None) or 0
+        if isinstance(item, Playlist):
+            length += max(0, item.num_videos or 0)
+        return length
+
     def _show_count(self) -> None:
         self.count_label.set_label(
             ngettext("{} track ({})", "{} tracks ({})", self.shown_count).format(
@@ -172,10 +182,33 @@ class TrackListPage(Page):
         if getattr(item, "num_tracks", None):
             item.num_tracks -= 1
         if self.loading_all:
-            self.removed_while_loading = True
+            self.changed_while_loading = True
         self.shown_count = max(0, self.shown_count - 1)
         self.shown_duration = max(0, self.shown_duration - (track.duration or 0))
         self._show_count()
+
+    def on_track_added(self, track) -> None:
+        """A song was added at the end of the playlist (one of the user's own): it
+        shows here too"""
+        if self.auto_load is None:
+            return  # still loading
+        total = self._whole_length()
+        all_loaded = self._all_loaded()
+        self.item.num_tracks = (self.item.num_tracks or 0) + 1
+        self.shown_count += 1
+        self.shown_duration += track.duration or 0
+        self._show_count()
+        if all_loaded:
+            self.original_tracks.append(track)
+        if self.loading_all:
+            # What arrives was asked for without it: fetched again
+            self.changed_while_loading = True
+        elif self.search_query or self.current_sort:
+            if self.search_query:
+                self._load_all_tracks()
+            self._show_tracks()
+        elif self.auto_load.offset >= total and not self.auto_load.is_loading:
+            self.auto_load.append_item(track)
 
     def _setup_download_status(self, builder) -> None:
         """The download icon with "3 of 10" while downloading (short: the header
@@ -289,7 +322,7 @@ class TrackListPage(Page):
         """Fetch the songs not loaded yet (pages load 50 at first), so a search
         covers the whole album or playlist"""
         item = getattr(self, "item", None)
-        total = getattr(item, "num_tracks", None) or 0
+        total = self._whole_length()
         if self.loading_all or not hasattr(item, "tracks"):
             return
         if len(self.original_tracks) >= total:
@@ -310,10 +343,11 @@ class TrackListPage(Page):
 
         def done(tracks):
             self.loading_all = False
-            if self.removed_while_loading:
+            if self.changed_while_loading:
                 # A song was removed meanwhile: these may still hold it, or miss
-                # the one after it. Fetched again from what is listed now
-                self.removed_while_loading = False
+                # the one after it. Or one was added. Fetched again from what is
+                # listed now
+                self.changed_while_loading = False
                 self._load_all_tracks()
                 return False
             self.original_tracks = tracks
@@ -424,7 +458,7 @@ class TrackListPage(Page):
         item = getattr(self, "item", None)
         if not hasattr(item, "tracks"):
             return True
-        return len(self.original_tracks) >= (getattr(item, "num_tracks", None) or 0)
+        return len(self.original_tracks) >= self._whole_length()
 
     def _load_recently_added(self, generation) -> None:
         try:
@@ -442,10 +476,10 @@ class TrackListPage(Page):
         self.auto_load.set_items(list(reversed(valid_tracks)))
 
     def load_new_recently_added(self, limit, offset):
-        num_tracks = self.item.num_tracks or len(self.original_tracks)
-        reversed_offset = max(0, num_tracks - offset - limit)
+        length = self._whole_length() or len(self.original_tracks)
+        reversed_offset = max(0, length - offset - limit)
         # The last ones asked for are fewer: the start of the list
-        reversed_limit = min(limit, num_tracks - offset)
+        reversed_limit = min(limit, length - offset)
         if reversed_limit <= 0:
             return []
         return list(

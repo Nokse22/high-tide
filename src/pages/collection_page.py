@@ -258,14 +258,16 @@ class HTCollectionPage(Page):
             return  # not loaded yet, it shows the new items when it loads
 
         def shown_as(items):
-            # What the cards show, so a renamed playlist or folder, or a folder
-            # with more or fewer playlists, is shown again too
+            # What the cards and their menus show, so a renamed playlist or folder,
+            # or a folder with more or fewer playlists, is shown again too
             return [
                 (
                     getattr(item, "id", None),
                     getattr(item, "name", None),
                     getattr(item, "title", None),
                     getattr(item, "total_number_of_items", None),
+                    getattr(item, "description", None),
+                    getattr(item, "public", None),
                 )
                 for item in items
             ]
