@@ -81,16 +81,17 @@ class HTCache:
         self.tracks[track_id] = track
         return track
 
-    def get_playlist(self, playlist_id: str) -> Playlist:
+    def get_playlist(self, playlist_id: str, fresh: bool = False) -> Playlist:
         """Get a playlist from cache or fetch from TIDAL API if not cached.
 
         Args:
             playlist_id (str): The TIDAL playlist ID
+            fresh (bool): Ask TIDAL for it as it is now
 
         Returns:
             Playlist: The playlist object from TIDAL API
         """
-        if playlist_id in self.playlists:
+        if playlist_id in self.playlists and not fresh:
             return self.playlists[playlist_id]
         playlist = Playlist(self.session, playlist_id)
         self.playlists[playlist_id] = playlist

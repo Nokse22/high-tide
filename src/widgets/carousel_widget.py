@@ -222,6 +222,8 @@ class HTCarouselWidget(Gtk.Box, IDisconnectable):
             page.enable_search(*self.more_search)
         if self.more_sort is not None:
             page.enable_sort(self.more_sort)
+        if self.more_sort == "playlists":
+            utils.reload_when_playlists_change(page)
 
         page.load()
         utils.navigation_view.push(page)

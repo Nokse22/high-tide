@@ -235,6 +235,24 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
 
         GLib.idle_add(_add)
 
+    def append_item(self, item) -> None:
+        """Add an item at the end of a list that is loaded to its end"""
+        self.offset += 1
+        new_items = utils.filter_ai_items([item])
+        if not new_items:
+            return
+        waiting = self.items_n != len(self.items)
+        self.items.extend(new_items)
+        if waiting:
+            return  # set_items() adds its rows in a moment, with this one
+        if self.type is None:
+            self.type = utils.get_type(item)
+        if self.type == "track":
+            self._add_tracks(new_items)
+        else:
+            self._add_cards(new_items)
+        self.items_n += 1
+
     def _on_load_failed(self, generation):
         if generation == self.generation:
             self.spinner.set_visible(False)
