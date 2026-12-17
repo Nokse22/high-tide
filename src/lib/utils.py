@@ -736,10 +736,28 @@ def sort_order(kind: str) -> tuple:
     return order, direction
 
 
+def _fetch_all(fetch: Callable, page_size: int) -> list:
+    """Everything in one of TIDAL's lists, asked for page_size at a time"""
+    items = {}
+    offset = 0
+    while True:
+        page = fetch(limit=page_size, offset=offset)
+        offset += len(page)
+        # By id: what was liked or unliked meanwhile moves the rest along
+        items.update((item.id, item) for item in page if item.id not in items)
+        # TIDAL may give fewer than asked for, but not fewer than 50 before the end
+        if len(page) < min(page_size, 50):
+            return list(items.values())
+
+
 def sorted_fetch(kind: str, fetch: Callable) -> Callable:
-    """fetch (a python-tidal favorites call) asking for the chosen order"""
+    """fetch (a python-tidal favorites call) asking for the chosen order. Without a
+    limit it gets all of them: python-tidal alone gives the first 50."""
 
     def fetch_sorted(*args, **kwargs):
+        if "limit" not in kwargs:
+            # The most TIDAL takes: more than 50 mixes is an error
+            return _fetch_all(fetch_sorted, 50 if kind == "mixes" else 1000)
         order, direction = sort_order(kind)
         # python-tidal only reads .value from its order enums, and they don't
         # have every order TIDAL takes (e.g. RELEASE_DATE)
