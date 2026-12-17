@@ -22,6 +22,7 @@ from gi.repository import Gdk, GLib, GObject, Graphene, Gtk
 
 from ..lib import utils
 from ..widgets.generic_track_widget import HTGenericTrackWidget
+from ..widgets.rows_in_view import RowsInView
 
 
 # Seconds after scrolling the queue by hand before it follows the playing song again
@@ -60,6 +61,9 @@ class HTQueueWidget(Gtk.Box):
         # When the list was last scrolled by hand, see follow_playing
         self.scrolled_by_hand_at = 0.0
         self._watch_hand_scrolling()
+        self.played_in_view = RowsInView(self.played_songs_list)
+        self.queued_in_view = RowsInView(self.queued_songs_list)
+        self.next_in_view = RowsInView(self.next_songs_list)
 
     @Gtk.Template.Callback("on_played_song_activated")
     def _on_played_song_activated(self, list_box, row) -> None:
@@ -385,6 +389,7 @@ class HTQueueWidget(Gtk.Box):
                 listing.never_mark_playing()
                 listing.set_name(str(index))
                 self.played_songs_list.append(listing)
+            self.played_in_view.refresh()
         else:
             self.played_songs_box.set_visible(False)
 
@@ -416,6 +421,7 @@ class HTQueueWidget(Gtk.Box):
                 listing.add_remove_button(self._remove_queued)
                 self._make_draggable(listing)
                 self.queued_songs_list.append(listing)
+            self.queued_in_view.refresh()
         else:
             self.queued_songs_box.set_visible(False)
 
@@ -434,5 +440,6 @@ class HTQueueWidget(Gtk.Box):
                 listing.add_remove_button(self._remove_next)
                 self._make_draggable(listing)
                 self.next_songs_list.append(listing)
+            self.next_in_view.refresh()
         else:
             self.next_songs_box.set_visible(False)

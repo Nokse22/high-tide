@@ -34,11 +34,16 @@ class HTBreakpointBin(Adw.BreakpointBin):
 
     __gtype_name__ = "HTBreakpointBin"
 
+    # While the child is hidden: returns the bin to be as big as
+    size_like = None
+
     def do_get_request_mode(self):
         return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
 
     def do_measure(self, orientation, for_size):
         child = self.get_child()
+        if child is not None and not child.get_visible() and self.size_like:
+            child = self.size_like().get_child()
 
         if child is None:
             return 0, 0, -1, -1

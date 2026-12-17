@@ -27,6 +27,7 @@ from ..disconnectable_iface import IDisconnectable
 from ..lib import utils
 from .card_widget import HTCardWidget
 from .generic_track_widget import HTGenericTrackWidget
+from .rows_in_view import RowsInView
 
 import logging
 
@@ -53,6 +54,7 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         self.type = None
 
         self.parent = None
+        self.rows_in_view = None
 
         self.is_loading = False
 
@@ -88,6 +90,11 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         # Returns whether to head each volume of an album with "Volume N", as
         # TIDAL does (#213): set by album pages with more than one volume
         self.show_volumes = None
+
+    def disconnect_all(self, *args) -> None:
+        if self.rows_in_view is not None:
+            self.rows_in_view.disconnect_all()
+        super().disconnect_all()
 
     def reset(self):
         """Reset the widget so it can be reused with new data"""
@@ -280,6 +287,7 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
             self.parent = Gtk.ListBox(css_classes=["tracks-list-box", "playable-tracks"])
             self.parent.set_header_func(self._volume_header)
             self.content.set_child(self.parent)
+            self.rows_in_view = RowsInView(self.parent)
             self.signals.append(
                 (
                     self.parent,
@@ -299,6 +307,7 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
                     lambda row=listing: self._place_of(row),
                 )
             self.parent.append(listing)
+        self.rows_in_view.refresh()
 
     def _volume_header(self, row, before) -> None:
         """A "Volume N" heading above the first song of each volume"""

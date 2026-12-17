@@ -146,6 +146,32 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
             target=utils.add_image, args=(self.image, self.track.album)
         ).start()
 
+    def set_live(self, live: bool, like=None) -> None:
+        """Show or hide what's in the row, see RowsInView. The row stays as high as
+        it was.
+
+        Args:
+            live: Whether the content is shown
+            like: Returns a live row, to be as high as while the content is hidden
+        """
+        if live == self.is_live():
+            return
+        bin = self.get_child()
+        bin.size_like = None if live else lambda: like().get_child()
+        bin.get_child().set_visible(live)
+
+    def is_live(self) -> bool:
+        return self.get_child().get_child().get_visible()
+
+    def is_in_use(self) -> bool:
+        """The row holds the focus (one of its buttons, its open menu) or is being
+        dragged: hiding its content would take that away"""
+        root = self.get_root()
+        focus = root.get_focus() if root else None
+        return self.has_css_class("drag-source") or (
+            focus is not None and focus.is_ancestor(self)
+        )
+
     def _on_menu_requested(self, gesture, *args) -> None:
         gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         x, y = args[-2], args[-1]
