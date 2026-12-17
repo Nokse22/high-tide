@@ -23,6 +23,7 @@ import threading
 from gettext import gettext as _
 from typing import Any, Callable, List
 
+import requests
 from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from .lib import tidal_compat, utils
@@ -37,6 +38,13 @@ OUTPUT_RATES = [0, 44100, 48000, 88200, 96000, 176400, 192000]
 SAMPLE_RATE_HELP_URL = (
     "https://github.com/Nokse22/high-tide#my-dac-doesnt-run-at-the-songs-sample-rate"
 )
+
+
+def _connection_error(service: str, error: Exception) -> str:
+    """What to show when connecting to service failed"""
+    if isinstance(error.__cause__, requests.RequestException):
+        return _("{} can't be reached").format(service)
+    return str(error)
 
 
 class HighTideApplication(Adw.Application):
@@ -560,7 +568,8 @@ class HighTideApplication(Adw.Application):
         try:
             auth_url = self.win.lastfm_client.begin_authentication()
         except Exception as exc:
-            GLib.idle_add(self.on_lastfm_authentication_failed, str(exc))
+            message = _connection_error("Last.fm", exc)
+            GLib.idle_add(self.on_lastfm_authentication_failed, message)
             return
         GLib.idle_add(self.on_lastfm_authorization_ready, auth_url)
 
@@ -573,7 +582,8 @@ class HighTideApplication(Adw.Application):
         try:
             self.win.lastfm_client.finish_authentication()
         except Exception as exc:
-            GLib.idle_add(self.on_lastfm_authentication_failed, str(exc))
+            message = _connection_error("Last.fm", exc)
+            GLib.idle_add(self.on_lastfm_authentication_failed, message)
             return
         GLib.idle_add(self.on_lastfm_authentication_finished)
 
@@ -619,7 +629,8 @@ class HighTideApplication(Adw.Application):
             try:
                 self.win.listenbrainz_client.connect(token)
             except Exception as exc:
-                GLib.idle_add(self.on_listenbrainz_connect_failed, str(exc))
+                message = _connection_error("ListenBrainz", exc)
+                GLib.idle_add(self.on_listenbrainz_connect_failed, message)
                 return
             GLib.idle_add(self.on_listenbrainz_connected)
 
