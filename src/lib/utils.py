@@ -1152,6 +1152,8 @@ def is_favourited(item: Any) -> bool:
             if fav.id == item.id:
                 return True
     elif isinstance(item, Playlist):
+        if is_own_playlist(item):
+            return True  # always in the collection, as long as it exists
         for fav in favourite_playlists:
             if fav.id == item.id:
                 return True
@@ -1729,6 +1731,11 @@ def on_in_to_my_collection_button_clicked(btn: Any, item: Any) -> None:
         btn: The favorite button that was clicked
         item: The TIDAL item to add or remove from favorites
     """
+    if is_own_playlist(item):
+        # One of the user's own playlists out of the collection is gone for good:
+        # TIDAL deletes it
+        ask_delete_playlist(item)
+        return
     if btn.get_icon_name() == "heart-outline-thick-symbolic":
         threading.Thread(target=th_add_to_my_collection, args=(btn, item)).start()
     else:
@@ -1935,12 +1942,41 @@ def th_set_playlist_public(
         GLib.idle_add(callback, fresh)
 
 
-def th_delete_playlist(playlist: Playlist, callback: Any = None) -> None:
-    """Thread function to delete one of the user's playlists.
+def ask_delete_playlist(playlist: Playlist) -> None:
+    """Ask whether to delete one of the user's playlists, and delete it on a yes"""
+    dialog = Adw.AlertDialog(
+        heading=_("Delete {}?").format(playlist.name),
+        body=_("The playlist will be deleted from your TIDAL account."),
+    )
+    dialog.add_response("cancel", _("Cancel"))
+    dialog.add_response("delete", _("Delete"))
+    dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+    dialog.set_default_response("cancel")
+    dialog.set_close_response("cancel")
+
+    def on_response(_dialog, response):
+        if response == "delete":
+            threading.Thread(target=th_delete_playlist, args=(playlist,)).start()
+
+    dialog.connect("response", on_response)
+    dialog.present(navigation_view.get_root())
+
+
+def _close_playlist_pages(playlist_id: str) -> None:
+    """Close the page of a playlist that was deleted, also one further back"""
+    for page in _pages_with_key(f"playlist-{playlist_id}"):
+        if navigation_view.get_visible_page() is page:
+            navigation_view.pop()
+        else:
+            navigation_view.replace([p for p in _navigation_pages() if p is not page])
+            page.disconnect_all()
+
+
+def th_delete_playlist(playlist: Playlist) -> None:
+    """Thread function to delete one of the user's playlists, and close its page.
 
     Args:
         playlist: The playlist to delete
-        callback: Called on the main thread after the playlist is deleted
     """
     try:
         if not _get_fresh_user_playlist(playlist).delete():
@@ -1952,8 +1988,7 @@ def th_delete_playlist(playlist: Playlist, callback: Any = None) -> None:
 
     cache.playlists.pop(str(playlist.id), None)
     GLib.idle_add(send_toast, _("Deleted {}").format(playlist.name), 2)
-    if callback:
-        GLib.idle_add(callback)
+    GLib.idle_add(_close_playlist_pages, str(playlist.id))
     _on_playlists_changed()
 
 
