@@ -1045,6 +1045,17 @@ def th_delete_folder(folder: Any, callback: Any = None) -> None:
     GLib.idle_add(_on_folders_changed)
 
 
+def _when_answered(dialog: Adw.AlertDialog, on_response: Callable) -> None:
+    """Call on_response(response) with the dialog's answer, only once: its buttons can
+    still be clicked while it closes"""
+
+    def answered(_dialog, response):
+        dialog.disconnect(handler)
+        on_response(response)
+
+    handler = dialog.connect("response", answered)
+
+
 def ask_folder_name(heading: str, response_label: str, name: str, on_name: Callable) -> None:
     """Ask for a folder name; on_name(name) is called with it"""
     entry = Gtk.Entry(
@@ -1067,12 +1078,12 @@ def ask_folder_name(heading: str, response_label: str, name: str, on_name: Calla
     entry.connect("changed", update)
     update()
 
-    def on_response(_dialog, response):
+    def on_response(response):
         text = entry.get_text().strip()
         if response == "ok" and text:
             on_name(text)
 
-    dialog.connect("response", on_response)
+    _when_answered(dialog, on_response)
     dialog.present(navigation_view.get_root())
 
 
@@ -1101,13 +1112,13 @@ def folder_menu(folder: Any, on_deleted: Callable | None = None) -> tuple:
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_close_response("cancel")
 
-        def on_response(_dialog, response):
+        def on_response(response):
             if response == "delete":
                 threading.Thread(
                     target=th_delete_folder, args=(folder, on_deleted), daemon=True
                 ).start()
 
-        dialog.connect("response", on_response)
+        _when_answered(dialog, on_response)
         dialog.present(navigation_view.get_root())
 
     for name, callback in (
@@ -2157,11 +2168,11 @@ def ask_delete_playlist(playlist: Playlist) -> None:
     dialog.set_default_response("cancel")
     dialog.set_close_response("cancel")
 
-    def on_response(_dialog, response):
+    def on_response(response):
         if response == "delete":
             threading.Thread(target=th_delete_playlist, args=(playlist,)).start()
 
-    dialog.connect("response", on_response)
+    _when_answered(dialog, on_response)
     dialog.present(navigation_view.get_root())
 
 
