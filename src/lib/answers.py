@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 # is logged in (see keep_login), and nothing about streams.
 KEPT = re.compile(
     r"v1/users/\d+(/(favorites/\w+|playlists|blocks/\w+))?$"
-    r"|v2/(my-collection/playlists/folders|favorites/mixes)$"
+    r"|v2/(my-collection/playlists/folders(/flattened)?|favorites/mixes)$"
     r"|v1/(albums/\d+|playlists/[\w-]+)(/[\w/]+)?$"
     r"|v1/tracks/\d+(/(lyrics|credits))?$"
 )
@@ -67,6 +67,13 @@ def unreachable() -> bool:
     really did counts, not what the system says about the network: taken wrongly
     for offline, High Tide would show old answers for good."""
     return time.monotonic() < _unreachable_until
+
+
+def ask_again() -> None:
+    """Ask TIDAL itself the next question, also if it couldn't be reached a moment
+    ago: something is about to change there or just did, so kept answers are old"""
+    global _unreachable_until
+    _unreachable_until = 0.0
 
 
 def install(session: Any, folder: Path) -> None:
