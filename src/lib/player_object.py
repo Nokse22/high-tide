@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from enum import IntEnum
 from gettext import gettext as _
 from pathlib import Path
-from typing import Any, List, Tuple, Union
+from typing import Any, Callable, List, Tuple, Union
 
 import gi
 
@@ -52,6 +52,10 @@ HISTORY_LIMIT = 100
 # Songs in a row that may fail to load before the music stops trying the next one
 # (without a network, every song of the list would be tried and skipped)
 MAX_FAILED_LOADS = 3
+# A list started from the songs loaded so far: the rest is asked for this many
+# songs at a time, up to this many
+REST_PAGE = 100
+MAX_REST = 10000
 
 # Seconds of audio a cached track can lack. Audio frames are under 0.1 s and MPD
 # segments about 4 s, and track durations are rounded to whole seconds.
@@ -322,6 +326,8 @@ class PlayerObject(GObject.GObject):
         # counts the lists started (play_this); a list whose songs arrive from
         # TIDAL after another one was started is dropped (fetch_and_play)
         self.list_request = 0
+        # the list_request whose remaining songs are still being loaded
+        self._rest_request: int | None = None
 
         # for not caching on metered networks
         self.monitor = Gio.NetworkMonitor.get_default()
@@ -2183,6 +2189,7 @@ class PlayerObject(GObject.GObject):
             or self._repeat_type != RepeatType.NONE
             or self.queue
             or self.tracks_to_play  # the list played from (the shuffled one too)
+            or self._rest_request == self.list_request  # more songs are coming
             or self._autoplay_loading_for == track.id
         ):
             return
@@ -2538,6 +2545,36 @@ class PlayerObject(GObject.GObject):
         self.emit("next-songs-changed")
         self._on_upcoming_changed()
 
+    def load_rest_of_list(self, function: Callable, start: int) -> None:
+        """Line up the songs of the list just started that aren't loaded yet, once
+        TIDAL gives them. The music starts meanwhile.
+
+        Args:
+            function: gives the list's songs, with limit and offset arguments
+            start: how many of them are loaded already
+        """
+        request = self._rest_request = self.list_request
+
+        def fetch():
+            rest = []
+            last = None
+            try:
+                while len(rest) < MAX_REST and request == self.list_request:
+                    page = function(limit=REST_PAGE, offset=start + len(rest))
+                    ids = [getattr(item, "id", None) for item in page or []]
+                    # The same songs again: not a list that loads in parts
+                    if not ids or ids == last:
+                        break
+                    last = ids
+                    rest.extend(page)
+            except TypeError:
+                pass  # not a list that loads in parts
+            except Exception:
+                logger.exception("Couldn't get the rest of the list to play")
+            GLib.idle_add(self.add_rest_of_list, rest, request)
+
+        threading.Thread(target=fetch, daemon=True).start()
+
     def add_rest_of_list(self, tracks: List[Track], request: int) -> None:
         """Add the songs of the list being played that weren't loaded yet when
         one of its songs was clicked (a long playlist shows its first songs and
@@ -2548,8 +2585,13 @@ class PlayerObject(GObject.GObject):
             request: list_request right after the list was started: dropped if
                 something else was started since
         """
+        if request != self.list_request:
+            return
+        self._rest_request = None
         tracks = utils.filter_ai_items(tracks)
-        if request != self.list_request or not tracks:
+        if not tracks:
+            # The song playing may be the last one after all
+            self._autoplay_if_ending()
             return
         self.id_list.extend(track.id for track in tracks)
         self._tracks_to_play.extend(tracks)

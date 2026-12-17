@@ -35,11 +35,6 @@ logger = logging.getLogger(__name__)
 # How many pages of hidden AI tracks to skip over before giving up
 MAX_EMPTY_PAGES = 20
 
-# A song clicked in a list that isn't loaded to its end: the rest is asked for
-# this many songs at a time, up to this many
-REST_PAGE = 100
-MAX_REST = 10000
-
 
 @Gtk.Template(
     resource_path="/io/github/nokse22/high-tide/ui/widgets/auto_load_widget.ui"
@@ -343,28 +338,5 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
     def _on_tracks_row_selected(self, list_box, row):
         player = utils.player_object
         player.play_this(self.items, row.index, source=self.source)
-        if self.function is None or self.complete:
-            return
-        # The songs not loaded here yet are lined up too, once TIDAL gives them:
-        # the clicked song starts meanwhile
-        function, start, request = self.function, self.offset, player.list_request
-
-        def fetch():
-            rest = []
-            last = None
-            try:
-                while len(rest) < MAX_REST and request == player.list_request:
-                    page = function(limit=REST_PAGE, offset=start + len(rest))
-                    ids = [getattr(item, "id", None) for item in page or []]
-                    # The same songs again: not a list that loads in parts
-                    if not ids or ids == last:
-                        break
-                    last = ids
-                    rest.extend(page)
-            except TypeError:
-                pass  # not a list that loads in parts
-            except Exception:
-                logger.exception("Couldn't get the rest of the list to play")
-            GLib.idle_add(player.add_rest_of_list, rest, request)
-
-        threading.Thread(target=fetch, daemon=True).start()
+        if self.function is not None and not self.complete:
+            player.load_rest_of_list(self.function, self.offset)
