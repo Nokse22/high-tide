@@ -308,7 +308,13 @@ class HTArtistPage(Page):
             button.remove_css_class("error")
 
     def on_play_button_clicked(self, btn) -> None:
-        utils.player_object.play_this(self.top_tracks, 0, source=self.artist)
+        player = utils.player_object
+        if not any(t.available for t in utils.filter_ai_items(self.top_tracks)):
+            player.fetch_and_play(self.artist)
+            return
+        # The songs shown start at once, all the others are lined up after them
+        player.play_this(self.top_tracks, 0, source=self.artist)
+        player.load_rest_of_list(self.artist.get_top_tracks, len(self.top_tracks))
 
     def on_shuffle_button_clicked(self, btn) -> None:
-        utils.player_object.shuffle_this(self.top_tracks, source=self.artist)
+        utils.player_object.fetch_and_play(self.artist, shuffle=True)

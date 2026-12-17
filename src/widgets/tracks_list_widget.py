@@ -68,6 +68,8 @@ class HTTracksListWidget(Gtk.Box, IDisconnectable):
         )
 
         self.tracks: List[Track] = []
+        # Songs loaded so far, including the AI-generated ones left out
+        self.offset = 0
         # What the tracks belong to (e.g. the artist), see play_this
         self.source = None
 
@@ -86,6 +88,7 @@ class HTTracksListWidget(Gtk.Box, IDisconnectable):
         self.more_button.set_visible(True)
 
     def set_tracks_list(self, tracks_list: List[Track]) -> None:
+        self.offset = len(tracks_list)
         self.tracks = utils.filter_ai_items(tracks_list)
 
         self._add_tracks()
@@ -110,3 +113,6 @@ class HTTracksListWidget(Gtk.Box, IDisconnectable):
         index = int(row.get_name())
 
         utils.player_object.play_this(self.tracks, index, source=self.source)
+        if self.get_function is not None:
+            # The whole list, not only the songs shown here
+            utils.player_object.load_rest_of_list(self.get_function, self.offset)

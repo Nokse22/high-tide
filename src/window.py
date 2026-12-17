@@ -845,7 +845,7 @@ class HighTideWindow(Adw.ApplicationWindow):
                 tracks = source.tracks()
             elif thing_type == "artist":
                 source = self.session.artist(thing_id)
-                tracks = source.get_top_tracks(limit=50)
+                tracks = source.get_top_tracks()
             elif thing_type == "my-tracks":
                 source = utils.MY_TRACKS
                 utils.favourites_loaded.wait(15)
