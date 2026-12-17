@@ -69,6 +69,9 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         self.playlist = None
         # Called with a track removed from the playlist, after its row is gone
         self.on_track_removed = None
+        # How the list is ordered: as the playlist is ("playlist"), the other way
+        # round ("reversed"), or something else, as a sort or a search (None)
+        self.playlist_order = "playlist"
 
         # What the tracks belong to (album, playlist, mix), see play_this
         self.source = None
@@ -273,7 +276,9 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
             listing.index = index + self.items_n
             if self.playlist is not None:
                 listing.set_playlist(
-                    self.playlist, lambda row=listing: self._remove_track_row(row)
+                    self.playlist,
+                    lambda row=listing: self._remove_track_row(row),
+                    lambda row=listing: self._place_of(row),
                 )
             self.parent.append(listing)
 
@@ -305,25 +310,46 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
         """
         self.playlist = playlist
 
+    def _place_of(self, row) -> tuple:
+        """Where a row's track is in the playlist: its position, if the list is in
+        the playlist's order, and which copy of the track it is (0 for the first,
+        -1 for the last)"""
+        copy = sum(t.id == row.track.id for t in self.items[: row.index])
+        if self.playlist_order == "reversed":
+            copy = -1 - copy
+        return (row.index if self.playlist_order == "playlist" else None), copy
+
     def _remove_track_row(self, row) -> None:
+        track = row.track
         index = row.index
-        del self.items[index]
-        self.items_n -= 1
-        # The list the next items come from is one shorter too
-        self.offset = max(0, self.offset - 1)
-        self.parent.remove(row)
-        row.disconnect_all()
-        if row in self.disconnectables:
+        if row not in self.disconnectables:
+            # Sorted or searched meanwhile: the track has another row now, or none
+            places = [i for i, t in enumerate(self.items) if t is track] or [
+                i for i, t in enumerate(self.items) if t.id == track.id
+            ]
+            index = places[0] if places else None
+            row = None
+            if places and self.parent is not None:
+                row = self.parent.get_row_at_index(index)
+
+        if index is not None:
+            del self.items[index]
+            # The list the next items come from is one shorter too
+            self.offset = max(0, self.offset - 1)
+        if row is not None:
+            self.items_n -= 1
+            self.parent.remove(row)
+            row.disconnect_all()
             self.disconnectables.remove(row)
 
-        child = self.parent.get_first_child()
-        while child:
-            if child.index > index:
-                child.index -= 1
-            child = child.get_next_sibling()
+            child = self.parent.get_first_child()
+            while child:
+                if child.index > index:
+                    child.index -= 1
+                child = child.get_next_sibling()
 
         if self.on_track_removed is not None:
-            self.on_track_removed(row.track)
+            self.on_track_removed(track)
 
     def _add_cards(self, new_items):
         if self.parent is None:

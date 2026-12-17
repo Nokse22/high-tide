@@ -333,6 +333,9 @@ class TrackListPage(Page):
             return
         valid_tracks = [t for t in self.original_tracks if t is not None]
         ordered = self._sorted(self.current_sort, valid_tracks)
+        self.auto_load.playlist_order = (
+            "reversed" if self.current_sort == RECENTLY_ADDED else None
+        )
         self.auto_load.set_function(None)
         self.auto_load.set_items(
             [t for t in ordered if utils.matches_search(t, self.search_query)]
@@ -356,6 +359,9 @@ class TrackListPage(Page):
         selected = self.current_sort
         valid_tracks = [t for t in self.original_tracks if t is not None]
         sorted_tracks = self._sorted(selected, valid_tracks)
+        self.auto_load.playlist_order = {0: "playlist", RECENTLY_ADDED: "reversed"}.get(
+            selected
+        )
 
         if selected == 0 and hasattr(self.item, "tracks"):
             # After a search loaded all songs: show the first ones again and load the

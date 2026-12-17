@@ -69,6 +69,13 @@ def unreachable() -> bool:
     return time.monotonic() < _unreachable_until
 
 
+def ask_again() -> None:
+    """Ask TIDAL itself the next question, also if it couldn't be reached a moment
+    ago: something is about to change there or just did, so kept answers are old"""
+    global _unreachable_until
+    _unreachable_until = 0.0
+
+
 def install(session: Any, folder: Path) -> None:
     """Keep the answers session gets from TIDAL in folder, and use them when
     TIDAL can't be reached"""

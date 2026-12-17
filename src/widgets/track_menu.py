@@ -50,6 +50,8 @@ class TrackMenu:
         self.signals = signals
         self.playlist = None
         self.on_removed_from_playlist: Callable | None = None
+        self.place_of: Callable | None = None
+        self._removing = False
         self.built = False
         self.block_section = None
 
@@ -91,16 +93,20 @@ class TrackMenu:
             )
         self.prepare()
 
-    def set_playlist(self, playlist, on_removed=None) -> None:
+    def set_playlist(self, playlist, on_removed=None, place_of=None) -> None:
         """Show a "Remove from this playlist" option for one of the user's
         playlists.
 
         Args:
             playlist: The playlist the track is shown in
             on_removed: Called after the track is removed from the playlist
+            place_of: Returns where the track is in the playlist: its position, or
+                None when that isn't known, and which copy of the track it is (see
+                utils.th_remove_from_playlist)
         """
         self.playlist = playlist
         self.on_removed_from_playlist = on_removed
+        self.place_of = place_of
 
     def popup(self, x: float | None = None, y: float | None = None) -> None:
         """Show the menu on owner, pointing at x, y if given"""
@@ -347,15 +353,24 @@ class TrackMenu:
         utils.new_playlist(self.track)
 
     def _remove_from_playlist(self, *args) -> None:
-        threading.Thread(
-            target=utils.th_remove_from_playlist,
-            args=(
-                self.playlist,
-                self.track,
-                getattr(self.owner, "index", 0),
-                self.on_removed_from_playlist,
-            ),
-        ).start()
+        if self._removing:
+            return  # chosen again while TIDAL is slow: another copy would go too
+        self._removing = True
+        index, copy = self.place_of() if self.place_of else (None, 0)
+
+        def remove():
+            try:
+                utils.th_remove_from_playlist(
+                    self.playlist,
+                    self.track,
+                    index,
+                    self.on_removed_from_playlist,
+                    copy=copy,
+                )
+            finally:
+                self._removing = False
+
+        threading.Thread(target=remove).start()
 
     def _copy_share_url(self, *args) -> None:
         utils.share_this(self.track)
