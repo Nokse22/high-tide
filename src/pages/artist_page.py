@@ -27,6 +27,7 @@ from gi.repository import GLib, Gtk
 from tidalapi.album import Album
 from tidalapi.artist import Artist
 from tidalapi.media import Track
+from tidalapi.page import ItemList
 from tidalapi.playlist import Playlist
 
 from ..lib import utils
@@ -130,26 +131,49 @@ class HTArtistPage(Page):
 
     @staticmethod
     def _full_row(category, items):
-        """The whole row for "See all", loaded once when first asked for"""
+        """The whole row for "See all". TIDAL gives 50 at a time, so it's loaded as
+        far as it's asked for"""
+        more = getattr(category, "_more", None)
+        where = {"deviceType": "BROWSER", "locale": utils.session.locale}
+        module = {}
         cache = []
+        loaded = 0
+
+        def load_next():
+            """Load the next 50, False when there are no more"""
+            nonlocal loaded
+            request = utils.session.request.request
+            if not module:
+                page = request("GET", more.api_path, params=where).json()
+                modules = [m for row in page["rows"] for m in row["modules"]]
+                module.update(next(m for m in modules if m.get("pagedList")))
+            elif loaded >= module["pagedList"].get("totalNumberOfItems", 0):
+                return False
+            else:
+                module["pagedList"] = {
+                    **module["pagedList"],
+                    **request(
+                        "GET",
+                        module["pagedList"]["dataApiPath"],
+                        params={**where, "limit": 50, "offset": loaded},
+                    ).json(),
+                }
+            page_items = module["pagedList"]["items"]
+            parsed = ItemList(utils.session).parse(module).items
+            loaded += len(page_items)
+            cache.extend(i for i in parsed if i is not None)
+            return bool(page_items)
 
         def full(limit=None, offset=0):
-            if not cache:
-                try:
-                    more = category.show_more()
-                    cache.extend(
-                        i
-                        for c in more.categories
-                        for i in getattr(c, "items", None) or []
-                        if i is not None
-                    )
-                except Exception as e:
-                    logger.warning(f"Failed to load the whole row {category.title}: {e}")
-                if not cache:
-                    cache.extend(items)
-            if limit is None:
-                return cache[offset:]
-            return cache[offset : offset + limit]
+            end = None if limit is None else offset + limit
+            try:
+                while more and (end is None or len(cache) < end) and load_next():
+                    pass
+            except Exception as e:
+                if cache and end is not None:
+                    raise  # not the end of the list: scrolling on asks again
+                logger.warning(f"Failed to load the whole row {category.title}: {e}")
+            return (cache or items)[offset:end]
 
         return full
 
