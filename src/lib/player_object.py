@@ -2647,11 +2647,18 @@ class PlayerObject(GObject.GObject):
 
     def remove_from_next_songs(self, index: int) -> None:
         """Remove a track from the rest of the playing list, as shown in the queue"""
+        if self._take_next_song(index) is None:
+            return
+        self._update_can_go_next()
+        self._on_upcoming_changed()
+
+    def _take_next_song(self, index: int) -> Track | None:
+        """Take a track out of the rest of the playing list, as shown in the queue"""
         track_list = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
         )
         if not 0 <= index < len(track_list):
-            return
+            return None
         track = track_list.pop(index)
         # Also from the other orders of the list, so it doesn't come back when
         # shuffle is turned off
@@ -2662,8 +2669,50 @@ class PlayerObject(GObject.GObject):
                 if t is track:
                     del other[position]
                     break
+        return track
+
+    def move_to_queue(self, index: int, new_index: int) -> None:
+        """Move a track from the rest of the playing list to the queue. It keeps
+        what it's played from.
+
+        Args:
+            index: Where the track is now, as shown in the queue
+            new_index: Where it goes in the queue
+        """
+        track = self._take_next_song(index)
+        if track is None:
+            return
+        source = self._source_of(track)
+        self.queue.insert(new_index, self._queued(track, None if source is track else source))
         self._update_can_go_next()
         self._on_upcoming_changed()
+
+    def move_to_next_songs(self, index: int, new_index: int) -> None:
+        """Move a queued track to the rest of the playing list. With shuffle on it's
+        at the list's end once shuffle is turned off.
+
+        Args:
+            index: Where the track is now in the queue
+            new_index: Where it goes, as shown in the queue
+        """
+        if not 0 <= index < len(self.queue):
+            return
+        track = self.queue.pop(index)
+        if self.shuffle:
+            self._shuffled_tracks_to_play.insert(new_index, track)
+            self._tracks_to_play.append(track)
+            self._play_order.append(track)
+        else:
+            self._tracks_to_play.insert(new_index, track)
+            self._keep_next_songs_order()
+        self._update_can_go_next()
+        self._on_upcoming_changed()
+
+    def _keep_next_songs_order(self) -> None:
+        """Have turning shuffle off continue from the order shown now"""
+        self._play_order = [
+            t for t in self._play_order if not any(t is x for x in self._tracks_to_play)
+        ] + self._tracks_to_play
 
     def clear_next_songs(self) -> None:
         """Remove the rest of the playing list, as shown in the queue. The current
@@ -2695,10 +2744,7 @@ class PlayerObject(GObject.GObject):
         track = track_list.pop(index)
         track_list.insert(max(0, min(new_index, len(track_list))), track)
         if not self.shuffle:
-            # Turning shuffle off continues from this order
-            self._play_order = [
-                t for t in self._play_order if not any(t is x for x in track_list)
-            ] + track_list
+            self._keep_next_songs_order()
         self._on_upcoming_changed()
 
     def _on_upcoming_changed(self) -> None:
