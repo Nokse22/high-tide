@@ -238,7 +238,7 @@ class TrackMenu:
             if self.playlist_query not in (playlist.name or "").lower():
                 continue
             item = Gio.MenuItem.new()
-            item.set_label(playlist.name)
+            item.set_label(utils.menu_label(playlist.name))
             # By id: the list can be loaded again while the menu is open
             item.set_action_and_target_value(
                 "trackwidget.add-to-playlist", GLib.Variant.new_string(str(playlist.id))

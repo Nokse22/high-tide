@@ -48,6 +48,8 @@ class NewPlaylistWindow(Adw.Dialog):
         super().__init__()
 
         self.set_title(_("New Playlist"))
+        # The longest TIDAL takes for a new one; an edited one can be longer
+        self.playlist_description_entry.set_max_length(500)
 
         self.playlist_name_entry.connect(
             "notify::text", self.on_title_text_inserted_func
@@ -66,19 +68,18 @@ class NewPlaylistWindow(Adw.Dialog):
         self.set_title(_("Edit Playlist"))
         self.create_button.set_label(_("Save"))
         self.playlist_name_entry.set_text(title)
+        self.playlist_description_entry.set_max_length(0)
         self.playlist_description_entry.set_text(description or "")
 
     @Gtk.Template.Callback("on_create_button_clicked")
     def on_create_button_clicked_func(self, *args) -> None:
-        playlist_title: str = self.playlist_name_entry.get_text()
+        # TIDAL doesn't take a name of spaces only
+        playlist_title: str = self.playlist_name_entry.get_text().strip()
         if playlist_title == "":
             return
         playlist_description: str = self.playlist_description_entry.get_text()
         self.emit("create-playlist", playlist_title, playlist_description)
 
     def on_title_text_inserted_func(self, *args) -> None:
-        playlist_title: str = self.playlist_name_entry.get_text()
-        if playlist_title != "":
-            self.create_button.set_sensitive(True)
-            return
-        self.create_button.set_sensitive(False)
+        playlist_title: str = self.playlist_name_entry.get_text().strip()
+        self.create_button.set_sensitive(playlist_title != "")
