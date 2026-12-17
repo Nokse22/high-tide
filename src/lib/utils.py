@@ -46,7 +46,7 @@ from tidalapi.playlist import Folder, Playlist, UserPlaylist
 from tidalapi.media import Track, Video
 
 from ..pages import HTAlbumPage, HTArtistPage, HTMixPage, HTPlaylistPage
-from . import ai
+from . import ai, answers
 from .cache import HTCache
 
 logger = logging.getLogger(__name__)
@@ -1655,19 +1655,21 @@ def th_add_to_my_collection(btn: Any, item: Any) -> None:
         btn: The favorite button widget (for UI updates), or None
         item: The TIDAL item to add to favorites
     """
-    if isinstance(item, Track):
-        result = session.user.favorites.add_track(str(item.id))
-    elif isinstance(item, Mix):
-        return  # still not supported
-        result = session.user.favorites.add_mix(str(item.id))
-    elif isinstance(item, Album):
-        result = session.user.favorites.add_album(str(item.id))
-    elif isinstance(item, Artist):
-        result = session.user.favorites.add_artist(str(item.id))
-    elif isinstance(item, Playlist):
-        result = session.user.favorites.add_playlist(str(item.id))
-    else:
-        result = False
+    favorites = session.user.favorites
+    result = False
+    try:
+        if isinstance(item, Track):
+            result = favorites.add_track(str(item.id))
+        elif isinstance(item, Mix):
+            return  # still not supported
+        elif isinstance(item, Album):
+            result = favorites.add_album(str(item.id))
+        elif isinstance(item, Artist):
+            result = favorites.add_artist(str(item.id))
+        elif isinstance(item, Playlist):
+            result = favorites.add_playlist(str(item.id))
+    except Exception:
+        logger.exception(f"Failed to add {item.id} to the collection")
 
     if result:
         if btn is not None:
@@ -1682,25 +1684,28 @@ def th_remove_from_my_collection(btn: Any, item: Any) -> None:
     """Thread function to remove a TIDAL item from the user's favorites.
 
     Args:
-        btn: The favorite button widget (for UI updates)
+        btn: The favorite button widget (for UI updates), or None
         item: The TIDAL item to remove from favorites
     """
-    if isinstance(item, Track):
-        result = session.user.favorites.remove_track(str(item.id))
-    elif isinstance(item, Mix):
-        return  # still not supported
-        result = session.user.favorites.remove_mix(str(item.id))
-    elif isinstance(item, Album):
-        result = session.user.favorites.remove_album(str(item.id))
-    elif isinstance(item, Artist):
-        result = session.user.favorites.remove_artist(str(item.id))
-    elif isinstance(item, Playlist):
-        result = session.user.favorites.remove_playlist(str(item.id))
-    else:
-        result = False
+    favorites = session.user.favorites
+    result = False
+    try:
+        if isinstance(item, Track):
+            result = favorites.remove_track(str(item.id))
+        elif isinstance(item, Mix):
+            return  # still not supported
+        elif isinstance(item, Album):
+            result = favorites.remove_album(str(item.id))
+        elif isinstance(item, Artist):
+            result = favorites.remove_artist(str(item.id))
+        elif isinstance(item, Playlist):
+            result = favorites.remove_playlist(str(item.id))
+    except Exception:
+        logger.exception(f"Failed to remove {item.id} from the collection")
 
     if result:
-        GLib.idle_add(set_in_my_collection_button, btn, False)
+        if btn is not None:
+            GLib.idle_add(set_in_my_collection_button, btn, False)
         GLib.idle_add(send_toast, _("Successfully removed from my collection"), 2)
         refresh_favourites()
     else:
@@ -1751,12 +1756,52 @@ def is_own_playlist(playlist: Any) -> bool:
     return str(playlist.creator.id) == str(session.user.id)
 
 
+# Playlists are changed one at a time: TIDAL turns down a change made from how the
+# playlist was before another one (two songs removed right after each other)
+_playlist_change_lock = threading.Lock()
+
+
+class _ChangedPlaylist(UserPlaylist):
+    """A playlist being changed. python-tidal loads it again after a change: when
+    only that fails, the change was still made, so it isn't an error."""
+
+    def _reparse(self) -> None:
+        try:
+            super()._reparse()
+        except Exception:
+            logger.exception(f"Couldn't load playlist {self.id} after changing it")
+            cache.playlists.pop(str(self.id), None)
+
+
 def _get_fresh_user_playlist(playlist: Playlist) -> UserPlaylist:
     # Loads the playlist again, so edits use its current etag and track count
     # (add() inserts at num_tracks, so an old count puts tracks in the middle)
-    fresh = UserPlaylist(session, playlist.id)
+    answers.ask_again()
+    fresh = _ChangedPlaylist(session, playlist.id)
     cache.playlists[str(playlist.id)] = fresh
     return fresh
+
+
+def _add_at_the_end(playlist: Playlist, track: Track) -> bool:
+    """Add a track to one of the user's playlists; False if it's already in it"""
+    fresh = _get_fresh_user_playlist(playlist)
+    # add() counts only the songs: the playlist's videos would stay after the new one
+    fresh.num_tracks += max(0, fresh.num_videos)
+    return bool(fresh.add([str(track.id)]))
+
+
+def _remove_from_playlist(
+    playlist: Playlist, track: Track, index: int | None, copy: int
+) -> bool:
+    """Remove a track from one of the user's playlists, see th_remove_from_playlist"""
+    fresh = _get_fresh_user_playlist(playlist)
+    at_index = fresh.tracks(limit=1, offset=index) if index is not None else []
+    if not at_index or at_index[0].id != track.id:
+        places = [i for i, t in enumerate(fresh.tracks()) if t.id == track.id]
+        if not places:
+            return False
+        index = places[max(-len(places), min(copy, len(places) - 1))]
+    return fresh.remove_by_index(index)
 
 
 def _on_user_playlists_reloaded() -> None:
@@ -1765,6 +1810,7 @@ def _on_user_playlists_reloaded() -> None:
 
 
 def _on_playlists_changed() -> None:
+    answers.ask_again()
     get_playlists()
     GLib.idle_add(_update_collection_page)
 
@@ -1783,7 +1829,8 @@ def th_add_to_playlist(playlist: Playlist, track: Track) -> None:
         track: The track to add
     """
     try:
-        added = _get_fresh_user_playlist(playlist).add([str(track.id)])
+        with _playlist_change_lock:
+            added = _add_at_the_end(playlist, track)
     except Exception:
         logger.exception(f"Failed to add {track.id} to playlist {playlist.id}")
         GLib.idle_add(send_toast, _("Failed to add to playlist"), 2)
@@ -1796,7 +1843,11 @@ def th_add_to_playlist(playlist: Playlist, track: Track) -> None:
 
 
 def th_remove_from_playlist(
-    playlist: Playlist, track: Track, index: int | None, callback: Any = None
+    playlist: Playlist,
+    track: Track,
+    index: int | None,
+    callback: Any = None,
+    copy: int = 0,
 ) -> None:
     """Thread function to remove a track from one of the user's playlists.
 
@@ -1805,19 +1856,21 @@ def th_remove_from_playlist(
         track: The track to remove
         index: The position of the track in the playlist, if known
         callback: Called on the main thread after the track is removed
+        copy: Which one to remove when the track isn't at index and is in the
+            playlist more than once: 0 for the first, -1 for the last
     """
+    removed = False
     try:
-        fresh = _get_fresh_user_playlist(playlist)
-        at_index = (
-            fresh.tracks(limit=1, offset=index) if index is not None else []
-        )
-        if at_index and at_index[0].id == track.id:
-            removed = fresh.remove_by_index(index)
-        else:
-            removed = fresh.remove_by_id(str(track.id))
+        with _playlist_change_lock:
+            try:
+                removed = _remove_from_playlist(playlist, track, index, copy)
+            except requests.HTTPError as e:
+                if e.response is None or e.response.status_code != 412:
+                    raise
+                # Changed in another app at that very moment: from how it is now
+                removed = _remove_from_playlist(playlist, track, index, copy)
     except Exception:
         logger.exception(f"Failed to remove {track.id} from playlist {playlist.id}")
-        removed = False
 
     if not removed:
         GLib.idle_add(send_toast, _("Failed to remove from playlist"), 2)
@@ -1840,6 +1893,8 @@ def new_playlist(track: Track | None = None, folder_id: str = "root") -> None:
     dialog = NewPlaylistWindow()
 
     def on_create(dialog, title, description):
+        # Enter or Create pressed again while the dialog closes: not another playlist
+        dialog.disconnect_by_func(on_create)
         dialog.close()
         threading.Thread(
             target=th_create_playlist, args=(title, description, track, folder_id)
@@ -1861,20 +1916,35 @@ def th_create_playlist(
         title: The playlist title
         description: The playlist description
         track: A track to add to the new playlist
+        folder_id: The folder to make it in, or "root"
     """
     try:
-        playlist = session.user.create_playlist(title, description, folder_id)
-        if track:
-            playlist.add([str(track.id)])
+        # Not python-tidal's create_playlist: it loads the playlist once more, and
+        # fails when only that fails
+        answer = session.request.request(
+            "PUT",
+            "my-collection/playlists/folders/create-playlist",
+            base_url=session.config.api_v2_location,
+            params={"name": title, "description": description, "folderId": folder_id},
+        )
+        playlist = session.parse_playlist(answer.json()["data"])
     except Exception:
         logger.exception("Failed to create playlist")
         GLib.idle_add(send_toast, _("Failed to create playlist"), 2)
+        # TIDAL may have made it all the same (its answer got lost): then it shows
+        _on_playlists_changed()
         return
 
+    message = _("Created {}").format(title)
     if track:
-        GLib.idle_add(send_toast, _("Added to {}").format(title), 2)
-    else:
-        GLib.idle_add(send_toast, _("Created {}").format(title), 2)
+        try:
+            with _playlist_change_lock:
+                _add_at_the_end(playlist, track)
+            message = _("Added to {}").format(title)
+        except Exception:
+            logger.exception(f"Failed to add {track.id} to playlist {playlist.id}")
+            message = _("Failed to add to playlist")
+    GLib.idle_add(send_toast, message, 2)
     _on_playlists_changed()
     if folder_id != "root":
         GLib.idle_add(_on_folders_changed)
@@ -1892,10 +1962,17 @@ def th_edit_playlist(
         callback: Called on the main thread with the edited playlist
     """
     try:
-        fresh = _get_fresh_user_playlist(playlist)
-        if not fresh.edit(title, description):
-            raise RuntimeError("edit failed")
-        fresh = _get_fresh_user_playlist(playlist)
+        with _playlist_change_lock:
+            fresh = _get_fresh_user_playlist(playlist)
+            # Not python-tidal's edit(): it keeps the old description when the new
+            # one is empty
+            session.request.request(
+                "POST",
+                f"playlists/{playlist.id}",
+                data={"title": title, "description": description},
+            )
+            fresh.name, fresh.description = title, description
+            fresh._reparse()
     except Exception:
         logger.exception(f"Failed to edit playlist {playlist.id}")
         GLib.idle_add(send_toast, _("Failed to save the playlist"), 2)
@@ -1917,11 +1994,12 @@ def th_set_playlist_public(
         callback: Called on the main thread with the changed playlist
     """
     try:
-        fresh = _get_fresh_user_playlist(playlist)
-        if public:
-            fresh.set_playlist_public()
-        else:
-            fresh.set_playlist_private()
+        with _playlist_change_lock:
+            fresh = _get_fresh_user_playlist(playlist)
+            if public:
+                fresh.set_playlist_public()
+            else:
+                fresh.set_playlist_private()
     except Exception:
         logger.exception(f"Failed to change playlist {playlist.id} visibility")
         GLib.idle_add(send_toast, _("Failed to change the playlist"), 2)
@@ -2597,8 +2675,16 @@ class _TimeLimitAdapter(HTTPAdapter):
 def create_tidal_session():
     tidal_session = tidalapi.Session()
     # Three more tries in all, one of them for an answer that stops coming: the
-    # library's own ten, with waits that double, kept a page loading for minutes
-    retry = Retry(total=3, connect=3, read=1, backoff_factor=0.5)
+    # library's own ten, with waits that double, kept a page loading for minutes.
+    # Only questions are asked twice: a change whose answer got lost may have been
+    # made, and a new playlist would be made twice
+    retry = Retry(
+        total=3,
+        connect=3,
+        read=1,
+        backoff_factor=0.5,
+        allowed_methods=["GET", "HEAD", "OPTIONS"],
+    )
     adapter = _TimeLimitAdapter(max_retries=retry)
     tidal_session.request_session.mount("https://", adapter)
     return tidal_session

@@ -188,15 +188,16 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
         else:
             self.remove_css_class("now-playing")
 
-    def set_playlist(self, playlist, on_removed=None):
+    def set_playlist(self, playlist, on_removed=None, place_of=None):
         """Show a "Remove from this playlist" option for one of the user's
         playlists.
 
         Args:
             playlist: The playlist the track is shown in
             on_removed: Called after the track is removed from the playlist
+            place_of: See TrackMenu.set_playlist
         """
-        self.track_menu.set_playlist(playlist, on_removed)
+        self.track_menu.set_playlist(playlist, on_removed, place_of)
 
     def _add_queue_button(self) -> None:
         """Add to Queue in one click (#259): a button beside the menu, shown and
