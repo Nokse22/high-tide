@@ -184,8 +184,8 @@
 }
 
 /* Dragging in the queue: only the line shows where the song lands, not GTK's
-   frame around the row under the pointer; the song's old place fades */
-.tracks-list-box row:drop(active) {
+   frame around the list; the song's old place fades */
+.queue-scroll:drop(active) {
   outline: none;
   box-shadow: none;
 }

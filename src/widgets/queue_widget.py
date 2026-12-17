@@ -28,6 +28,11 @@ from ..widgets.rows_in_view import RowsInView
 # Seconds after scrolling the queue by hand before it follows the playing song again
 FOLLOW_PAUSE = 10
 
+# A song held this close to the top or bottom while dragged scrolls the list (px),
+# up to this fast right at the edge (px per second)
+EDGE = 48
+EDGE_SPEED = 900
+
 
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/widgets/queue_widget.ui")
 class HTQueueWidget(Gtk.Box):
@@ -53,8 +58,11 @@ class HTQueueWidget(Gtk.Box):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._dragged_row = None
+        # Kept as the drag starts: a song change rebuilds the lists meanwhile
+        self._dragged_from_queue = False
         # The row showing where the dragged song will land
         self._drop_row = None
+        self._drop_below = False
         # On desktop a song is dragged by its whole row; on a phone by a handle,
         # as dragging a row with a finger would fight with scrolling the list
         self.drag_whole_rows = False
@@ -64,6 +72,16 @@ class HTQueueWidget(Gtk.Box):
         self.played_in_view = RowsInView(self.played_songs_list)
         self.queued_in_view = RowsInView(self.queued_songs_list)
         self.next_in_view = RowsInView(self.next_songs_list)
+        # Where a dragged song is held, and the scrolling while that's near an edge
+        self._drag_point = (0, 0)
+        self._edge_tick = 0
+        self._edge_time = 0
+        # One for the whole list: a row can scroll away under a still pointer
+        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        target.connect("motion", self._on_drop_motion)
+        target.connect("leave", self._on_drop_leave)
+        target.connect("drop", self._on_drop)
+        self.scrolled_window.add_controller(target)
 
     @Gtk.Template.Callback("on_played_song_activated")
     def _on_played_song_activated(self, list_box, row) -> None:
@@ -183,8 +201,8 @@ class HTQueueWidget(Gtk.Box):
                 row = row.get_next_sibling()
 
     def _make_draggable(self, row) -> None:
-        """Let a queued or next song row be dragged to another place in the same
-        list, by the whole row or by its handle"""
+        """Let a queued or next song row be dragged to another place in the queue or
+        the next songs, by the whole row or by its handle"""
         source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
         # Kept with the row's own connections, so they go when the row does
         row.signals += [
@@ -195,14 +213,6 @@ class HTQueueWidget(Gtk.Box):
         row.drag_source = source
         row.drag_handle = None
         self._place_drag_source(row)
-
-        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
-        row.signals += [
-            (target, target.connect("motion", self._on_drop_motion, row)),
-            (target, target.connect("leave", self._on_drop_leave, row)),
-            (target, target.connect("drop", self._on_drop, row)),
-        ]
-        row.add_controller(target)
 
     def _place_drag_source(self, row) -> None:
         """Have the row dragged by all of it, or by its handle"""
@@ -226,6 +236,7 @@ class HTQueueWidget(Gtk.Box):
                     return None
                 picked = picked.get_parent()
         self._dragged_row = row
+        self._dragged_from_queue = row.get_parent() is self.queued_songs_list
         return Gdk.ContentProvider.new_for_value(
             GObject.Value(GObject.TYPE_STRING, row.get_name())
         )
@@ -240,15 +251,8 @@ class HTQueueWidget(Gtk.Box):
         if self._dragged_row is not None:
             self._dragged_row.remove_css_class("drag-source")
         self._dragged_row = None
+        self._stop_edge_scroll()
         self._show_drop_line(None, False)
-
-    def _same_list(self, row) -> bool:
-        dragged = self._dragged_row
-        return dragged is not None and dragged.get_parent() is row.get_parent()
-
-    @staticmethod
-    def _drops_below(row, y) -> bool:
-        return y > row.get_height() / 2
 
     def _show_drop_line(self, row, below) -> None:
         """Draw a line above or below row, where the dragged song will land"""
@@ -256,45 +260,105 @@ class HTQueueWidget(Gtk.Box):
             self._drop_row.remove_css_class("drop-above")
             self._drop_row.remove_css_class("drop-below")
         self._drop_row = row
+        self._drop_below = below
         if row is not None:
             row.add_css_class("drop-below" if below else "drop-above")
             row.remove_css_class("drop-above" if below else "drop-below")
 
-    def _on_drop_motion(self, target, x, y, row):
-        if not self._same_list(row):
-            return 0
-        self._show_drop_line(row, self._drops_below(row, y))
+    def _update_drop_line(self) -> None:
+        """Show the line at the queued or next song under the pointer, if any"""
+        row = self.scrolled_window.pick(*self._drag_point, Gtk.PickFlags.INSENSITIVE)
+        lists = (self.queued_songs_list, self.next_songs_list)
+        while row is not None and row.get_parent() not in lists:
+            row = row.get_parent()
+        below = False
+        if row is not None:
+            ok, point = self.scrolled_window.compute_point(
+                row, Graphene.Point().init(*self._drag_point)
+            )
+            below = ok and point.y > row.get_height() / 2
+        self._show_drop_line(row, below)
+
+    def _edge_speed(self) -> float:
+        """How fast to scroll for where the dragged song is held: faster closer
+        to the edge, 0 away from it"""
+        above = self._drag_point[1]
+        below = self.scrolled_window.get_height() - above
+        if above < EDGE:
+            return -EDGE_SPEED * (1 - above / EDGE)
+        if below < EDGE:
+            return EDGE_SPEED * (1 - below / EDGE)
+        return 0
+
+    def _edge_scroll(self, widget, clock) -> bool:
+        speed = self._edge_speed()
+        if not speed:
+            self._edge_tick = 0
+            return GLib.SOURCE_REMOVE
+        now = clock.get_frame_time()
+        adjustment = self.scrolled_window.get_vadjustment()
+        adjustment.set_value(
+            adjustment.get_value() + speed * (now - self._edge_time) / 1_000_000
+        )
+        self._edge_time = now
+        self.scrolled_by_hand_at = time.monotonic()
+        self._update_drop_line()
+        return GLib.SOURCE_CONTINUE
+
+    def _stop_edge_scroll(self) -> None:
+        if self._edge_tick:
+            self.remove_tick_callback(self._edge_tick)
+            self._edge_tick = 0
+
+    def _on_drop_motion(self, target, x, y):
+        if self._dragged_row is None:
+            return 0  # something from outside the queue
+        self._drag_point = (x, y)
+        self._update_drop_line()
+        if not self._edge_tick and self._edge_speed():
+            self._edge_time = self.get_frame_clock().get_frame_time()
+            self._edge_tick = self.add_tick_callback(self._edge_scroll)
         return Gdk.DragAction.MOVE
 
-    def _on_drop_leave(self, target, row) -> None:
-        if self._drop_row is row:
-            self._show_drop_line(None, False)
-
-    def _on_drop(self, target, value, x, y, row) -> bool:
-        dragged = self._dragged_row
-        list_box = row.get_parent()
+    def _on_drop_leave(self, target) -> None:
+        self._stop_edge_scroll()
         self._show_drop_line(None, False)
-        if not self._same_list(row) or dragged is row:
+
+    def _on_drop(self, target, value, x, y) -> bool:
+        dragged = self._dragged_row
+        self._stop_edge_scroll()
+        self._drag_point = (x, y)
+        self._update_drop_line()
+        row, below = self._drop_row, self._drop_below
+        # Also if the dragged row was rebuilt away, and with it its drag-end
+        self._on_drag_end()
+        if dragged is None or row is None or dragged is row:
             return False
         player = utils.player_object
-        if list_box is self.queued_songs_list:
-            tracks, move = player.queue, player.move_in_queue
-        else:
-            tracks, move = player.tracks_to_play, player.move_in_next_songs
-        index = self._index_of(dragged, tracks)
-        target_index = self._index_of(row, tracks)
+        from_queue = self._dragged_from_queue
+        to_queue = row.get_parent() is self.queued_songs_list
+        index = self._index_of(
+            dragged, player.queue if from_queue else player.tracks_to_play
+        )
+        target_index = self._index_of(
+            row, player.queue if to_queue else player.tracks_to_play
+        )
         if index is None or target_index is None:
             return False
         # Above or below the row it's dropped on, where the line was
-        new_index = target_index + (1 if self._drops_below(row, y) else 0)
-        if index < new_index:
-            new_index -= 1  # counted without the moved track
-        if new_index == index:
-            return False
+        new_index = target_index + (1 if below else 0)
+        if from_queue == to_queue:
+            if index < new_index:
+                new_index -= 1  # counted without the moved track
+            if new_index == index:
+                return False
+            move = player.move_in_queue if to_queue else player.move_in_next_songs
+        else:
+            move = player.move_to_queue if to_queue else player.move_to_next_songs
 
         def apply():
             move(index, new_index)
-            if list_box is self.next_songs_list:
+            if not (from_queue and to_queue):
                 self.update_next_songs(player)
             return False
 
