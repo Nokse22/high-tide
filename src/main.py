@@ -134,7 +134,7 @@ class HighTideApplication(Adw.Application):
             application_name="High Tide",
             application_icon="io.github.nokse22.high-tide",
             developer_name="The High Tide Contributors",
-            version="1.17.1",
+            version="1.18.0",
             developers=[
                 "Nokse https://github.com/Nokse22",
                 "Nila The Dragon https://github.com/nilathedragon",
