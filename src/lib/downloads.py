@@ -415,10 +415,12 @@ class DownloadManager(GObject.Object):
     def _list_on_tidal(self, kind: str, item_id: str) -> bool:
         """List an album or playlist as downloaded on this device. TIDAL answers
         fine to fields it doesn't know too, so check that it's listed. A request
-        can fail for a moment and the list can be a moment behind: it is tried
-        again after 1 and 3 seconds before giving up."""
+        can fail for a moment: it is tried again after 1 and 3 seconds. The list
+        can also be behind for longer; when TIDAL said yes, it goes
+        ahead all the same (the next check lists it again if it isn't)."""
         fields = ("albumId",) if kind == "album" else ("playlistUuid", "uuid")
         said = ""
+        accepted = False
         for wait in (0, 1, 3):
             time.sleep(wait)
             for field in fields:
@@ -428,6 +430,7 @@ class DownloadManager(GObject.Object):
                 listed = self._listed(kind)
                 if item_id in (listed or ()):
                     return True
+                accepted = accepted or (response is not None and response.ok)
                 answer = (
                     "nothing"
                     if response is None
@@ -437,6 +440,12 @@ class DownloadManager(GObject.Object):
                     "couldn't be read" if listed is None else f"has {len(listed)} other(s)"
                 )
                 said = f"{answer}, and its list {shows}"
+        if accepted:
+            logger.warning(
+                f"TIDAL took {kind} {item_id} but doesn't list it as downloaded yet "
+                f"({said}): downloading it all the same"
+            )
+            return True
         logger.warning(
             f"TIDAL didn't list {kind} {item_id} as downloaded. It answered {said}"
         )
