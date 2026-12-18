@@ -99,6 +99,23 @@
   </screenshots>
 
   <releases>
+    <release version="1.18.0" date="2026-12-18">
+      <description translate="no">
+        <p>Songs can be dragged between the Queue and Next Songs, and the list scrolls while a dragged song is held near its top or bottom</p>
+        <p>With more than 50 liked songs, albums, artists or mixes, all of them show as liked, and Play, Shuffle, Add to Queue and downloads include all of them</p>
+        <p>Playing an artist plays all their top songs, not only the 5 shown</p>
+        <p>View All on an artist's page shows everything, not only the first 50</p>
+        <p>The heart on your own playlist no longer deletes it without asking</p>
+        <p>Changes to a playlist are no longer lost, doubled or reported as failed</p>
+        <p>Playlist pages no longer show old names or deleted playlists, or leave out songs</p>
+        <p>Folders with more than 20 playlists can be deleted, and saved playlists in folders show as saved</p>
+        <p>Playlist and folder names with &amp;, &lt; or underscores show correctly in messages and menus</p>
+        <p>A double click no longer makes two folders</p>
+        <p>Resizing the window no longer freezes it for long, also with long song lists and the queue open</p>
+        <p>The buttons on album, playlist and artist pages are no longer cut off in small windows</p>
+        <p>When Last.fm or ListenBrainz can't be reached, the message says so</p>
+      </description>
+    </release>
     <release version="1.17.1" date="2026-12-16">
       <description translate="no">
         <p>Changing the sound output or another sound setting no longer makes the song start over, go silent or freeze the window</p>
