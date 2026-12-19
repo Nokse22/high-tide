@@ -716,6 +716,8 @@ class DownloadManager(GObject.Object):
         path = utils.MUSIC_DIR / info["file"] if info else None
         if not (path and path.exists()):
             path = scramble.cache_file(tid, quality)
+        # Saved from playing it already: not removed before it's noted as a download
+        utils.mark_used(path)
         if not path.exists() and not self.player.download_to_cache(track, stream, path):
             return
         with self.lock:

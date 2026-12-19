@@ -2580,6 +2580,7 @@ def _download_cached(
         str: The file's path, or None if it couldn't be downloaded
     """
     if file_path.is_file():
+        mark_used(file_path)
         return str(file_path)
 
     try:
@@ -2895,23 +2896,58 @@ def disk_has_room(path) -> bool:
         return True
 
 
+# How much the songs saved from playing may take, downloads aside
+MUSIC_CACHE_GB = 5
+
+
+def mark_used(path: Path) -> None:
+    """Note that a cached file was used now: evict_cache goes by this. The time the
+    system keeps itself (atime) also changes when a file is only looked into, and
+    for most disks not at all when it already did that day."""
+    try:
+        os.utime(path)
+    except OSError:
+        pass
+
+
+def trim_music_cache() -> None:
+    """Keep the songs saved from playing under MUSIC_CACHE_GB. Downloads don't
+    count and are never removed."""
+    if downloads is None:
+        # Not known yet which songs are downloads
+        return
+    evict_cache(MUSIC_DIR, MUSIC_CACHE_GB, downloads.kept_files())
+
+
 def evict_cache(cache_dir, max_gb, keep=()):
-    """Remove the least recently used files over max_gb, apart from the ones
-    kept for downloads, which don't count towards it either: keep holds their
+    """Remove the least recently used files (mark_used) over max_gb, apart from the
+    ones kept for downloads, which don't count towards it either: keep holds their
     names, or is a function that says whether a name is kept"""
     if not cache_dir or not cache_dir.exists():
         return
 
     kept = keep if callable(keep) else (lambda name: name in keep)
     max_bytes = max_gb * 1024 ** 3
-    files = sorted(
-        (f for f in cache_dir.iterdir() if not kept(f.name)),
-        key=lambda f: f.stat().st_atime
-    )
-    total = sum(f.stat().st_size for f in files)
-    for f in files:
+    files = []
+    for f in cache_dir.iterdir():
+        if kept(f.name):
+            continue
+        try:
+            info = f.stat()
+        except OSError:
+            # Gone since the folder was listed: a cover saved right now is
+            # renamed once it's complete
+            continue
+        files.append((info.st_mtime, info.st_size, f))
+    files.sort(key=lambda file: file[0])
+    total = sum(size for _used, size, _f in files)
+    for _used, size, f in files:
         if total <= max_bytes:
             break
-        total -= f.stat().st_size
-        f.unlink()
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            logger.exception(f"Couldn't remove {f.name} from the cache")
+            continue
+        total -= size
         logger.info(f"Evicted from cache: {f.name}")

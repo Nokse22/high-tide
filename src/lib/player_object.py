@@ -1474,6 +1474,7 @@ class PlayerObject(GObject.GObject):
         if info.get("late") and self.normalize:
             logger.warning(f"Playing {track.id} from the music cache without its stream info")
         logger.info(f"Playing from music cache: {track.id}")
+        utils.mark_used(cached_music)
         GLib.idle_add(
             self._play_track_url, track, self.cached_uri(cached_music), gapless, request
         )
@@ -1567,6 +1568,7 @@ class PlayerObject(GObject.GObject):
         cached_music = self._cached_music_path(track)
         if cached_music:
             logger.info(f"Playing from music cache: {track.id}")
+            utils.mark_used(cached_music)
             return self.cached_uri(cached_music)
 
         return self._get_stream_url(track, quality, gapless)
@@ -1637,6 +1639,8 @@ class PlayerObject(GObject.GObject):
                 with self._cache_lock:
                     self._cache_downloads.pop(cached_music, None)
                     self._play_caching.pop(cached_music, None)
+            # Not only at the next start: High Tide can stay open for days
+            utils.trim_music_cache()
 
         # Daemon, so a download never keeps the app running after it closes
         threading.Thread(target=run, daemon=True).start()
@@ -3586,6 +3590,8 @@ class PlayerObject(GObject.GObject):
             path.parent.mkdir(parents=True, exist_ok=True)
             manifest_path = None
             cached = self._cached_music_path(track)
+            if cached:
+                utils.mark_used(cached)
             if cached and scramble.is_scrambled(cached):
                 # ffmpeg reads a plain copy, removed with the manifest below
                 manifest_path = path.with_suffix(".plain.m4a")

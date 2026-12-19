@@ -500,7 +500,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.connect("notify::is-active", self.stop_video_in_background)
 
         def tidy_cache():
-            utils.evict_cache(utils.MUSIC_DIR, 5, self.downloads.kept_files())
+            utils.trim_music_cache()
             # Album covers and moving covers: least recently used ones go above
             # 500 MB, apart from the covers of downloads (needed offline)
             utils.evict_cache(utils.IMG_DIR, 0.5, self.downloads.keeps_cover)
