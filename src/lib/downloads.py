@@ -105,6 +105,8 @@ class DownloadManager(GObject.Object):
         self.jobs: queue.Queue = queue.Queue()
         # Songs waiting for or being downloaded, by id
         self.pending: set = set()
+        # The ones among them that failed once and wait for their second try
+        self.tried_again: set = set()
         # Albums and playlists chosen for download and still being set up (listed
         # on TIDAL, their songs fetched), by key: taken back meanwhile, they go
         self.starting: set = set()
@@ -323,8 +325,9 @@ class DownloadManager(GObject.Object):
                 )
                 ids.update(self._other_accounts()[1])
                 self._cover_ids = frozenset(ids)
-        # "<id>_<size>.jpg", or .mp4 for moving covers
-        return name.rsplit("_", 1)[0] in self._cover_ids
+        # "<id>_<size>.jpg", .mp4 for moving covers, or "<id>_<picture>_<size>.jpg"
+        # for playlists
+        return name.split("_", 1)[0] in self._cover_ids
 
     def kept_files(self) -> set:
         """The names of the music cache files the cache cleanup must keep"""
@@ -632,6 +635,7 @@ class DownloadManager(GObject.Object):
         while True:
             track = self.jobs.get()
             tid = str(track.id)
+            again = False
             try:
                 if tid not in self._kept_ids():
                     pass
@@ -646,17 +650,34 @@ class DownloadManager(GObject.Object):
                             5,
                         )
                 elif self._register_device():
+                    again = True
                     self._download(track)
             except Exception:
                 logger.exception(f"Couldn't download {tid}")
             finally:
                 with self.lock:
-                    self.pending.discard(tid)
+                    if again and self._worth_another_try(tid):
+                        # After the songs still waiting. It stays pending: "couldn't
+                        # be downloaded" is only said once this fails too
+                        self.tried_again.add(tid)
+                        self.jobs.put(track)
+                    else:
+                        self.tried_again.discard(tid)
+                        self.pending.discard(tid)
                     done = not self.pending
                 self._changed()
                 self._announce_finished()
                 if done:
                     GLib.idle_add(self._report_done)
+
+    def _worth_another_try(self, tid: str) -> bool:
+        """Whether a song that was just tried gets its one more try: it isn't here
+        and still wanted. The next check of the downloads can be a day away."""
+        return (
+            tid not in self.tried_again
+            and tid in self._kept_ids()
+            and self.file_for(tid) is None
+        )
 
     def _announce_finished(self) -> None:
         """Say so when an album or playlist the user chose to download is done"""
@@ -716,6 +737,8 @@ class DownloadManager(GObject.Object):
         path = utils.MUSIC_DIR / info["file"] if info else None
         if not (path and path.exists()):
             path = scramble.cache_file(tid, quality)
+        # Saved from playing it already: not removed before it's noted as a download
+        utils.mark_used(path)
         if not path.exists() and not self.player.download_to_cache(track, stream, path):
             return
         with self.lock:

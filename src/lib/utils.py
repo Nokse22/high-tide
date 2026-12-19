@@ -17,6 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import hashlib
 import html
 import os
 import re
@@ -423,7 +424,7 @@ def get_playlist(playlist_id: str, fresh: bool = False) -> Playlist:
 
 
 def get_mix(mix_id: str) -> Mix:
-    """Get a mix object by ID from the cache.
+    """Get a mix by ID as it is now, or as it was last when TIDAL can't be asked.
 
     Args:
         mix_id: The TIDAL mix ID
@@ -2580,6 +2581,7 @@ def _download_cached(
         str: The file's path, or None if it couldn't be downloaded
     """
     if file_path.is_file():
+        mark_used(file_path)
         return str(file_path)
 
     try:
@@ -2623,6 +2625,35 @@ def _use_own_picture(artist: Artist) -> None:
         artist.picture = own
 
 
+def _picture_name(item: Any) -> str | None:
+    """Which picture a playlist or mix has now: TIDAL changes it when the songs
+    change, while the id stays. None for the rest, whose picture stays."""
+    if isinstance(item, Playlist):
+        return item.square_picture or item.picture
+    if isinstance(item, (Mix, MixV2)) and item.images:
+        return hashlib.sha1(item.images.small.encode()).hexdigest()[:16]
+    return None
+
+
+def _get_changing_picture(item: Any, name: str, dimensions: int) -> str | None:
+    """The picture of a playlist or mix as it is now. Until that can be downloaded
+    (no network), the one it had before."""
+    path = IMG_DIR / f"{item.id}_{name}_{dimensions}.jpg"
+    if path.is_file():
+        mark_used(path)
+        return str(path)
+    # Older versions saved it by its id alone
+    before = [IMG_DIR / f"{item.id}_{dimensions}.jpg"]
+    before += IMG_DIR.glob(f"{item.id}_*_{dimensions}.jpg")
+    before = [old for old in before if old != path and old.is_file()]
+    found = _download_cached(path, lambda: item.image(dimensions=dimensions), "image")
+    if found is None:
+        return str(before[-1]) if before else None
+    for old in before:
+        old.unlink(missing_ok=True)
+    return found
+
+
 def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     """Get the local file path for an item's image, downloading if necessary.
 
@@ -2635,6 +2666,9 @@ def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     """
     if isinstance(item, Artist):
         _use_own_picture(item)
+    picture = _picture_name(item)
+    if picture:
+        return _get_changing_picture(item, picture, dimensions)
     if isinstance(item, Artist) and item.picture:
         # Named after the picture, so a placeholder saved before is replaced when
         # TIDAL gets a picture or an album cover for the artist
@@ -2873,7 +2907,7 @@ def setup_logging():
 
     handlers = []
     if log_to_file:
-        handlers.append(logging.FileHandler(CACHE_DIR + "/high-tide.log"))
+        handlers.append(logging.FileHandler(Path(CACHE_DIR, "high-tide.log")))
     handlers.append(logging.StreamHandler())
 
     logging.basicConfig(
@@ -2895,23 +2929,58 @@ def disk_has_room(path) -> bool:
         return True
 
 
+# How much the songs saved from playing may take, downloads aside
+MUSIC_CACHE_GB = 5
+
+
+def mark_used(path: Path) -> None:
+    """Note that a cached file was used now: evict_cache goes by this. The time the
+    system keeps itself (atime) also changes when a file is only looked into, and
+    for most disks not at all when it already did that day."""
+    try:
+        os.utime(path)
+    except OSError:
+        pass
+
+
+def trim_music_cache() -> None:
+    """Keep the songs saved from playing under MUSIC_CACHE_GB. Downloads don't
+    count and are never removed."""
+    if downloads is None:
+        # Not known yet which songs are downloads
+        return
+    evict_cache(MUSIC_DIR, MUSIC_CACHE_GB, downloads.kept_files())
+
+
 def evict_cache(cache_dir, max_gb, keep=()):
-    """Remove the least recently used files over max_gb, apart from the ones
-    kept for downloads, which don't count towards it either: keep holds their
+    """Remove the least recently used files (mark_used) over max_gb, apart from the
+    ones kept for downloads, which don't count towards it either: keep holds their
     names, or is a function that says whether a name is kept"""
     if not cache_dir or not cache_dir.exists():
         return
 
     kept = keep if callable(keep) else (lambda name: name in keep)
     max_bytes = max_gb * 1024 ** 3
-    files = sorted(
-        (f for f in cache_dir.iterdir() if not kept(f.name)),
-        key=lambda f: f.stat().st_atime
-    )
-    total = sum(f.stat().st_size for f in files)
-    for f in files:
+    files = []
+    for f in cache_dir.iterdir():
+        if kept(f.name):
+            continue
+        try:
+            info = f.stat()
+        except OSError:
+            # Gone since the folder was listed: a cover saved right now is
+            # renamed once it's complete
+            continue
+        files.append((info.st_mtime, info.st_size, f))
+    files.sort(key=lambda file: file[0])
+    total = sum(size for _used, size, _f in files)
+    for _used, size, f in files:
         if total <= max_bytes:
             break
-        total -= f.stat().st_size
-        f.unlink()
+        try:
+            f.unlink(missing_ok=True)
+        except OSError:
+            logger.exception(f"Couldn't remove {f.name} from the cache")
+            continue
+        total -= size
         logger.info(f"Evicted from cache: {f.name}")

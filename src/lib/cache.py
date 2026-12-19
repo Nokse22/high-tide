@@ -17,13 +17,17 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import logging
 from typing import Any, Dict
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
+from tidalapi.exceptions import ObjectNotFound
 from tidalapi.mix import Mix
 from tidalapi.playlist import Playlist
 from tidalapi.media import Track
+
+logger = logging.getLogger(__name__)
 
 
 class HTCache:
@@ -98,7 +102,10 @@ class HTCache:
         return playlist
 
     def get_mix(self, mix_id: str) -> Mix:
-        """Get a mix from cache or fetch from TIDAL API if not cached.
+        """Get a mix from TIDAL, or the one fetched before when that fails.
+
+        Asked each time: TIDAL puts other songs in the same mix (My Daily
+        Discovery every day), and High Tide can stay open for days.
 
         Args:
             mix_id (str): The TIDAL mix ID
@@ -106,8 +113,14 @@ class HTCache:
         Returns:
             Mix: The mix object from TIDAL API
         """
-        if mix_id in self.mixes:
+        try:
+            mix = Mix(self.session, mix_id)
+        except ObjectNotFound:
+            raise
+        except Exception:
+            if mix_id not in self.mixes:
+                raise
+            logger.exception(f"Couldn't get mix {mix_id}, using it as it was")
             return self.mixes[mix_id]
-        mix = Mix(self.session, mix_id)
         self.mixes[mix_id] = mix
         return mix

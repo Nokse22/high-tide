@@ -20,6 +20,7 @@
 import logging
 import random
 import shutil
+import subprocess
 import threading
 import time
 import base64
@@ -60,6 +61,8 @@ MAX_REST = 10000
 # Seconds of audio a cached track can lack. Audio frames are under 0.1 s and MPD
 # segments about 4 s, and track durations are rounded to whole seconds.
 MAX_CACHE_GAP = 1.5
+# Seconds a song being saved may bring nothing new before it's given up
+DOWNLOAD_STALLED = 60
 
 # ALSA output holds the sound card exclusively, so it's let go after pausing this long
 ALSA_RELEASE_SECONDS = 5
@@ -119,6 +122,25 @@ def _same_song(track) -> set:
         version = (getattr(track, "version", None) or "").casefold().strip()
         keys.add(("name", name, version, artist))
     return keys
+
+
+def _wait_while_growing(process: Any, path: Path) -> bytes:
+    """Wait for the ffmpeg that saves a song to path, and give its messages. It has
+    no time limit of its own: with a server that went silent it waited for good,
+    and every download after it too, so it's stopped once nothing more comes."""
+    size, grew_at = -1, time.monotonic()
+    while True:
+        try:
+            return process.communicate(timeout=1)[1]
+        except subprocess.TimeoutExpired:
+            pass
+        now = path.stat().st_size if path.exists() else -1
+        if now != size:
+            size, grew_at = now, time.monotonic()
+        elif time.monotonic() - grew_at > DOWNLOAD_STALLED:
+            logger.warning(f"Nothing more came for {path.name}: giving it up")
+            process.kill()
+            return process.communicate()[1]
 
 
 class PlayerObject(GObject.GObject):
@@ -1474,6 +1496,7 @@ class PlayerObject(GObject.GObject):
         if info.get("late") and self.normalize:
             logger.warning(f"Playing {track.id} from the music cache without its stream info")
         logger.info(f"Playing from music cache: {track.id}")
+        utils.mark_used(cached_music)
         GLib.idle_add(
             self._play_track_url, track, self.cached_uri(cached_music), gapless, request
         )
@@ -1567,6 +1590,7 @@ class PlayerObject(GObject.GObject):
         cached_music = self._cached_music_path(track)
         if cached_music:
             logger.info(f"Playing from music cache: {track.id}")
+            utils.mark_used(cached_music)
             return self.cached_uri(cached_music)
 
         return self._get_stream_url(track, quality, gapless)
@@ -1637,6 +1661,8 @@ class PlayerObject(GObject.GObject):
                 with self._cache_lock:
                     self._cache_downloads.pop(cached_music, None)
                     self._play_caching.pop(cached_music, None)
+            # Not only at the next start: High Tide can stay open for days
+            utils.trim_music_cache()
 
         # Daemon, so a download never keeps the app running after it closes
         threading.Thread(target=run, daemon=True).start()
@@ -1704,7 +1730,6 @@ class PlayerObject(GObject.GObject):
         mpd_path = cached_music.with_suffix(".mpd")
 
         try:
-            import subprocess
             logger.info(f"Caching MPD track: {track.id}")
             mpd_path.write_text(manifest)
             process = subprocess.Popen(
@@ -1728,7 +1753,7 @@ class PlayerObject(GObject.GObject):
                 closing = self._closing or cached_music in self._cache_stopped
             if closing:
                 process.kill()
-            _, stderr = process.communicate()
+            stderr = _wait_while_growing(process, tmp)
 
             if self._closing:
                 tmp.unlink(missing_ok=True)
@@ -1761,7 +1786,6 @@ class PlayerObject(GObject.GObject):
         ffmpeg skips a segment of an MPD stream it can't download and still exits
         successfully, so the cached file would go silent there on every play.
         """
-        import subprocess
         result = subprocess.run(
             [
                 "ffprobe",
@@ -1794,7 +1818,9 @@ class PlayerObject(GObject.GObject):
         try:
             import requests
             logger.info(f"Caching BTS track: {track.id}")
-            response = requests.get(stream_url, stream=True)
+            response = requests.get(
+                stream_url, stream=True, timeout=(10, DOWNLOAD_STALLED)
+            )
             if response.status_code == 200:
                 with open(tmp, "wb") as f:
                     for chunk in response.iter_content(chunk_size=8192):
@@ -3586,6 +3612,8 @@ class PlayerObject(GObject.GObject):
             path.parent.mkdir(parents=True, exist_ok=True)
             manifest_path = None
             cached = self._cached_music_path(track)
+            if cached:
+                utils.mark_used(cached)
             if cached and scramble.is_scrambled(cached):
                 # ffmpeg reads a plain copy, removed with the manifest below
                 manifest_path = path.with_suffix(".plain.m4a")
