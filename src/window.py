@@ -498,6 +498,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.portal.set_background_status(_("Playing Music"))
 
         self.connect("notify::is-active", self.stop_video_in_background)
+        self.connect("map", self._refresh_home)
 
         def tidy_cache():
             utils.evict_cache(utils.MUSIC_DIR, 5, self.downloads.kept_files())
@@ -2186,6 +2187,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         match tag:
             case "home":
                 self.home_button.set_active(True)
+                self._refresh_home()
             case "explore":
                 self.explore_button.set_active(True)
             case "collection":
@@ -2193,6 +2195,13 @@ class HighTideWindow(Adw.ApplicationWindow):
         if tag in ("home", "explore", "collection"):
             # Opened again at the next start (also when Back leads to it)
             self.settings.set_string("last-tab", tag)
+
+    def _refresh_home(self, *_args) -> None:
+        """Load Home again if it's old. Only when it comes into view: going back to
+        it, or opening the window again after it was closed to the background"""
+        page = self.navigation_view.get_visible_page()
+        if page is not None and page.get_tag() == "home":
+            page.refresh_if_old()
 
     def _place_queue(self, *args) -> None:
         """Put the queue in the right-side panel on desktop, and in the Queue tab

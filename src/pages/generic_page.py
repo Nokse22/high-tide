@@ -17,9 +17,12 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import logging
+import threading
+import time
 from gettext import gettext as _
 
-from gi.repository import Gio, Gtk
+from gi.repository import Gio, GLib, Gtk
 
 from tidalapi.media import Track
 from tidalapi.page import (
@@ -32,9 +35,20 @@ from tidalapi.page import (
     TrackList,
 )
 
+from ..disconnectable_iface import IDisconnectable
 from ..lib import utils
 from ..widgets import HTShorcutsWidget, HTShorcutWidget
 from .page import Page
+
+logger = logging.getLogger(__name__)
+
+# Home is loaded again when it's shown after this long (seconds): TIDAL changes its
+# rows through the day, and High Tide can stay open for days
+REFRESH_AFTER = 60 * 60
+# How long "Loading..." is shown for that before the rows from before come back
+REFRESH_WAIT = 3
+# After it failed (no network), how long until it's tried again
+REFRESH_RETRY = 5 * 60
 
 
 class HTGenericPage(Page):
@@ -52,6 +66,13 @@ class HTGenericPage(Page):
     page = None
     # Home: rows can be hidden with Customize Home (setting home-hidden-rows)
     hideable = False
+    # When the rows shown were asked for (the clock's time, which goes on while the
+    # computer sleeps), None until they are here
+    loaded_at = None
+    _refreshing = False
+    _refresh_failed_at = 0.0
+    # Rows that came too late to be shown: (page, when they were asked for)
+    _late = None
 
     @classmethod
     def new_from_function(cls, function) -> "HTGenericPage":
@@ -68,6 +89,8 @@ class HTGenericPage(Page):
             HTGenericPage: A new instance configured with the provided function
         """
         instance = cls()
+        # What Page itself connected, which outlives the rows (_replace_rows)
+        instance._own_signals = len(instance.signals)
 
         instance.function = function
 
@@ -94,6 +117,105 @@ class HTGenericPage(Page):
 
         if self.hideable:
             self.apply_hidden_rows()
+        self.loaded_at = time.time()
+
+    def refresh_if_old(self) -> None:
+        """Load the page again if its rows are old. Called when the page comes into
+        view, never while it's looked at. Rows that don't come within REFRESH_WAIT
+        wait for the next time it's shown, and without a network the old ones stay."""
+        now = time.time()
+        if (
+            self._refreshing
+            or self.loaded_at is None
+            or now - self.loaded_at < REFRESH_AFTER
+            or now - self._refresh_failed_at < REFRESH_RETRY
+        ):
+            return
+        late, self._late = self._late, None
+        if late and now - late[1] < REFRESH_AFTER:
+            self._replace_rows(*late)
+            return
+
+        self._refreshing = True
+        self.content_stack.set_visible_child_name("loading")
+        GLib.timeout_add_seconds(REFRESH_WAIT, self._stop_waiting)
+        threading.Thread(target=self._th_refresh, args=(now,), daemon=True).start()
+
+    def _th_refresh(self, asked_at: float) -> None:
+        try:
+            page = self.function()
+        except Exception:
+            logger.exception("Couldn't load the page again, keeping it as it was")
+            page = None
+        GLib.idle_add(self._on_refreshed, page, asked_at)
+
+    def _stop_waiting(self) -> bool:
+        if self._refreshing:
+            self.content_stack.set_visible_child_name("content")
+        return False
+
+    def _on_refreshed(self, page, asked_at: float) -> None:
+        self._refreshing = False
+        if self.get_root() is None:
+            return  # closed meanwhile (logged out)
+        if page is None:
+            self._refresh_failed_at = time.time()
+            self.content_stack.set_visible_child_name("content")
+        elif (
+            self.content_stack.get_visible_child_name() == "loading"
+            or not self.get_mapped()
+        ):
+            self._replace_rows(page, asked_at)
+        else:
+            self._late = (page, asked_at)
+
+    def _replace_rows(self, page, asked_at: float) -> None:
+        """Show the rows of page instead of the ones shown. If they can't be put
+        together, the ones shown stay."""
+        widgets = []
+        child = self.content.get_first_child()
+        while child:
+            widgets.append(child)
+            child = child.get_next_sibling()
+        before = (self.page, self.rows, self.get_title())
+        # What the new rows connect goes in new lists, so the old ones can be let go
+        old = IDisconnectable()
+        for name in ("signals", "bindings", "disconnectables"):
+            setattr(old, name, getattr(self, name))
+            setattr(self, name, [])
+
+        self.page = page
+        try:
+            self._load_finish()
+            self.loaded_at = asked_at
+        except Exception:
+            logger.exception("Couldn't show the page loaded again, keeping it as it was")
+            self._refresh_failed_at = time.time()
+            child = self.content.get_first_child()
+            while child:
+                following = child.get_next_sibling()
+                if child not in widgets:
+                    self.content.remove(child)
+                child = following
+            IDisconnectable.disconnect_all(self)
+            self.page, self.rows, title = before
+            self.set_title(title)
+            for name in ("signals", "bindings", "disconnectables"):
+                setattr(self, name, getattr(old, name))
+            if self.hideable:
+                self.apply_hidden_rows()
+        else:
+            for widget in widgets:
+                if widget.get_parent() is self.content:
+                    self.content.remove(widget)
+            # The page's own (the Retry button, the main menu) stay connected
+            own = self._own_signals
+            self.signals = old.signals[:own] + self.signals
+            old.signals = old.signals[own:]
+            old.disconnect_all()
+            self.scrolled_window.get_vadjustment().set_value(0)
+            utils.fix_theme_icons(self, remember=False)
+        self.content_stack.set_visible_child_name("content")
 
     def apply_hidden_rows(self) -> None:
         """Hide the rows the user turned off in Customize Home, and add the My
