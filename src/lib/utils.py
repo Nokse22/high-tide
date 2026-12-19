@@ -17,6 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+import hashlib
 import html
 import os
 import re
@@ -423,7 +424,7 @@ def get_playlist(playlist_id: str, fresh: bool = False) -> Playlist:
 
 
 def get_mix(mix_id: str) -> Mix:
-    """Get a mix object by ID from the cache.
+    """Get a mix by ID as it is now, or as it was last when TIDAL can't be asked.
 
     Args:
         mix_id: The TIDAL mix ID
@@ -2624,6 +2625,35 @@ def _use_own_picture(artist: Artist) -> None:
         artist.picture = own
 
 
+def _picture_name(item: Any) -> str | None:
+    """Which picture a playlist or mix has now: TIDAL changes it when the songs
+    change, while the id stays. None for the rest, whose picture stays."""
+    if isinstance(item, Playlist):
+        return item.square_picture or item.picture
+    if isinstance(item, (Mix, MixV2)) and item.images:
+        return hashlib.sha1(item.images.small.encode()).hexdigest()[:16]
+    return None
+
+
+def _get_changing_picture(item: Any, name: str, dimensions: int) -> str | None:
+    """The picture of a playlist or mix as it is now. Until that can be downloaded
+    (no network), the one it had before."""
+    path = IMG_DIR / f"{item.id}_{name}_{dimensions}.jpg"
+    if path.is_file():
+        mark_used(path)
+        return str(path)
+    # Older versions saved it by its id alone
+    before = [IMG_DIR / f"{item.id}_{dimensions}.jpg"]
+    before += IMG_DIR.glob(f"{item.id}_*_{dimensions}.jpg")
+    before = [old for old in before if old != path and old.is_file()]
+    found = _download_cached(path, lambda: item.image(dimensions=dimensions), "image")
+    if found is None:
+        return str(before[-1]) if before else None
+    for old in before:
+        old.unlink(missing_ok=True)
+    return found
+
+
 def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     """Get the local file path for an item's image, downloading if necessary.
 
@@ -2636,6 +2666,9 @@ def get_image_url(item: Any, dimensions: int = 320) -> str | None:
     """
     if isinstance(item, Artist):
         _use_own_picture(item)
+    picture = _picture_name(item)
+    if picture:
+        return _get_changing_picture(item, picture, dimensions)
     if isinstance(item, Artist) and item.picture:
         # Named after the picture, so a placeholder saved before is replaced when
         # TIDAL gets a picture or an album cover for the artist

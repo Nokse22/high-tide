@@ -323,8 +323,9 @@ class DownloadManager(GObject.Object):
                 )
                 ids.update(self._other_accounts()[1])
                 self._cover_ids = frozenset(ids)
-        # "<id>_<size>.jpg", or .mp4 for moving covers
-        return name.rsplit("_", 1)[0] in self._cover_ids
+        # "<id>_<size>.jpg", .mp4 for moving covers, or "<id>_<picture>_<size>.jpg"
+        # for playlists
+        return name.split("_", 1)[0] in self._cover_ids
 
     def kept_files(self) -> set:
         """The names of the music cache files the cache cleanup must keep"""
