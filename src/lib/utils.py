@@ -2907,7 +2907,7 @@ def setup_logging():
 
     handlers = []
     if log_to_file:
-        handlers.append(logging.FileHandler(CACHE_DIR + "/high-tide.log"))
+        handlers.append(logging.FileHandler(Path(CACHE_DIR, "high-tide.log")))
     handlers.append(logging.StreamHandler())
 
     logging.basicConfig(
