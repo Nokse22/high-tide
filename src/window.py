@@ -38,7 +38,7 @@ from .lib import (HTCache, LastFmClient, LastFmScrobbler, LastFmSecretStore,
                   ai, utils)
 from .lib import cast, dlna, lyrics
 from .lib.cover_video import CoverVideo
-from .lib import answers, scramble
+from .lib import answers, regions, scramble
 from .lib.tidal_compat import AbuseDetected, TidalBackoffError
 from .lib.downloads import DownloadManager
 from .lib.play_reporter import PlayReporter
@@ -174,6 +174,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.settings.connect(
             "changed::hide-ai-music", self.on_hide_ai_music_changed
         )
+        self._set_skipped_regions()
+        for key in ("skip-regions", "skip-other-alphabets"):
+            self.settings.connect(f"changed::{key}", self.on_skipped_regions_changed)
 
         # Saved once a resize stops, not at every step of it: each save rewrites
         # the settings file, which can take a tenth of a second
@@ -2569,6 +2572,16 @@ class HighTideWindow(Adw.ApplicationWindow):
         if ai.get_hidden():
             utils.send_toast(_("AI-generated tracks are now hidden"), 2)
         self.player_object.skip_hidden()
+
+    def _set_skipped_regions(self):
+        regions.set_skipped(
+            self.settings.get_strv("skip-regions"),
+            self.settings.get_boolean("skip-other-alphabets"),
+        )
+
+    def on_skipped_regions_changed(self, *_args):
+        self._set_skipped_regions()
+        self.player_object.skip_regions()
 
     #
     #   PAGES ACTIONS CALLBACKS

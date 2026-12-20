@@ -30,6 +30,7 @@ from .lib import tidal_compat, utils
 from .lib.listenbrainz import SETTINGS_URL as LISTENBRAINZ_SETTINGS_URL
 from .lib.player_object import AudioSink
 from .lib import jack
+from .widgets import regions_page
 from .window import HighTideWindow
 
 # The "Convert Songs To" choices, in the order the preferences row lists them
@@ -320,6 +321,21 @@ class HighTideApplication(Adw.Application):
                 builder.get_object("_hide_ai_row"),
                 "active",
                 Gio.SettingsBindFlags.DEFAULT,
+            )
+
+            regions_row = builder.get_object("_regions_row")
+
+            def show_regions(*_args):
+                regions_row.set_subtitle(regions_page.summary(self.settings))
+
+            for key in ("skip-regions", "skip-other-alphabets"):
+                self.settings.connect(f"changed::{key}", show_regions)
+            show_regions()
+            regions_row.connect(
+                "activated",
+                lambda *_: self.preferences.push_subpage(
+                    regions_page.HTRegionsPage(self.settings)
+                ),
             )
 
             self.lastfm_status_row = builder.get_object("_lastfm_status_row")

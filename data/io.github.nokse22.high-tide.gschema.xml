@@ -189,6 +189,15 @@
 	  <key name="hide-ai-music" type="b">
       <default>false</default>
     </key>
+	  <key name="skip-regions" type="as">
+      <default>[]</default>
+      <summary>Countries whose songs mixes, radio and autoplay leave out</summary>
+      <description>Two-letter country codes: where a song's ISRC was registered</description>
+    </key>
+	  <key name="skip-other-alphabets" type="b">
+      <default>false</default>
+      <summary>Leave songs written in another alphabet than the Latin one out of mixes, radio and autoplay</summary>
+    </key>
 	  <key name="home-my-tracks" type="b">
       <default>false</default>
       <summary>Always show a My Tracks button on Home</summary>
