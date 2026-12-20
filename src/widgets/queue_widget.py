@@ -68,6 +68,8 @@ class HTQueueWidget(Gtk.Box):
         self.drag_whole_rows = False
         # When the list was last scrolled by hand, see follow_playing
         self.scrolled_by_hand_at = 0.0
+        # The player's list_request when the list last went to the playing song
+        self._shown_request = 0
         self._watch_hand_scrolling()
         self.played_in_view = RowsInView(self.played_songs_list)
         self.queued_in_view = RowsInView(self.queued_songs_list)
@@ -114,6 +116,8 @@ class HTQueueWidget(Gtk.Box):
     def _play_row(self, row, tracks, play) -> None:
         index = self._index_of(row, tracks)
         if index is not None:
+            # Show the song once it plays, also right after scrolling to find it
+            self.scrolled_by_hand_at = 0.0
             play(index)
 
     @staticmethod
@@ -395,13 +399,16 @@ class HTQueueWidget(Gtk.Box):
     def follow_playing(self) -> None:
         """Keep the playing song in view as songs change: the history above it
         grows by a row each time and pushed it down. Not while the list is being
-        looked through: for FOLLOW_PAUSE seconds after it was scrolled by hand."""
-        if time.monotonic() - self.scrolled_by_hand_at < FOLLOW_PAUSE:
+        looked through: for FOLLOW_PAUSE seconds after it was scrolled by hand,
+        unless something new was started, as the songs looked through are gone."""
+        paused = time.monotonic() - self.scrolled_by_hand_at < FOLLOW_PAUSE
+        if paused and utils.player_object.list_request == self._shown_request:
             return
         self.scroll_to_playing()
 
     def scroll_to_playing(self) -> None:
         """Scroll so the playing song is at the top, below the songs played"""
+        self._shown_request = utils.player_object.list_request
         clock = self.get_frame_clock()
         if clock is None:
             return
