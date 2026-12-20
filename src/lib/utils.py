@@ -2931,8 +2931,11 @@ def disk_has_room(path) -> bool:
         return True
 
 
-# How much the songs saved from playing may take, downloads aside
+# How much the songs saved from playing may take, downloads aside: the
+# "music-cache-gb" setting, 0 to keep none
 MUSIC_CACHE_GB = 5
+# The choices in Preferences, in GB
+MUSIC_CACHE_CHOICES = (0, 1, 2, 5, 10)
 
 
 def mark_used(path: Path) -> None:
@@ -2952,6 +2955,35 @@ def trim_music_cache() -> None:
         # Not known yet which songs are downloads
         return
     evict_cache(MUSIC_DIR, MUSIC_CACHE_GB, downloads.kept_files())
+
+
+def music_cache_size() -> int:
+    """How many bytes the songs saved from playing take, downloads and songs
+    still being saved aside (what Clear removes)"""
+    music_dir = globals().get("MUSIC_DIR")
+    if downloads is None or music_dir is None or not music_dir.exists():
+        return 0
+    kept = downloads.kept_files()
+    total = 0
+    for f in music_dir.iterdir():
+        if f.name in kept or f.name.endswith(".tmp"):
+            continue
+        try:
+            total += f.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def clear_music_cache() -> None:
+    """Remove the songs saved from playing, never the downloads. A song being
+    saved right now (a .tmp file) is left to finish."""
+    if downloads is None:
+        return
+    kept = downloads.kept_files()
+    evict_cache(
+        MUSIC_DIR, 0, lambda name: name in kept or name.endswith(".tmp")
+    )
 
 
 def evict_cache(cache_dir, max_gb, keep=()):

@@ -139,6 +139,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         utils.fix_theme_icons(self)
 
         self.settings = Gio.Settings.new("io.github.nokse22.high-tide")
+        utils.MUSIC_CACHE_GB = self.settings.get_int("music-cache-gb")
+        self.settings.connect("changed::music-cache-gb", self._on_music_cache_gb_changed)
         # See-through, with the desktop blurring what's behind (see style.css)
         self.see_through_css = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(
@@ -515,6 +517,11 @@ class HighTideWindow(Adw.ApplicationWindow):
             scramble.scramble_cache(utils.MUSIC_DIR)
 
         threading.Thread(target=tidy_cache, daemon=True).start()
+
+    def _on_music_cache_gb_changed(self, settings, key) -> None:
+        """How much the played songs may take was changed: anything over it goes now"""
+        utils.MUSIC_CACHE_GB = settings.get_int(key)
+        threading.Thread(target=utils.trim_music_cache, daemon=True).start()
 
     def set_see_through(self, amount: float) -> None:
         """How see-through the window is with "Blur behind the window" on,

@@ -158,6 +158,10 @@
 	  <key name="video-covers" type="b">
       <default>true</default>
     </key>
+	  <key name="music-cache-gb" type="i">
+      <default>5</default>
+      <summary>How many GB the songs kept from playing may take (downloads aside), 0 to keep none</summary>
+    </key>
 	  <key name="download-my-tracks" type="b">
       <default>false</default>
       <summary>Download every saved song for offline listening</summary>
