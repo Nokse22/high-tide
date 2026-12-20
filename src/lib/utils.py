@@ -2284,6 +2284,10 @@ def matches_search(item: Any, query: str) -> bool:
     return any(query in name.lower() for name in names if isinstance(name, str))
 
 
+def before_page_opens() -> None:
+    """Called when a page is asked for; the window puts in its own"""
+
+
 def push_page(key: str, make_page) -> None:
     """Open a page, unless the same page is already the one shown.
 
@@ -2296,6 +2300,7 @@ def push_page(key: str, make_page) -> None:
         key: Identifies the page (type and id, e.g. "album-123")
         make_page: Builds and returns the page to push
     """
+    before_page_opens()
     if getattr(navigation_view.get_visible_page(), "page_key", None) == key:
         return
 

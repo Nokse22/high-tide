@@ -265,7 +265,8 @@ template $HighTideWindow: Adw.ApplicationWindow {
 
             content: Adw.LayoutSlot {
               id: "content-navigation-view";
-              margin-bottom: 117;
+              // The bar is taller with larger text
+              margin-bottom: bind bottom_sheet.bottom-bar-height;
             };
 
             sheet: Adw.LayoutSlot {
