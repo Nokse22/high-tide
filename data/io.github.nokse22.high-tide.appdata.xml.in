@@ -99,6 +99,23 @@
   </screenshots>
 
   <releases>
+    <release version="1.19.0" date="2026-12-20">
+      <description translate="no">
+        <p>Mixes, radio and autoplay can skip songs from chosen countries, genres or alphabets, set in Preferences. Songs you pick yourself always play</p>
+        <p>Preferences can limit how much space played songs take, or turn keeping them off, and clear them</p>
+        <p>Songs greyed out in playlists made by other apps, such as imported from Spotify, play again</p>
+        <p>Opening someone from a song's credits shows the songs they're credited on when they have none of their own</p>
+        <p>Home loads again when you come back to it after an hour</p>
+        <p>Downloads no longer fail when TIDAL is slow to list them</p>
+        <p>The cache no longer removes songs you played lately or grows past its limit, and a stuck song no longer holds up the others</p>
+        <p>The player's menu is about the playing song, also after the next one starts, and its playlist search works</p>
+        <p>A song picked in the queue after scrolling is shown at the top instead of out of view</p>
+        <p>Moving covers no longer stay still or play at the wrong time</p>
+        <p>On phones, pages opened from the player no longer stay hidden behind it</p>
+        <p>Ctrl+S and Ctrl+R work on Cyrillic and Greek keyboard layouts, and Enter in an empty search field no longer opens a blank page</p>
+        <p>Updated translations for all 8 languages. Corrections from native speakers are welcome</p>
+      </description>
+    </release>
     <release version="1.18.0" date="2026-12-18">
       <description translate="no">
         <p>Songs can be dragged between the Queue and Next Songs, and the list scrolls while a dragged song is held near its top or bottom</p>
