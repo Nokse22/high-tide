@@ -91,6 +91,40 @@ def check_player(window, name):
     )
 
 
+def check_opened_from_player(window, name):
+    """A page opened from the open player isn't hidden behind it"""
+    from high_tide.lib import utils
+
+    window.bottom_sheet.set_open(True)
+    utils.push_page("made-up", lambda: Adw.NavigationPage(title=LONG))
+    settle(window)
+    expect(
+        not window.bottom_sheet.get_open(),
+        f"{name}: the player closes when a page is opened from it",
+    )
+    page = window.navigation_view.get_visible_page()
+    page.disconnect_all = lambda: None  # what the window calls on its pages
+    window.navigation_view.pop()
+
+
+def check_bottom_bar(window, name):
+    """The page ends where the bar below it starts, with larger text too"""
+    settings = Gtk.Settings.get_default()
+    dpi = settings.get_property("gtk-xft-dpi")
+    for scale in (1, 1.5):
+        settings.set_property("gtk-xft-dpi", int(96 * 1024 * scale))
+        settle(window)
+        bar = window.bottom_sheet.get_bottom_bar_height()
+        left = window.bottom_sheet.get_height() - window.navigation_view.get_height()
+        expect(
+            0 < bar == left,
+            f"{name}: with text x{scale} the bar is {bar} px high "
+            f"and the page leaves it {left}",
+        )
+    settings.set_property("gtk-xft-dpi", dpi)
+    settle(window)
+
+
 def open_page(window, template):
     """One of the app's pages with made-up names and all its buttons shown"""
     from high_tide.pages.page import Page
@@ -190,6 +224,9 @@ def check():
             for template in PAGES:
                 check_page(window, template, name)
             check_song_row(window, name)
+            if window.multilayout_view.get_layout_name() == "mobile":
+                check_opened_from_player(window, name)
+                check_bottom_bar(window, name)
     except Exception:
         traceback.print_exc()
         problems.append("the check itself failed")

@@ -116,6 +116,7 @@ class HighTideWindow(Adw.ApplicationWindow):
     sidebar_stack = Gtk.Template.Child()
     multilayout_view = Gtk.Template.Child()
     queue_split_view = Gtk.Template.Child()
+    bottom_sheet = Gtk.Template.Child()
     queue_panel_box = Gtk.Template.Child()
     queue_tab_box = Gtk.Template.Child()
     queue_page = Gtk.Template.Child()
@@ -392,6 +393,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         )
         for label in self.title_labels:
             label.connect("activate-link", utils.open_uri)
+        # On a phone the open player covers the page: it closes to show it
+        utils.before_page_opens = lambda: self.bottom_sheet.set_open(False)
 
         self.session = utils.create_tidal_session()
         # A key TIDAL renews is saved (_keep_renewed_login)
