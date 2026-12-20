@@ -1240,7 +1240,12 @@ class HighTideWindow(Adw.ApplicationWindow):
     def _load_video_cover_if_still_playing(self, album) -> bool:
         self.video_cover_timer = 0
         playing = self.player_object.song_album
-        if playing is not None and playing.id == album.id and not self.in_background:
+        if playing is None or playing.id != album.id:
+            return False
+        if self.in_background:
+            # The window was left meanwhile: it comes once that's back in front
+            self.video_cover_pending = playing
+        else:
             # The still cover may still be loading: it mustn't replace the video
             self.image_canc.cancel()
             self.image_canc = Gio.Cancellable.new()
@@ -1256,10 +1261,18 @@ class HighTideWindow(Adw.ApplicationWindow):
                 self.videoplayer,
                 album,
                 self._cover_dimensions(),
-                self.in_background,
+                lambda: self._can_show_video_cover(album),
                 self.image_canc,
             ),
         ).start()
+
+    def _can_show_video_cover(self, album) -> bool:
+        """Whether a moving cover that just finished downloading can start. Not if
+        the window was left meanwhile: it's loaded once that's back in front"""
+        if self.in_background:
+            self.video_cover_pending = album
+            return False
+        return True
 
     def stop_video_in_background(self, window, param):
         self.in_background = not self.is_active()
@@ -2485,22 +2498,15 @@ class HighTideWindow(Adw.ApplicationWindow):
             if self.video_cover_timer:
                 GLib.source_remove(self.video_cover_timer)
                 self.video_cover_timer = 0
+            # ... or still downloading
+            if self.image_canc:
+                self.image_canc.cancel()
+            self.image_canc = Gio.Cancellable.new()
 
             dimensions = self._cover_dimensions()
 
             if self.video_covers_enabled and album.video_cover:
-                self.video_cover_album = album.id
-                threading.Thread(
-                    target=utils.add_video_cover,
-                    args=(
-                        self.playing_track_picture,
-                        self.videoplayer,
-                        album,
-                        dimensions,
-                        self.in_background,
-                        self.image_canc,
-                    ),
-                ).start()
+                self._load_video_cover(album)
             else:
                 threading.Thread(
                     target=utils.add_picture,

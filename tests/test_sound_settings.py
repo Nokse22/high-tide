@@ -258,6 +258,48 @@ class MovingCoverTest(unittest.TestCase):
         self.assertEqual(win.video_cover_timer, 0)
         self.assertIsNone(win.video_cover_pending)
 
+    def test_turned_off_while_downloading_it_doesnt_come(self):
+        win = Mock(video_cover_timer=0)
+        downloading = win.image_canc
+        win.settings.get_boolean.return_value = True
+        with patch.object(window.threading, "Thread"):
+            window.HighTideWindow.change_video_covers_enabled(win, False)
+        downloading.cancel.assert_called_once_with()
+        self.assertIsNot(win.image_canc, downloading)
+
+    def test_window_left_right_after_a_song_started_it_comes_later(self):
+        album = SimpleNamespace(id=1)
+        win = Mock(in_background=True, video_cover_pending=None)
+        win.player_object.song_album = album
+        window.HighTideWindow._load_video_cover_if_still_playing(win, album)
+        win._load_video_cover.assert_not_called()
+        self.assertIs(win.video_cover_pending, album)
+
+    def downloaded(self, in_background):
+        """The player after a moving cover's download, and the cover still to come"""
+        album = SimpleNamespace(id=1)
+        win = Mock(in_background=in_background, video_cover_pending=None)
+        player = Mock()
+        with patch.object(utils, "get_video_cover_url", return_value="/cover.mp4"), \
+                patch.object(utils.GLib, "idle_add", lambda f, *args: f(*args)):
+            utils.add_video_cover(
+                Mock(), player, album, 320,
+                lambda: window.HighTideWindow._can_show_video_cover(win, album),
+                None,
+            )
+        return player, win.video_cover_pending, album
+
+    def test_window_left_while_downloading_it_waits(self):
+        player, pending, album = self.downloaded(in_background=True)
+        player.set_filename.assert_not_called()
+        player.play.assert_not_called()
+        self.assertIs(pending, album)
+
+    def test_in_front_it_plays_once_downloaded(self):
+        player, pending, _album = self.downloaded(in_background=False)
+        player.play.assert_called_once_with()
+        self.assertIsNone(pending)
+
 
 class OutputFailedTest(unittest.TestCase):
     def setUp(self):
