@@ -126,6 +126,10 @@ class SearchSuggestions:
         focus = Gtk.EventControllerFocus()
         focus.connect("leave", lambda *_: GLib.timeout_add(150, self._hide_unless_focused))
         entry.add_controller(focus)
+        # A click on an empty part of the page doesn't move the focus
+        self.clicks = None
+        self.popover.connect("map", self._watch_clicks)
+        self.popover.connect("unmap", self._stop_watching_clicks)
 
     def disconnect_all(self) -> None:
         self.hide()
@@ -147,6 +151,30 @@ class SearchSuggestions:
         if not (focus and focus.is_ancestor(self.entry)):
             self.hide()
         return False
+
+    def _watch_clicks(self, *_args) -> None:
+        self._stop_watching_clicks()
+        self.clicks = Gtk.GestureClick(
+            button=0, propagation_phase=Gtk.PropagationPhase.CAPTURE
+        )
+        self.clicks.connect("pressed", self._on_click)
+        self.entry.get_root().add_controller(self.clicks)
+
+    def _stop_watching_clicks(self, *_args) -> None:
+        if self.clicks is not None:
+            self.clicks.get_widget().remove_controller(self.clicks)
+            self.clicks = None
+
+    def _on_click(self, clicks, _presses, x, y) -> None:
+        window = clicks.get_widget()
+        event = clicks.get_current_event()
+        if event is not None and event.get_surface() != window.get_surface():
+            return  # in the list itself, which is a surface of its own
+        clicked = window.pick(x, y, Gtk.PickFlags.DEFAULT)
+        if clicked is None or not (
+            clicked is self.entry or clicked.is_ancestor(self.entry)
+        ):
+            self.hide()
 
     def _on_search_changed(self, entry) -> None:
         query = entry.get_text().strip()

@@ -114,7 +114,8 @@ class HTExplorePage(HTGenericPage):
         super().disconnect_all(*args)
 
     def on_search_activated(self, entry) -> None:
-        self.search(entry.get_text())
+        if entry.get_text().strip():
+            self.search(entry.get_text())
 
     def search(self, query: str) -> None:
         page = HTSearchPage(query).load()
