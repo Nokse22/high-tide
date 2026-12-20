@@ -26,7 +26,7 @@ from gi.repository import GLib, Gtk
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
-from tidalapi.media import Track
+from tidalapi.media import Track, Video
 from tidalapi.page import ItemList
 from tidalapi.playlist import Playlist
 
@@ -44,6 +44,9 @@ class HTArtistPage(Page):
     waits_for_favourites = True
 
     top_tracks: List[Track] = []
+    # The songs the artist is credited on, and a function giving all of them
+    credited_songs: List[Track] = []
+    get_credited_songs = None
     albums: List[Album] = []
     albums_ep_singles = []
     similar: List[Artist] = []
@@ -87,8 +90,9 @@ class HTArtistPage(Page):
         Singles, Compilations, Live albums, Playlists, Appears On, Influencers...
         (#208). Albums and EP & Singles stay High Tide's own lists, which hide
         other versions of a release; live albums and compilations are left out
-        of Albums, as TIDAL has rows for them. Videos, credits, links and Fans
-        Also Like (Similar Artists is shown instead) are left out."""
+        of Albums, as TIDAL has rows for them. Videos, links and Fans Also Like
+        (Similar Artists is shown instead) are left out. Credits are kept apart:
+        they're shown for someone without songs of their own."""
         try:
             categories = self.artist.page().categories
         except Exception as e:
@@ -101,6 +105,11 @@ class HTArtistPage(Page):
             title = getattr(category, "title", None) or ""
             items = [i for i in getattr(category, "items", None) or [] if i is not None]
             key = title.casefold()
+            more = getattr(category, "_more", None)
+            if items and "pages/contributor" in getattr(more, "api_path", ""):
+                self.credited_songs = [i for i in items if isinstance(i, Track)]
+                self.get_credited_songs = self._full_row(category, self.credited_songs)
+                continue
             # (the untitled first row is the page's header: the artist again)
             if not items or not title or key == "top tracks":
                 continue
@@ -161,7 +170,9 @@ class HTArtistPage(Page):
             page_items = module["pagedList"]["items"]
             parsed = ItemList(utils.session).parse(module).items
             loaded += len(page_items)
-            cache.extend(i for i in parsed if i is not None)
+            cache.extend(
+                i for i in parsed if i is not None and not isinstance(i, Video)
+            )
             return bool(page_items)
 
         def full(limit=None, offset=0):
@@ -260,6 +271,12 @@ class HTArtistPage(Page):
             self.artist.get_top_tracks,
             source=self.artist,
         )
+        if not self.top_tracks:
+            # A songwriter or producer, or a singer's other name: TIDAL has the two
+            # as different artists, and a song's credits can link to the empty one
+            self.new_track_list_for(
+                _("Credits"), self.credited_songs, self.get_credited_songs
+            )
 
         for name, row in self.rows:
             if name == "albums":
@@ -333,6 +350,8 @@ class HTArtistPage(Page):
 
     def on_play_button_clicked(self, btn) -> None:
         player = utils.player_object
+        if self._play_credited_songs(player.play_this):
+            return
         if not any(t.available for t in utils.filter_ai_items(self.top_tracks)):
             player.fetch_and_play(self.artist)
             return
@@ -341,4 +360,23 @@ class HTArtistPage(Page):
         player.load_rest_of_list(self.artist.get_top_tracks, len(self.top_tracks))
 
     def on_shuffle_button_clicked(self, btn) -> None:
+        if self._play_credited_songs(utils.player_object.shuffle_this):
+            return
         utils.player_object.fetch_and_play(self.artist, shuffle=True)
+
+    def _play_credited_songs(self, play) -> bool:
+        """Play what the page shows when the artist has no songs of their own.
+
+        Args:
+            play: the player's play_this or shuffle_this
+
+        Returns:
+            bool: False if the page doesn't show the credits
+        """
+        if self.top_tracks or not self.credited_songs:
+            return False
+        play(self.credited_songs)
+        utils.player_object.load_rest_of_list(
+            self.get_credited_songs, len(self.credited_songs)
+        )
+        return True
