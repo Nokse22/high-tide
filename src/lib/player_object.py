@@ -39,12 +39,12 @@ from gi.repository import Adw, GLib, GObject, Gst, Gio, GstController  # noqa: E
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
-from tidalapi.mix import Mix
+from tidalapi.mix import Mix, MixV2
 from tidalapi.playlist import Playlist
 from tidalapi.media import Track, ManifestMimeType
 
 from . import jack
-from . import cast, discord_rpc, dlna, scramble, utils
+from . import cast, discord_rpc, dlna, regions, scramble, utils
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +272,8 @@ class PlayerObject(GObject.GObject):
         # with the radio they come from
         self._autoplay_loading_for = None
         self._autoplay_sources: dict = {}
+        # The song the list playing was started with, see skip_regions
+        self._started_with: Track | None = None
         # Turned on during the list's last song, also while it's paused: carry on
         # from it too
         self.connect("notify::autoplay", lambda *_: self._autoplay_if_ending())
@@ -1063,8 +1065,14 @@ class PlayerObject(GObject.GObject):
 
         if not 0 <= index < len(tracks):
             return
-        self._play_order = list(tracks)
         track: Track = tracks[index]
+        self._started_with = track
+        if isinstance(self.play_source, (Mix, MixV2)):
+            # The song asked for always plays, wherever it's from
+            kept = [t is track or not regions.is_skipped(t) for t in tracks]
+            index = sum(kept[:index])
+            tracks = [t for t, keep in zip(tracks, kept) if keep]
+        self._play_order = list(tracks)
 
         # As in TIDAL's apps, the music stops after the last song unless
         # repeat is on (#261). With shuffle on, all the others are shuffled.
@@ -1088,6 +1096,9 @@ class PlayerObject(GObject.GObject):
         # Will result in play() call later
         self.playing = True
         self.play_track(track)
+        # Songs on a page opened before any region was picked
+        if regions.missing_details(self._from_mixes(self._tracks_to_play)):
+            self.skip_regions()
 
     def shuffle_this(
         self,
@@ -1157,7 +1168,14 @@ class PlayerObject(GObject.GObject):
         tracks_list: List[Track] | None = None
 
         if isinstance(thing, Mix):
-            tracks_list = utils.mix_tracks(thing)
+            songs = utils.mix_tracks(thing)
+            tracks_list = [t for t in songs if not regions.is_skipped(t)]
+            if songs and not tracks_list:
+                GLib.idle_add(
+                    utils.send_toast,
+                    _("All of these songs are from regions or genres you skip"),
+                    3,
+                )
         elif isinstance(thing, Album):
             tracks_list = thing.tracks()
         elif isinstance(thing, Playlist):
@@ -2201,6 +2219,56 @@ class PlayerObject(GObject.GObject):
         self._update_can_go_next()
         self.emit("song-added-to-queue")
 
+    def _from_mixes(self, tracks: List[Track]) -> List[Track]:
+        """Those of the songs to play that a mix, radio or autoplay put there"""
+        return [t for t in tracks if isinstance(self._source_of(t), (Mix, MixV2))]
+
+    def skip_regions(self) -> None:
+        """Leave the songs of skipped regions out of what is left to play of a mix,
+        radio or autoplay: the regions changed, or it wasn't known yet where some
+        songs are from. The song playing, the one the list was started with and the
+        queue stay: the user asked for those."""
+        if not regions.is_on():
+            return
+        request = self.list_request
+        by_mix: dict = {}
+        for track in self._from_mixes(self._tracks_to_play):
+            by_mix.setdefault(self._source_of(track).id, []).append(track)
+
+        def ask():
+            for mix_id, tracks in by_mix.items():
+                regions.fill_details(utils.session, mix_id, tracks)
+            GLib.idle_add(drop)
+
+        def drop():
+            if request != self.list_request:
+                return False
+            skipped = {
+                id(t)
+                for t in self._from_mixes(self._play_order + self._tracks_to_play)
+                if t is not self._current_track()
+                and t is not self._started_with
+                and regions.is_skipped(t)
+            }
+            if not skipped:
+                return False
+            for track_list in (
+                self._tracks_to_play,
+                self._shuffled_tracks_to_play,
+                self._play_order,
+            ):
+                track_list[:] = [t for t in track_list if id(t) not in skipped]
+            self.emit("next-songs-changed")
+            self._on_upcoming_changed()
+            # The song playing may be the last one now
+            self._autoplay_if_ending()
+            return False
+
+        if any(regions.missing_details(tracks) for tracks in by_mix.values()):
+            threading.Thread(target=ask, daemon=True).start()
+        else:
+            ask()
+
     def _autoplay_if_ending(self) -> None:
         """With autoplay on and repeat off, when the last song of the list starts,
         load its radio and add the songs not heard yet as the next songs, so the
@@ -2234,10 +2302,10 @@ class PlayerObject(GObject.GObject):
                 mix = utils.get_track(track.id).get_radio_mix()
                 songs = [
                     t
-                    for t in mix.items()
-                    if isinstance(t, Track)
-                    and getattr(t, "available", True)
+                    for t in utils.mix_tracks(mix)
+                    if getattr(t, "available", True)
                     and not utils.is_hidden_track(t)
+                    and not regions.is_skipped(t)
                     and new_song(t)
                 ]
             except Exception:

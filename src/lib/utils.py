@@ -48,7 +48,7 @@ from tidalapi.playlist import Folder, Playlist, UserPlaylist
 from tidalapi.media import Track, Video
 
 from ..pages import HTAlbumPage, HTArtistPage, HTMixPage, HTPlaylistPage
-from . import ai, answers
+from . import ai, answers, regions
 from .cache import HTCache
 
 logger = logging.getLogger(__name__)
@@ -2240,8 +2240,11 @@ def share_this(item: Any) -> None:
 
 def mix_tracks(mix: Any) -> List[Track]:
     """The songs of a mix. A mix can hold videos too (TIDAL's video mixes hold
-    nothing else): they are left out, High Tide plays music only."""
-    return [item for item in mix.items() if isinstance(item, Track)]
+    nothing else): they are left out, High Tide plays music only. With regions or
+    genres to skip, TIDAL is also asked where each song is from and its genres."""
+    tracks = [item for item in mix.items() if isinstance(item, Track)]
+    regions.fill_details(session, mix.id, tracks)
+    return tracks
 
 
 def get_type(item: Any) -> str:

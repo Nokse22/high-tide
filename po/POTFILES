@@ -42,6 +42,7 @@ src/new_playlist.py
 src/window.py
 src/lib/utils.py
 src/lib/player_object.py
+src/lib/regions.py
 src/lib/lastfm.py
 src/lib/listenbrainz.py
 src/lib/downloads.py
@@ -49,6 +50,7 @@ src/pages/from_function_page.py
 src/pages/generic_page.py
 src/pages/track_list_page.py
 src/widgets/playlist_options.py
+src/widgets/regions_page.py
 src/widgets/search_suggestions.py
 src/widgets/shortcuts_widget.py
 src/widgets/track_menu.py

@@ -90,6 +90,17 @@ Adw.PreferencesDialog _preference_window {
         title: _("Hide AI-generated music");
         subtitle: _("Leave AI-generated tracks out of lists and skip them during playback. TIDAL does not expose its AI content preference through the API, so this setting is stored locally.");
       }
+      Adw.ActionRow _regions_row {
+        title: _("Skip songs by release region");
+        subtitle-lines: 3;
+        use-markup: false;
+        activatable: true;
+
+        [suffix]
+        Image {
+          icon-name: "go-next-symbolic";
+        }
+      }
     }
 
     Adw.PreferencesGroup {
