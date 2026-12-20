@@ -189,6 +189,7 @@ class HighTideApplication(Adw.Application):
                 Gio.SettingsBindFlags.DEFAULT,
             )
             self.downloads_size_label = builder.get_object("_downloads_size_label")
+            self._setup_music_cache_rows(builder)
             if utils.downloads is not None:
                 utils.downloads.connect(
                     "changed", lambda *_: self.update_downloads_size()
@@ -428,10 +429,60 @@ class HighTideApplication(Adw.Application):
 
         self.update_blocked_rows()
         self.update_downloads_size()
+        self.update_music_cache_size()
         self.update_hidden_album_rows()
         self.preferences.present(self.win)
         # Its contents are only there once it's shown
         utils.fix_theme_icons(self.preferences)
+
+    def _setup_music_cache_rows(self, builder) -> None:
+        """How much the played songs may take, the space they use, and Clear"""
+        row = builder.get_object("_music_cache_row")
+        choices = utils.MUSIC_CACHE_CHOICES
+        row.set_model(
+            Gtk.StringList.new(
+                [_("Off") if gb == 0 else _("Up to {} GB").format(gb) for gb in choices]
+            )
+        )
+        current = self.settings.get_int("music-cache-gb")
+        # A value set by hand outside the choices: the nearest one
+        row.set_selected(
+            min(range(len(choices)), key=lambda i: abs(choices[i] - current))
+        )
+        self.music_cache_size_label = builder.get_object("_music_cache_size_label")
+        self.music_cache_clear_button = builder.get_object("_music_cache_clear_button")
+
+        def on_selected(row, _pspec):
+            gb = choices[row.get_selected()]
+            if gb != self.settings.get_int("music-cache-gb"):
+                self.settings.set_int("music-cache-gb", gb)
+                utils.MUSIC_CACHE_GB = gb
+                self.update_music_cache_size(utils.trim_music_cache)
+
+        row.connect("notify::selected", on_selected)
+        self.music_cache_clear_button.connect(
+            "clicked", lambda *_: self.update_music_cache_size(utils.clear_music_cache)
+        )
+
+    def update_music_cache_size(self, first=None) -> None:
+        """How much disk space the played songs take, in Preferences, after doing
+        first (removing some) if given"""
+        label, button = self.music_cache_size_label, self.music_cache_clear_button
+        button.set_sensitive(False)
+
+        def measure():
+            if first is not None:
+                first()
+            size = utils.music_cache_size()
+
+            def show():
+                label.set_label(GLib.format_size(size))
+                button.set_sensitive(size > 0)
+                return False
+
+            GLib.idle_add(show)
+
+        threading.Thread(target=measure, daemon=True).start()
 
     def update_downloads_size(self) -> None:
         """How much disk space the downloads take, in Preferences"""

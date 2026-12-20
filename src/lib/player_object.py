@@ -1638,6 +1638,8 @@ class PlayerObject(GObject.GObject):
 
         quality is the setting its stream was asked for with: by now it may have
         changed, and the song was then kept as a quality it isn't."""
+        if utils.MUSIC_CACHE_GB <= 0:
+            return  # Played songs aren't kept (Preferences)
         cached_music = scramble.cache_file(track.id, quality)
         if not utils.disk_has_room(utils.MUSIC_DIR):
             logger.warning(f"Not caching {track.id}: under 2 GB free on the disk")

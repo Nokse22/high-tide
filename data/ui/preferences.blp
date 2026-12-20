@@ -112,6 +112,30 @@ Adw.PreferencesDialog _preference_window {
     }
 
     Adw.PreferencesGroup {
+      title: _("Played Songs");
+      Adw.ComboRow _music_cache_row {
+        title: _("Keep on This Device");
+        subtitle: _("So playing them again needs no download. Downloads don't count");
+      }
+      Adw.ActionRow _music_cache_size_row {
+        title: _("Space Used by Played Songs");
+
+        [suffix]
+        Label _music_cache_size_label {
+          styles [
+            "dim-label",
+          ]
+        }
+
+        [suffix]
+        Button _music_cache_clear_button {
+          label: _("Clear");
+          valign: center;
+        }
+      }
+    }
+
+    Adw.PreferencesGroup {
       title: _("App");
       Adw.SwitchRow _background_row {
         title: _("Run in the background");

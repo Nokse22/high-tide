@@ -15,6 +15,7 @@ import support  # noqa: F401
 
 from high_tide.lib import scramble, utils
 from high_tide.lib.player_object import PlayerObject
+from high_tide.window import HighTideWindow
 
 DAY = 24 * 3600
 SIZE = 100_000
@@ -101,6 +102,36 @@ class CleanupTest(unittest.TestCase):
         folder = SimpleNamespace(exists=lambda: True, iterdir=lambda: iter(listed))
         utils.evict_cache(folder, FIVE)
         self.assertEqual(self.left(), [0, 1, 2, 3, 4])
+
+
+    def test_clear_removes_played_songs_but_not_downloads(self):
+        utils.downloads.kept_files = lambda: {self.song(8).name}
+        being_saved = self.dir / f"11_LOSSLESS{scramble.SUFFIX}"
+        being_saved.with_suffix(".tmp").write_bytes(b"half a song")
+        self.assertEqual(utils.music_cache_size(), 10 * os.path.getsize(self.song(0)) - os.path.getsize(self.song(8)))
+        utils.clear_music_cache()
+        self.assertEqual(sorted(f.name for f in self.dir.iterdir()), sorted([self.song(8).name, being_saved.with_suffix(".tmp").name]))
+
+    def test_off_keeps_no_played_song(self):
+        utils.downloads.kept_files = lambda: {self.song(8).name}
+        started = []
+        player = SimpleNamespace(_cache_lock=threading.Lock(), _closing=False)
+        with mock.patch.object(utils, "MUSIC_CACHE_GB", 0):
+            utils.trim_music_cache()
+            PlayerObject._start_caching(
+                player, SimpleNamespace(id=10), "LOSSLESS", lambda *a: started.append(a), None
+            )
+        time.sleep(0.1)
+        self.assertEqual((self.left(), started), ([8], []))
+
+    def test_a_smaller_choice_trims_at_once(self):
+        with mock.patch.object(utils, "MUSIC_CACHE_GB", 2.5 * SIZE / 1024**3):
+            window = SimpleNamespace()
+            settings = mock.Mock(get_int=lambda key: utils.MUSIC_CACHE_GB)
+            with mock.patch("high_tide.window.threading.Thread") as thread:
+                HighTideWindow._on_music_cache_gb_changed(window, settings, "music-cache-gb")
+            thread.call_args.kwargs["target"]()
+        self.assertEqual(self.left(), [0, 1])
 
 
 if __name__ == "__main__":
