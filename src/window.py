@@ -1731,7 +1731,12 @@ class HighTideWindow(Adw.ApplicationWindow):
         """
         keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
         keys.connect("key-pressed", self._on_playback_key)
+        keys.connect("key-released", self._on_key_released)
         self.add_controller(keys)
+        # The key held down that plays, pauses, shuffles or repeats (its keycode)
+        self._held_key = None
+        # A key let go in another window isn't noticed here
+        self.connect("notify::is-active", self._on_key_released)
         # Whether the focus got where it is by keyboard navigation (Tab, arrows).
         # The focus ring can't tell: GTK shows it after any key, so a button
         # clicked earlier looked keyboard-focused after any shortcut
@@ -1743,6 +1748,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             propagation_phase=Gtk.PropagationPhase.CAPTURE
         )
         popup_keys.connect("key-pressed", self._on_playback_key)
+        popup_keys.connect("key-released", self._on_key_released)
         self.volume_button.get_popup().add_controller(popup_keys)
 
     def _typing_in(self, widget) -> bool:
@@ -1761,7 +1767,28 @@ class HighTideWindow(Adw.ApplicationWindow):
     def _on_focus_moved(self, *_args) -> None:
         self._focus_by_keyboard = time.monotonic() - self._nav_key_at < 0.5
 
-    def _on_playback_key(self, _controller, keyval, _keycode, state) -> bool:
+    def _on_key_released(self, *_args) -> None:
+        self._held_key = None
+
+    def _pressed_again(self, keycode) -> bool:
+        """Whether this press only repeats because the key is held down: play/pause
+        and the like would switch back and forth many times a second"""
+        if self._held_key == keycode:
+            return True
+        self._held_key = keycode
+        return False
+
+    @staticmethod
+    def _is_letter(event, keyval, letter: int) -> bool:
+        """Whether the key is this letter's, also while a layout with other letters
+        (Cyrillic, Greek) is in use, where the same key types another one"""
+        if Gdk.keyval_to_lower(keyval) == letter:
+            return True
+        if event is None or Gdk.keyval_to_unicode(keyval) < 0x250:
+            return False  # a Latin letter: another shortcut
+        return event.matches(letter, Gdk.ModifierType.CONTROL_MASK) != Gdk.KeyMatch.NONE
+
+    def _on_playback_key(self, _controller, keyval, keycode, state) -> bool:
         mods = state & Gtk.accelerator_get_default_mod_mask()
         if keyval in self._NAV_KEYS and not mods & Gdk.ModifierType.CONTROL_MASK:
             self._nav_key_at = time.monotonic()
@@ -1776,22 +1803,26 @@ class HighTideWindow(Adw.ApplicationWindow):
                 return False
             return self._scroll_by_page(focus, keyval == Gdk.KEY_Page_Down)
         player = self.player_object
+        event = _controller.get_current_event() if ctrl else None
         if keyval == Gdk.KEY_space and not mods:
             if self._focus_by_keyboard and isinstance(focus, Gtk.Widget):
                 # Reached with Tab or the arrows: Space presses it
                 if focus.get_focusable() and focus is not self:
                     return False
-            player.play_pause()
+            if not self._pressed_again(keycode):
+                player.play_pause()
         elif ctrl and keyval == Gdk.KEY_Right:
             if player.can_go_next:
                 player.play_next(skip=True)
         elif ctrl and keyval == Gdk.KEY_Left:
             if player.can_go_prev:
                 player.play_previous()
-        elif ctrl and keyval in (Gdk.KEY_r, Gdk.KEY_R):
-            self.on_repeat_clicked()
-        elif ctrl and keyval in (Gdk.KEY_s, Gdk.KEY_S):
-            self.shuffle_button.set_active(not self.shuffle_button.get_active())
+        elif ctrl and self._is_letter(event, keyval, Gdk.KEY_r):
+            if not self._pressed_again(keycode):
+                self.on_repeat_clicked()
+        elif ctrl and self._is_letter(event, keyval, Gdk.KEY_s):
+            if not self._pressed_again(keycode):
+                self.shuffle_button.set_active(not self.shuffle_button.get_active())
         elif ctrl and keyval in (Gdk.KEY_Up, Gdk.KEY_Down):
             adjustment = self.volume_button.get_adjustment()
             step = 0.05 if keyval == Gdk.KEY_Up else -0.05
