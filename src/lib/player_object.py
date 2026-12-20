@@ -1066,31 +1066,28 @@ class PlayerObject(GObject.GObject):
         self._play_order = list(tracks)
         track: Track = tracks[index]
 
-        if not track.available:
-            self.play_this(thing, index + 1, tracks, source=source)
+        # As in TIDAL's apps, the music stops after the last song unless
+        # repeat is on (#261). With shuffle on, all the others are shuffled.
+        if self.shuffle:
+            self._tracks_to_play = tracks[index + 1 :] + tracks[:index]
         else:
-            # As in TIDAL's apps, the music stops after the last song unless
-            # repeat is on (#261). With shuffle on, all the others are shuffled.
-            if self.shuffle:
-                self._tracks_to_play = tracks[index + 1 :] + tracks[:index]
-            else:
-                self._tracks_to_play = tracks[index + 1 :]
-            self.tracks_to_play = self._tracks_to_play
-            # The song that was playing goes to the history, so Back returns to it.
-            # Not the clicked song itself (a double-click, or clicking it again):
-            # Back would only replay it
-            if current is not None and current is not track:
-                self._add_to_history(current)
-            # These songs are now played from this list
-            for listed in tracks:
-                listed.__dict__.pop("_ht_source", None)
+            self._tracks_to_play = tracks[index + 1 :]
+        self.tracks_to_play = self._tracks_to_play
+        # The song that was playing goes to the history, so Back returns to it.
+        # Not the clicked song itself (a double-click, or clicking it again):
+        # Back would only replay it
+        if current is not None and current is not track:
+            self._add_to_history(current)
+        # These songs are now played from this list
+        for listed in tracks:
+            listed.__dict__.pop("_ht_source", None)
 
-            if self.shuffle:
-                self._update_shuffle_queue()
+        if self.shuffle:
+            self._update_shuffle_queue()
 
-            # Will result in play() call later
-            self.playing = True
-            self.play_track(track)
+        # Will result in play() call later
+        self.playing = True
+        self.play_track(track)
 
     def shuffle_this(
         self,
@@ -1362,11 +1359,6 @@ class PlayerObject(GObject.GObject):
             self._play_cached_track(track, cached_music, gapless, request)
             return
 
-        if not track.available and not gapless:
-            # Greyed out in the lists: TIDAL has nothing to play for it
-            GLib.idle_add(self._on_load_failed, track, False)
-            return
-
         try:
             quality = utils.session.audio_quality
             stream = utils.get_stream(track)
@@ -1385,7 +1377,10 @@ class PlayerObject(GObject.GObject):
             if gapless:
                 GLib.idle_add(self._on_gapless_load_failed, track)
             else:
-                GLib.idle_add(self._on_load_failed, track)
+                # TIDAL marks old copies of a song as not streamable, but sends a
+                # newer copy's stream for them, as in its own apps. When it has
+                # nothing, such a song is skipped without a message, as before.
+                GLib.idle_add(self._on_load_failed, track, track.available)
 
     def _on_load_failed(self, track: Track, tell: bool = True) -> None:
         """A song asked for couldn't be loaded (TIDAL refused it, the network is

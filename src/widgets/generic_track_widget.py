@@ -126,10 +126,6 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
 
         self.track_duration_label.set_label(utils.pretty_duration(self.track.duration))
 
-        if not self.track.available:
-            self.set_activatable(False)
-            self.set_sensitive(False)
-
         self._update_now_playing()
         self.signals.append((
             utils.player_object,
