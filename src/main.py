@@ -328,7 +328,7 @@ class HighTideApplication(Adw.Application):
             def show_regions(*_args):
                 regions_row.set_subtitle(regions_page.summary(self.settings))
 
-            for key in ("skip-regions", "skip-other-alphabets"):
+            for key in ("skip-regions", "skip-other-alphabets", "skip-genres"):
                 self.settings.connect(f"changed::{key}", show_regions)
             show_regions()
             regions_row.connect(

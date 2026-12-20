@@ -1,7 +1,7 @@
 # Skipping songs by release region: mixes, radio and autoplay leave out songs whose
-# ISRC was registered in a picked country, or written in another alphabet. A song or
-# album started by the user always plays, and a song without an ISRC is never
-# skipped for its region.
+# ISRC was registered in a picked country, of a picked genre, or written in another
+# alphabet. A song or album started by the user always plays, and a song without an
+# ISRC or genres is never skipped for them.
 
 import copy
 import threading
@@ -43,6 +43,7 @@ AUSTRIAN, GERMAN, AMERICAN = "ATN261454503", "DEQR41700673", "QMDA72644884"
 class RegionsTest(unittest.TestCase):
     def setUp(self):
         regions._isrcs.clear()
+        regions._genres.clear()
         self.addCleanup(regions.set_skipped, [], False)
         regions.set_skipped(["AT"], False)
 
@@ -160,18 +161,18 @@ class MissingIsrcsTest(RegionsTest):
             {"totalNumberOfItems": 2, "items": [self.entry(2, GERMAN)]},
         ])
         tracks = [song(1), song(2), song(3)]
-        regions.fill_isrcs(session, "themix", tracks)
+        regions.fill_details(session, "themix", tracks)
         self.assertEqual([t.isrc for t in tracks], [AUSTRIAN, GERMAN, None])
         # Song 3 has none: not asked for again
         again = [song(1), song(3)]
-        regions.fill_isrcs(session, "themix", again)
+        regions.fill_details(session, "themix", again)
         self.assertTrue(regions.is_skipped(again[0]))
         self.assertEqual(session.request.request.call_count, 2)
 
     def test_not_asked_for_without_regions(self):
         regions.set_skipped([], True)
         session = self.session([])
-        regions.fill_isrcs(session, "themix", [song(1)])
+        regions.fill_details(session, "themix", [song(1)])
         session.request.request.assert_not_called()
 
     def test_no_answer_skips_nothing_and_is_asked_again(self):
@@ -179,9 +180,9 @@ class MissingIsrcsTest(RegionsTest):
         session.request.request.side_effect = OSError
         tracks = [song(1)]
         with self.assertLogs(regions.logger, "ERROR"):
-            regions.fill_isrcs(session, "themix", tracks)
+            regions.fill_details(session, "themix", tracks)
         self.assertFalse(regions.is_skipped(tracks[0]))
-        self.assertTrue(regions.missing_isrcs(tracks))
+        self.assertTrue(regions.missing_details(tracks))
 
 
 class OwnSongsTest(RegionsTest):
@@ -206,7 +207,7 @@ class OwnSongsTest(RegionsTest):
             request=SimpleNamespace(request=request),
             home=lambda: SimpleNamespace(categories=home),
         )
-        return regions.count_own_songs(session, saved, playlists)
+        return regions.count_countries(regions.own_songs(session, saved, playlists))
 
     def test_history_saved_songs_and_playlists_are_counted_once(self):
         lists = {
@@ -225,6 +226,97 @@ class OwnSongsTest(RegionsTest):
         with self.assertLogs(regions.logger, "ERROR"):
             counts = self.count(lists, playlists=[SimpleNamespace(id="mine")])
         self.assertEqual(counts, {"AT": 1})
+
+
+KPOP, POP = "154", "1"
+
+
+def genres_answer(genres):
+    """TIDAL's answer about the genres of songs: genre ids by song id"""
+    data = [
+        {
+            "id": str(i),
+            "relationships": {
+                "genres": {"data": [{"id": g, "type": "genres"} for g in ids]}
+            },
+        }
+        for i, ids in genres.items()
+    ]
+    return {"data": data}
+
+
+class GenresTest(RegionsTest):
+    """TIDAL gives songs genres; those tied to a place can be skipped"""
+
+    def setUp(self):
+        super().setUp()
+        regions.set_skipped([], False, [KPOP])
+        self.genres = {}
+        self.asked = []
+
+        def request(method, path, params, base_url=None):
+            self.assertEqual(
+                (path, base_url), ("tracks", "https://openapi.tidal.com/v2/")
+            )
+            ids = [int(i) for i in params["filter[id]"].split(",")]
+            self.asked.append(ids)
+            answer = genres_answer({i: self.genres[i] for i in ids if i in self.genres})
+            return Mock(json=lambda: answer)
+
+        self.session = SimpleNamespace(
+            request=SimpleNamespace(request=request), country_code="GB"
+        )
+
+    def test_a_picked_genre_is_skipped(self):
+        regions._genres.update({1: frozenset({KPOP, POP}), 2: frozenset({POP})})
+        self.assertTrue(regions.is_skipped(song(1, GERMAN)))
+        self.assertFalse(regions.is_skipped(song(2, GERMAN)))
+        # Not known: not skipped
+        self.assertFalse(regions.is_skipped(song(3, GERMAN)))
+
+    def test_only_genres_of_a_place_can_be_picked(self):
+        regions.set_skipped([], False, [POP])
+        self.assertFalse(regions.is_on())
+        regions._genres[1] = frozenset({POP})
+        self.assertFalse(regions.is_skipped(song(1)))
+
+    def test_every_genre_has_a_name(self):
+        names = regions.genre_names()
+        self.assertEqual(names.keys(), regions.GENRES.keys())
+        self.assertEqual(len(set(names.values())), len(names))
+        self.assertNotIn(POP, names)
+
+    def test_asked_for_a_few_at_a_time_and_only_once(self):
+        self.genres = {i: [KPOP] if i % 2 else [POP] for i in range(1, 25)}
+        tracks = [song(i, GERMAN) for i in range(1, 26)]
+        self.assertTrue(regions.missing_details(tracks))
+        regions.fill_details(self.session, "themix", tracks)
+        self.assertEqual([len(a) for a in self.asked], [20, 5])
+        self.assertFalse(regions.missing_details(tracks))
+        skipped = [t.id for t in tracks if regions.is_skipped(t)]
+        self.assertEqual(skipped, list(range(1, 25, 2)))
+        # Song 25 has no genre: not asked about again
+        regions.fill_details(self.session, "themix", [song(25, GERMAN)])
+        self.assertEqual(len(self.asked), 2)
+
+    def test_not_asked_for_without_genres(self):
+        regions.set_skipped(["AT"], True)
+        regions.fill_details(self.session, "themix", [song(1, GERMAN)])
+        self.assertEqual(self.asked, [])
+
+    def test_no_answer_skips_nothing_and_is_asked_again(self):
+        self.session.request.request = Mock(side_effect=OSError)
+        tracks = [song(1, GERMAN)]
+        with self.assertLogs(regions.logger, "ERROR"):
+            regions.fill_details(self.session, "themix", tracks)
+        self.assertFalse(regions.is_skipped(tracks[0]))
+        self.assertTrue(regions.missing_details(tracks))
+
+    def test_own_songs_counted_by_genre(self):
+        self.genres = {1: [KPOP, POP], 2: [POP], 3: [KPOP, "132"]}
+        songs = {"KRA111111111": 1, "USA222222222": 2, "KRA333333333": 3}
+        counts = regions.count_genres(self.session, songs)
+        self.assertEqual(counts, {KPOP: 2, "132": 1})
 
 
 class Player(PlayerObject):
@@ -359,6 +451,21 @@ class PlayingTest(RegionsTest):
             self.player.play_this(tracks, 0, source=mix_of(*tracks))
             self.assertEqual(self.played(), [11, 12, 13])
             self.settle()
+        self.assertEqual(self.played(), [11, 13])
+
+    def test_genres_not_known_yet_when_a_mix_song_is_clicked(self):
+        regions.set_skipped([], False, [KPOP])
+        tracks = [song(11, GERMAN), song(12, GERMAN), song(13, GERMAN)]
+
+        def fetch(session, ids):
+            regions._genres.update({i: frozenset({KPOP}) for i in ids if i != 13})
+            regions._genres.update({i: frozenset({POP}) for i in ids if i == 13})
+
+        with patch.object(regions, "fetch_genres", side_effect=fetch):
+            self.player.play_this(tracks, 0, source=mix_of(*tracks))
+            self.assertEqual(self.played(), [11, 12, 13])
+            self.settle()
+        # The K-pop song clicked keeps playing
         self.assertEqual(self.played(), [11, 13])
 
     def test_autoplay_leaves_them_out(self):

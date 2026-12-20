@@ -198,6 +198,11 @@
       <default>false</default>
       <summary>Leave songs written in another alphabet than the Latin one out of mixes, radio and autoplay</summary>
     </key>
+	  <key name="skip-genres" type="as">
+      <default>[]</default>
+      <summary>Genres whose songs mixes, radio and autoplay leave out</summary>
+      <description>TIDAL's genre ids</description>
+    </key>
 	  <key name="home-my-tracks" type="b">
       <default>false</default>
       <summary>Always show a My Tracks button on Home</summary>

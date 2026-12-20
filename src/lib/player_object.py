@@ -1097,7 +1097,7 @@ class PlayerObject(GObject.GObject):
         self.playing = True
         self.play_track(track)
         # Songs on a page opened before any region was picked
-        if regions.missing_isrcs(self._from_mixes(self._tracks_to_play)):
+        if regions.missing_details(self._from_mixes(self._tracks_to_play)):
             self.skip_regions()
 
     def shuffle_this(
@@ -1173,7 +1173,7 @@ class PlayerObject(GObject.GObject):
             if songs and not tracks_list:
                 GLib.idle_add(
                     utils.send_toast,
-                    _("All of these songs are from regions you skip"),
+                    _("All of these songs are from regions or genres you skip"),
                     3,
                 )
         elif isinstance(thing, Album):
@@ -2237,7 +2237,7 @@ class PlayerObject(GObject.GObject):
 
         def ask():
             for mix_id, tracks in by_mix.items():
-                regions.fill_isrcs(utils.session, mix_id, tracks)
+                regions.fill_details(utils.session, mix_id, tracks)
             GLib.idle_add(drop)
 
         def drop():
@@ -2264,7 +2264,7 @@ class PlayerObject(GObject.GObject):
             self._autoplay_if_ending()
             return False
 
-        if any(regions.missing_isrcs(tracks) for tracks in by_mix.values()):
+        if any(regions.missing_details(tracks) for tracks in by_mix.values()):
             threading.Thread(target=ask, daemon=True).start()
         else:
             ask()

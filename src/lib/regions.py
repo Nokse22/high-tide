@@ -22,7 +22,8 @@
 A song's region is the country its ISRC (the code of the recording) was
 registered in: the code's first two letters. It isn't always where the artist is
 from, or the language they sing in: a label or distributor abroad registers its
-songs in its own country. Songs written in another alphabet can be left out too.
+songs in its own country. Songs written in another alphabet, and songs of genres
+tied to a place (K-Pop, Schlager), can be left out too.
 """
 
 import logging
@@ -292,31 +293,103 @@ OTHER_CODES = {
     "ZB": "ZA",
 }
 
+# TIDAL's genres that belong to a place or a language, by their id. Plain ones
+# like Pop would take away most songs
+GENRES = {
+    "93": N_("Asian"),
+    "154": N_("K-Pop"),
+    "788": N_("Trot"),
+    "132": N_("J-Pop"),
+    "408": N_("Japanese"),
+    "376": N_("Anime"),
+    "793": N_("Visual Kei"),
+    "133": N_("C-Pop"),
+    "134": N_("Mandopop"),
+    "144": N_("Cantopop"),
+    "245": N_("Chinese"),
+    "783": N_("Taiwanese Pop"),
+    "784": N_("Hong Kong Pop"),
+    "421": N_("Pinoy Pop"),
+    "449": N_("Malaysian Pop"),
+    "292": N_("Indonesian"),
+    "94": N_("South Asian"),
+    "29": N_("Indian"),
+    "166": N_("Indian Pop"),
+    "79": N_("Bollywood"),
+    "274": N_("Punjabi"),
+    "118": N_("Tamil"),
+    "299": N_("Pakistani"),
+    "149": N_("Russian"),
+    "308": N_("Russian Pop"),
+    "196": N_("Eastern European"),
+    "762": N_("Balkan"),
+    "27": N_("Arabic"),
+    "121": N_("Middle Eastern"),
+    "801": N_("Turkish"),
+    "202": N_("Maghreb"),
+    "199": N_("Greek"),
+    "41": N_("African"),
+    "258": N_("Afrobeat"),
+    "659": N_("Afro Fusion"),
+    "13": N_("Latin"),
+    "75": N_("Latin Pop"),
+    "189": N_("Reggaeton"),
+    "74": N_("Brazilian"),
+    "135": N_("Sertanejo"),
+    "90": N_("Regional Mexican"),
+    "161": N_("Spanish"),
+    "310": N_("Rock en Español"),
+    "33": N_("French Pop"),
+    "77": N_("German Pop"),
+    "223": N_("German Rock"),
+    "59": N_("Schlager"),
+    "53": N_("Italian Pop"),
+    "72": N_("Dutch Pop"),
+    "261": N_("Nordic"),
+    "177": N_("Celtic"),
+}
+
 ISRC = re.compile(r"[A-Z]{2}[A-Z0-9]{3}\d{7}")
 # Each is at least one request to TIDAL
 PLAYLISTS_COUNTED = 20
+# The most songs TIDAL is asked for at once about genres, and asked about to count
+# the user's songs by genre
+GENRES_ASKED = 20
+SONGS_COUNTED = 1000
 # Their letters are used as decoration in Latin names (KoЯn, a lone Ω)
 LOOKALIKES = {"GREEK", "CYRILLIC", "COPTIC"}
 
 _skipped: set[str] = set()
 _skip_alphabets = False
+_skipped_genres: set[str] = set()
 # The ISRC of each song asked for, by the song's id; None when TIDAL has none
 _isrcs: dict[int, str | None] = {}
+# The genre ids of each song asked for, by the song's id
+_genres: dict[int, frozenset[str]] = {}
 
 
-def set_skipped(countries: Iterable[str], alphabets: bool) -> None:
-    """Set which countries' songs to skip, and whether to skip songs written in
-    another alphabet than the Latin one."""
+def set_skipped(
+    countries: Iterable[str], alphabets: bool, genres: Iterable[str] = ()
+) -> None:
+    """Set which countries' songs to skip, whether to skip songs written in
+    another alphabet than the Latin one, and which genres (by id) to skip."""
 
-    global _skipped, _skip_alphabets
+    global _skipped, _skip_alphabets, _skipped_genres
     _skipped = set(countries)
     _skip_alphabets = bool(alphabets)
+    _skipped_genres = set(genres) & set(GENRES)
 
 
 def is_on() -> bool:
     """Return whether any songs are to be skipped."""
 
-    return bool(_skipped) or _skip_alphabets
+    return bool(_skipped) or _skip_alphabets or bool(_skipped_genres)
+
+
+def genre_names() -> dict[str, str]:
+    """The genres that can be skipped, by their id, in the user's language."""
+
+    return {genre: _(name) for genre, name in GENRES.items()}
 
 
 def names() -> dict[str, str]:
@@ -365,9 +438,8 @@ def in_other_alphabet(text: str | None) -> bool:
         others = {_alphabet(c) for c in word} - {"LATIN", "MODIFIER"}
         if others - LOOKALIKES:
             return True
-        if others and len(word) > 1:
-            if not any(_alphabet(c) == "LATIN" for c in word):
-                return True
+        if others and len(word) > 1 and not any(_alphabet(c) == "LATIN" for c in word):
+            return True
     return False
 
 
@@ -386,34 +458,76 @@ def is_skipped(track: Any) -> bool:
 
     if _skipped and region_of(track) in _skipped:
         return True
+    if _skipped_genres and _genres.get(track.id, frozenset()) & _skipped_genres:
+        return True
     return _skip_alphabets and any(in_other_alphabet(t) for t in _texts(track))
 
 
-def missing_isrcs(tracks: Iterable[Any]) -> bool:
-    """Return whether TIDAL is still to be asked for the ISRC of some songs."""
-
-    return bool(_skipped) and any(
-        not getattr(t, "isrc", None) and t.id not in _isrcs for t in tracks
+def _missing_isrc(track: Any) -> bool:
+    return (
+        bool(_skipped) and not getattr(track, "isrc", None) and track.id not in _isrcs
     )
 
 
-def fill_isrcs(session: Any, mix_id: str, tracks: list[Any]) -> None:
-    """Give the songs of a mix or radio their ISRC, which TIDAL leaves out of the
-    page High Tide gets them from. Waits for TIDAL when some aren't known yet;
-    when it can't be asked, they stay without one and aren't skipped."""
+def _missing_genres(track: Any) -> bool:
+    return bool(_skipped_genres) and track.id not in _genres
 
-    if not _skipped:
-        return
-    if missing_isrcs(tracks):
+
+def missing_details(tracks: Iterable[Any]) -> bool:
+    """Return whether TIDAL is still to be asked where some songs are from or
+    what their genres are."""
+
+    return any(_missing_isrc(t) or _missing_genres(t) for t in tracks)
+
+
+def fill_details(session: Any, mix_id: str, tracks: list[Any]) -> None:
+    """Give the songs of a mix or radio their ISRC and genres, which TIDAL leaves
+    out of the page High Tide gets them from. Waits for TIDAL when some aren't
+    known yet; when it can't be asked, they stay unknown and aren't skipped."""
+
+    if any(_missing_isrc(t) for t in tracks):
         try:
             _isrcs.update(_ask(session, f"mixes/{mix_id}/items"))
             for track in tracks:
                 _isrcs.setdefault(track.id, None)
         except Exception:
             logger.exception(f"Couldn't get the ISRCs of mix {mix_id}")
-    for track in tracks:
-        if not getattr(track, "isrc", None):
-            track.isrc = _isrcs.get(track.id)
+    if _skipped:
+        for track in tracks:
+            if not getattr(track, "isrc", None):
+                track.isrc = _isrcs.get(track.id)
+    missing = [t.id for t in tracks if _missing_genres(t)]
+    if missing:
+        try:
+            fetch_genres(session, missing)
+        except Exception:
+            logger.exception(f"Couldn't get the genres of mix {mix_id}")
+
+
+def fetch_genres(session: Any, song_ids: list[int]) -> None:
+    """Ask TIDAL for the genres of songs, a few at a time. A song TIDAL doesn't
+    answer about has none."""
+
+    for start in range(0, len(song_ids), GENRES_ASKED):
+        asked = song_ids[start : start + GENRES_ASKED]
+        answer = session.request.request(
+            "GET",
+            "tracks",
+            params={
+                "filter[id]": ",".join(str(i) for i in asked),
+                "include": "genres",
+                "countryCode": session.country_code,
+            },
+            base_url="https://openapi.tidal.com/v2/",
+        ).json()
+        found = {}
+        for song in answer.get("data") or []:
+            genres = (song.get("relationships") or {}).get("genres") or {}
+            found[int(song["id"])] = frozenset(
+                str(g["id"]) for g in genres.get("data") or []
+            )
+        for song_id in asked:
+            _genres[song_id] = found.get(int(song_id), frozenset())
 
 
 def _ask(session: Any, path: str) -> dict[int, str | None]:
@@ -434,25 +548,52 @@ def _ask(session: Any, path: str) -> dict[int, str | None]:
             return found
 
 
-def count_own_songs(
+def own_songs(
     session: Any, saved: Iterable[Any], playlists: Iterable[Any]
 ) -> dict[str, int]:
-    """How many of the user's songs come from each country: those in the listening
-    history TIDAL shows on Home (the most played ones of all time, of the year and
-    of the last months), the saved ones and those in their newest playlists. Waits
-    for TIDAL, and fails when Home can't be loaded."""
+    """The user's songs: those in the listening history TIDAL shows on Home (the
+    most played ones of all time, of the year and of the last months), the saved
+    ones and those in their newest playlists. One id for each ISRC: a song on a
+    single and on an album is one song. Waits for TIDAL, and fails when Home can't
+    be loaded."""
 
-    isrcs = {getattr(song, "isrc", None) for song in saved}
+    songs = {}
+    for song in saved:
+        if getattr(song, "isrc", None):
+            songs.setdefault(song.isrc, song.id)
     lists = [f"mixes/{mix.id}/items" for mix in _listening_history(session)]
     lists += [f"playlists/{p.id}/items" for p in list(playlists)[:PLAYLISTS_COUNTED]]
     for path in lists:
         try:
-            isrcs.update(_ask(session, path).values())
+            for song_id, isrc in _ask(session, path).items():
+                if isrc:
+                    songs.setdefault(isrc, song_id)
         except Exception:
             logger.exception(f"Couldn't count the songs of {path}")
-    # By ISRC: a song on a single and on an album is one song
-    countries = (_country(isrc) for isrc in isrcs)
+    return songs
+
+
+def count_countries(songs: dict[str, int]) -> dict[str, int]:
+    """How many of some songs (by ISRC) come from each country"""
+
+    countries = (_country(isrc) for isrc in songs)
     return dict(Counter(country for country in countries if country))
+
+
+def count_genres(session: Any, songs: dict[str, int]) -> dict[str, int]:
+    """How many of some songs (by ISRC) are of each genre that can be skipped.
+    Waits for TIDAL; asks about at most SONGS_COUNTED songs."""
+
+    song_ids = list(songs.values())[:SONGS_COUNTED]
+    fetch_genres(session, [i for i in song_ids if i not in _genres])
+    return dict(
+        Counter(
+            genre
+            for i in song_ids
+            for genre in _genres.get(i, frozenset())
+            if genre in GENRES
+        )
+    )
 
 
 def _listening_history(session: Any) -> list[Any]:

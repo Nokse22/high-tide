@@ -175,7 +175,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             "changed::hide-ai-music", self.on_hide_ai_music_changed
         )
         self._set_skipped_regions()
-        for key in ("skip-regions", "skip-other-alphabets"):
+        for key in ("skip-regions", "skip-other-alphabets", "skip-genres"):
             self.settings.connect(f"changed::{key}", self.on_skipped_regions_changed)
 
         # Saved once a resize stops, not at every step of it: each save rewrites
@@ -2577,6 +2577,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         regions.set_skipped(
             self.settings.get_strv("skip-regions"),
             self.settings.get_boolean("skip-other-alphabets"),
+            self.settings.get_strv("skip-genres"),
         )
 
     def on_skipped_regions_changed(self, *_args):

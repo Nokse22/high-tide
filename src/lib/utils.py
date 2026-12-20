@@ -2240,10 +2240,10 @@ def share_this(item: Any) -> None:
 
 def mix_tracks(mix: Any) -> List[Track]:
     """The songs of a mix. A mix can hold videos too (TIDAL's video mixes hold
-    nothing else): they are left out, High Tide plays music only. With regions to
-    skip, TIDAL is also asked where each song is from."""
+    nothing else): they are left out, High Tide plays music only. With regions or
+    genres to skip, TIDAL is also asked where each song is from and its genres."""
     tracks = [item for item in mix.items() if isinstance(item, Track)]
-    regions.fill_isrcs(session, mix.id, tracks)
+    regions.fill_details(session, mix.id, tracks)
     return tracks
 
 
