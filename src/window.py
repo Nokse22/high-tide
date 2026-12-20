@@ -252,6 +252,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         toggle_block_track_action.connect("activate", self.on_toggle_block_playing_track)
         self.add_action(toggle_block_track_action)
 
+        self.more_button.connect("notify::active", self._on_more_button_active)
+
         # The song the block menu was opened for
         self.block_menu_track = None
         self.block_button.connect("notify::active", self.on_block_button_active)
@@ -1501,6 +1503,8 @@ class HighTideWindow(Adw.ApplicationWindow):
     def _set_more_menu(self, track) -> None:
         """Give the More button the song menu of the playing track, as on song rows
         (add to a playlist, play next, credits, copy share url, block...)"""
+        if self.more_button.get_active():
+            return  # open: it stays about its song, see _on_more_button_active
         for obj, handler in getattr(self, "_more_menu_signals", []):
             if obj.handler_is_connected(handler):
                 obj.disconnect(handler)
@@ -1509,6 +1513,20 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.more_button, self.more_button, track, self._more_menu_signals
         )
         self.more_button.set_sensitive(True)
+
+    def _on_more_button_active(self, *_args) -> None:
+        """The menu was closed: if the next song started meanwhile, it gets that one's.
+        A moment later, as what was chosen in it is done after it closes"""
+
+        def update():
+            track = self.player_object.playing_track
+            menu = getattr(self, "_more_menu", None)
+            if track is not None and (menu is None or menu.track is not track):
+                self._set_more_menu(track)
+            return False
+
+        if not self.more_button.get_active():
+            GLib.idle_add(update)
 
     @Gtk.Template.Callback("on_skip_forward_button_clicked")
     def on_skip_forward_button_clicked_func(self, widget):

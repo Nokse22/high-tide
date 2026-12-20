@@ -83,7 +83,10 @@ class TrackMenu:
             menu_button.set_create_popup_func(on_open)
 
     def _on_button_opens(self) -> None:
-        if self.menu_button.get_popover() is None:
+        # The player's button gets a new menu with each song: the popover may still
+        # be an earlier song's
+        popover = self.menu_button.get_popover()
+        if popover is None or popover.get_menu_model() != self.menu:
             # Submenus (Add to a playlist, Block artist) open beside the menu when
             # hovered, instead of replacing it after a click
             self.menu_button.set_popover(
