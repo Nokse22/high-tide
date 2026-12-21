@@ -58,7 +58,7 @@ class HTQueueWidget(Gtk.Box):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._dragged_row = None
-        # Kept as the drag starts: a song change rebuilds the lists meanwhile
+        # Kept as the drag starts: a song change can rebuild the dragged row meanwhile
         self._dragged_from_queue = False
         # The row showing where the dragged song will land
         self._drop_row = None
@@ -138,8 +138,8 @@ class HTQueueWidget(Gtk.Box):
                 self._refocus(self.queued_songs_list, index, keyboard)
             return False
 
-        # Not while the clicked button is still handling the click: the list
-        # is rebuilt
+        # Not while the clicked button is still handling the click: its row
+        # is removed
         GLib.idle_add(remove, priority=GLib.PRIORITY_HIGH_IDLE)
 
     def _remove_next(self, row) -> None:
@@ -160,15 +160,6 @@ class HTQueueWidget(Gtk.Box):
         root = self.get_root()
         focus = root.get_focus() if root else None
         return bool(root and root.get_focus_visible() and focus and focus.is_ancestor(self))
-
-    def _drop_focus_inside(self) -> None:
-        """Take the focus off a row about to be rebuilt. When the focused row (or
-        its remove button) went away, GTK moved the focus to another row and the
-        list scrolled to it: the list jumped after removing a song."""
-        root = self.get_root()
-        focus = root.get_focus() if root else None
-        if focus is not None and focus.is_ancestor(self):
-            root.set_focus(None)
 
     def _refocus(self, list_box, index, keyboard) -> None:
         """For keyboard use, put the focus on the song now where the removed one
@@ -428,17 +419,53 @@ class HTQueueWidget(Gtk.Box):
         handler = clock.connect("after-paint", after_paint)
         self.queue_draw()
 
-    @staticmethod
-    def _clear(list_box) -> None:
-        """Remove the rows of a list and let them go. A row follows the player
-        (song changes, play and pause) until it's disconnected: the rows of every
-        earlier rebuild stayed alive and kept doing that, slowing each song change
-        a little more"""
-        row = list_box.get_row_at_index(0)
-        while row:
+    def _sync(self, list_box, tracks, make_row) -> None:
+        """Make a list show these songs. The rows at the start and end that still
+        show the same songs in the same order are kept, and only the ones in
+        between are built again: rebuilding a long list row by row on each song
+        change or removal froze the window for seconds."""
+        rows = []
+        while (row := list_box.get_row_at_index(len(rows))) is not None:
+            rows.append(row)
+
+        same_start = 0
+        while (
+            same_start < len(rows)
+            and same_start < len(tracks)
+            and rows[same_start].track is tracks[same_start]
+        ):
+            same_start += 1
+        old_end, new_end = len(rows), len(tracks)
+        while (
+            old_end > same_start
+            and new_end > same_start
+            and rows[old_end - 1].track is tracks[new_end - 1]
+        ):
+            old_end -= 1
+            new_end -= 1
+
+        gone = rows[same_start:old_end]
+        root = self.get_root()
+        focus = root.get_focus() if root else None
+        if focus is not None and any(focus.is_ancestor(row) for row in gone):
+            # When the focused row went away, GTK moved the focus to another row
+            # and the list scrolled to it: the list jumped after removing a song
+            root.set_focus(None)
+        for row in gone:
+            # A row follows the player (song changes, play and pause) until it's
+            # disconnected: dropped rows stayed alive and kept doing that
             row.disconnect_all()
             list_box.remove(row)
-            row = list_box.get_row_at_index(0)
+        for position in range(same_start, new_end):
+            list_box.insert(make_row(tracks[position]), position)
+
+        # Each row's name is its place in the list, see _index_of
+        if len(gone) != new_end - same_start:
+            renamed = range(same_start, len(tracks))
+        else:
+            renamed = range(same_start, new_end)
+        for index in renamed:
+            list_box.get_row_at_index(index).set_name(str(index))
 
     def update_all(self, player) -> None:
         """Updates played songs, queue and next songs"""
@@ -449,68 +476,52 @@ class HTQueueWidget(Gtk.Box):
 
     def update_played_songs(self, player) -> None:
         """Updates played songs"""
-        self._drop_focus_inside()
-        self._clear(self.played_songs_list)
+        def make_row(track):
+            listing = HTGenericTrackWidget(track)
+            listing.hide_queue_button()
+            listing.never_mark_playing()
+            return listing
 
-        if len(player.played_songs) > 0:
-            self.played_songs_box.set_visible(True)
-            for index, track in enumerate(player.played_songs):
-                listing = HTGenericTrackWidget(track)
-                listing.hide_queue_button()
-                listing.never_mark_playing()
-                listing.set_name(str(index))
-                self.played_songs_list.append(listing)
-            self.played_in_view.refresh()
-        else:
-            self.played_songs_box.set_visible(False)
+        self._sync(self.played_songs_list, player.played_songs, make_row)
+        self.played_songs_box.set_visible(len(player.played_songs) > 0)
+        self.played_in_view.refresh()
 
     def update_playing_song(self, player) -> None:
         """Updates the playing song"""
-        self._drop_focus_inside()
-        self._clear(self.playing_song_list)
-
-        track = player.playing_track
-        self.playing_song_box.set_visible(track is not None)
-        if track is not None:
+        def make_row(track):
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()
             listing.hide_playing_icon()
-            self.playing_song_list.append(listing)
+            return listing
+
+        track = player.playing_track
+        self._sync(self.playing_song_list, [track] if track else [], make_row)
+        self.playing_song_box.set_visible(track is not None)
 
     def update_queue(self, player) -> None:
         """Updates the queue"""
-        self._drop_focus_inside()
-        self._clear(self.queued_songs_list)
+        def make_row(track):
+            listing = HTGenericTrackWidget(track)
+            listing.hide_queue_button()
+            listing.never_mark_playing()
+            listing.add_remove_button(self._remove_queued)
+            self._make_draggable(listing)
+            return listing
 
-        if len(player.queue) > 0:
-            self.queued_songs_box.set_visible(True)
-            for index, track in enumerate(player.queue):
-                listing = HTGenericTrackWidget(track)
-                listing.hide_queue_button()
-                listing.never_mark_playing()
-                listing.set_name(str(index))
-                listing.add_remove_button(self._remove_queued)
-                self._make_draggable(listing)
-                self.queued_songs_list.append(listing)
-            self.queued_in_view.refresh()
-        else:
-            self.queued_songs_box.set_visible(False)
+        self._sync(self.queued_songs_list, player.queue, make_row)
+        self.queued_songs_box.set_visible(len(player.queue) > 0)
+        self.queued_in_view.refresh()
 
     def update_next_songs(self, player) -> None:
         """Updates next songs"""
-        self._drop_focus_inside()
-        self._clear(self.next_songs_list)
+        def make_row(track):
+            listing = HTGenericTrackWidget(track)
+            listing.hide_queue_button()
+            listing.never_mark_playing()
+            listing.add_remove_button(self._remove_next)
+            self._make_draggable(listing)
+            return listing
 
-        if len(player.tracks_to_play) > 0:
-            self.next_songs_box.set_visible(True)
-            for index, track in enumerate(player.tracks_to_play):
-                listing = HTGenericTrackWidget(track)
-                listing.hide_queue_button()
-                listing.never_mark_playing()
-                listing.set_name(str(index))
-                listing.add_remove_button(self._remove_next)
-                self._make_draggable(listing)
-                self.next_songs_list.append(listing)
-            self.next_in_view.refresh()
-        else:
-            self.next_songs_box.set_visible(False)
+        self._sync(self.next_songs_list, player.tracks_to_play, make_row)
+        self.next_songs_box.set_visible(len(player.tracks_to_play) > 0)
+        self.next_in_view.refresh()
