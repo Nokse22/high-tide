@@ -2643,6 +2643,10 @@ def _picture_name(item: Any) -> str | None:
     return None
 
 
+# Seconds an earlier picture of a playlist or mix is kept after it was last used
+KEEP_EARLIER_PICTURE = 24 * 60 * 60
+
+
 def _get_changing_picture(item: Any, name: str, dimensions: int) -> str | None:
     """The picture of a playlist or mix as it is now. Until that can be downloaded
     (no network), the one it had before."""
@@ -2656,9 +2660,18 @@ def _get_changing_picture(item: Any, name: str, dimensions: int) -> str | None:
     before = [old for old in before if old != path and old.is_file()]
     found = _download_cached(path, lambda: item.image(dimensions=dimensions), "image")
     if found is None:
-        return str(before[-1]) if before else None
+        if not before:
+            return None
+        return str(max(before, key=lambda old: old.stat().st_mtime))
+    # Not the ones used lately: TIDAL can still give the earlier picture elsewhere
+    # (the mixes listed at start, while Home has today's), and a cover being shown
+    # from a file deleted under it was broken
     for old in before:
-        old.unlink(missing_ok=True)
+        try:
+            if time.time() - old.stat().st_mtime > KEEP_EARLIER_PICTURE:
+                old.unlink()
+        except OSError:
+            pass
     return found
 
 

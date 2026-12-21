@@ -3,7 +3,9 @@
 # downloaded here.
 
 import importlib
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -54,13 +56,32 @@ class CoversTest(unittest.TestCase):
         path = utils.get_image_url(item, 320)
         return path and Path(path).read_text()
 
+    def age(self, days=2):
+        """Make every saved picture last used this many days ago"""
+        then = time.time() - days * 24 * 60 * 60
+        for path in self.dir.iterdir():
+            os.utime(path, (then, then))
+
     def test_a_new_picture_replaces_the_old_one(self):
         for make in (playlist, mix):
             with self.subTest(make.__name__):
                 self.assertIn("first", self.shown(make("first")))
+                self.age()
                 self.assertIn("second", self.shown(make("second")))
         # One each: the old ones are gone
         self.assertEqual(len(list(self.dir.iterdir())), 2)
+
+    def test_an_old_picture_still_being_shown_stays(self):
+        # The mixes listed at start had yesterday's picture, Home got today's: the
+        # card about to show yesterday's found its file deleted and showed it broken
+        for make in (playlist, mix):
+            with self.subTest(make.__name__):
+                earlier = utils.get_image_url(make("yesterday"), 320)
+                self.assertIn("today", self.shown(make("today")))
+                self.assertIn("yesterday", Path(earlier).read_text())
+                # And asked for again, it doesn't take today's away either
+                self.assertIn("yesterday", self.shown(make("yesterday")))
+                self.assertIn("today", self.shown(make("today")))
 
     def test_the_same_picture_is_downloaded_once(self):
         for make in (playlist, mix):
@@ -71,6 +92,7 @@ class CoversTest(unittest.TestCase):
 
     def test_one_saved_by_an_older_version_is_replaced(self):
         (self.dir / f"{LIST}_320.jpg").write_text("saved in September")
+        self.age()
         self.assertIn("now", self.shown(playlist("now")))
         self.assertEqual(len(list(self.dir.iterdir())), 1)
 
@@ -78,6 +100,18 @@ class CoversTest(unittest.TestCase):
         self.shown(playlist("first"))
         self.network = False
         self.assertIn("first", self.shown(playlist("second")))
+
+    def test_without_a_network_the_last_one_used(self):
+        self.shown(playlist("first"))
+        self.age(0.5)
+        self.shown(playlist("second"))
+        self.network = False
+        self.assertIn("second", self.shown(playlist("third")))
+        self.network = True
+        self.age(0.5)
+        self.shown(playlist("first"))
+        self.network = False
+        self.assertIn("first", self.shown(playlist("third")))
 
     def test_other_sizes_are_left_alone(self):
         utils.get_image_url(playlist("first"), 640)
