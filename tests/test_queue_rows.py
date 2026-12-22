@@ -119,6 +119,20 @@ class QueueRowsTest(unittest.TestCase):
         self.assertEqual(len(self.built), 2)
         self.check_all()
 
+    def test_a_full_history_builds_only_the_new_rows(self):
+        # The history keeps its last 100 songs: each song change adds one at its end
+        # and drops one at its start, and every row of it was built again
+        self.player.played_songs = self.songs[100:200]
+        self.show_all()
+        old = list(self.panel.played_songs_list.rows)
+        self.built.clear()
+        self.player.played_songs = self.player.played_songs[1:] + [self.player.playing_track]
+        self.player.playing_track = self.player.tracks_to_play.pop(0)
+        self.show_all()
+        self.assertEqual(len(self.built), 2)
+        self.check_all()
+        self.assertEqual(sum(row.disconnected for row in old), 1)
+
     def test_the_same_song_twice(self):
         song = self.songs[5]
         self.player.tracks_to_play = [song, self.songs[6], song, self.songs[7], song]
@@ -133,7 +147,7 @@ class QueueRowsTest(unittest.TestCase):
         self.show_all()
         for _ in range(300):
             tracks = self.player.tracks_to_play
-            change = rng.choice(["remove", "add", "move", "next", "queue", "shuffle"])
+            change = rng.choice(["remove", "add", "move", "next", "queue", "shuffle", "drop"])
             if change == "remove" and tracks:
                 del tracks[rng.randrange(len(tracks))]
             elif change == "add":
@@ -146,6 +160,8 @@ class QueueRowsTest(unittest.TestCase):
                 self.player.playing_track = tracks.pop(0)
             elif change == "queue":
                 self.player.queue.insert(rng.randint(0, len(self.player.queue)), rng.choice(self.songs))
+            elif change == "drop":
+                del tracks[: rng.randint(1, 5)]
             elif change == "shuffle":
                 rng.shuffle(tracks)
             self.show_all()
