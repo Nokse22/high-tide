@@ -36,30 +36,25 @@ EDGE_SPEED = 900
 
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/widgets/queue_widget.ui")
 class HTQueueWidget(Gtk.Box):
-    """It is used to display the track queue, including played tracks,
-    tracks to play and tracks added to the queue"""
+    """Shows the songs played, the one playing and the queue: the songs still to
+    play, the ones added by hand among them"""
 
     __gtype_name__ = "HTQueueWidget"
 
     scrolled_window = Gtk.Template.Child()
     played_songs_list = Gtk.Template.Child()
     playing_song_list = Gtk.Template.Child()
-    queued_songs_list = Gtk.Template.Child()
     next_songs_list = Gtk.Template.Child()
 
     played_songs_box = Gtk.Template.Child()
     playing_song_box = Gtk.Template.Child()
-    queued_songs_box = Gtk.Template.Child()
     next_songs_box = Gtk.Template.Child()
 
-    clear_queue_button = Gtk.Template.Child()
     clear_next_songs_button = Gtk.Template.Child()
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self._dragged_row = None
-        # Kept as the drag starts: a song change can rebuild the dragged row meanwhile
-        self._dragged_from_queue = False
         # The row showing where the dragged song will land
         self._drop_row = None
         self._drop_below = False
@@ -72,7 +67,6 @@ class HTQueueWidget(Gtk.Box):
         self._shown_request = 0
         self._watch_hand_scrolling()
         self.played_in_view = RowsInView(self.played_songs_list)
-        self.queued_in_view = RowsInView(self.queued_songs_list)
         self.next_in_view = RowsInView(self.next_songs_list)
         # Where a dragged song is held, and the scrolling while that's near an edge
         self._drag_point = (0, 0)
@@ -94,19 +88,10 @@ class HTQueueWidget(Gtk.Box):
     def _on_playing_song_activated(self, list_box, row) -> None:
         utils.player_object.play_from_start()
 
-    @Gtk.Template.Callback("on_queued_song_activated")
-    def _on_queued_song_activated(self, list_box, row) -> None:
-        player = utils.player_object
-        self._play_row(row, player.queue, player.play_from_queue)
-
     @Gtk.Template.Callback("on_next_song_activated")
     def _on_next_song_activated(self, list_box, row) -> None:
         player = utils.player_object
         self._play_row(row, player.tracks_to_play, player.play_from_next_songs)
-
-    @Gtk.Template.Callback("on_clear_queue_clicked")
-    def _on_clear_queue_clicked(self, *args) -> None:
-        utils.player_object.clear_queue()
 
     @Gtk.Template.Callback("on_clear_next_songs_clicked")
     def _on_clear_next_songs_clicked(self, *args) -> None:
@@ -127,20 +112,6 @@ class HTQueueWidget(Gtk.Box):
             # The list changed since it was shown
             index = next((i for i, t in enumerate(tracks) if t is row.track), None)
         return index
-
-    def _remove_queued(self, row) -> None:
-        def remove():
-            player = utils.player_object
-            index = self._index_of(row, player.queue)
-            if index is not None:
-                keyboard = self._keyboard_focus()
-                player.remove_from_queue(index)
-                self._refocus(self.queued_songs_list, index, keyboard)
-            return False
-
-        # Not while the clicked button is still handling the click: its row
-        # is removed
-        GLib.idle_add(remove, priority=GLib.PRIORITY_HIGH_IDLE)
 
     def _remove_next(self, row) -> None:
         def remove():
@@ -189,15 +160,14 @@ class HTQueueWidget(Gtk.Box):
         self.drag_whole_rows = whole_rows
         # Not by building the lists again: this runs while the window is being
         # resized, and with many songs it froze for a moment
-        for list_box in (self.queued_songs_list, self.next_songs_list):
-            row = list_box.get_first_child()
-            while row is not None:
-                self._place_drag_source(row)
-                row = row.get_next_sibling()
+        row = self.next_songs_list.get_first_child()
+        while row is not None:
+            self._place_drag_source(row)
+            row = row.get_next_sibling()
 
     def _make_draggable(self, row) -> None:
-        """Let a queued or next song row be dragged to another place in the queue or
-        the next songs, by the whole row or by its handle"""
+        """Let a song of the queue be dragged to another place in it, by the whole
+        row or by its handle"""
         source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
         # Kept with the row's own connections, so they go when the row does
         row.signals += [
@@ -231,7 +201,6 @@ class HTQueueWidget(Gtk.Box):
                     return None
                 picked = picked.get_parent()
         self._dragged_row = row
-        self._dragged_from_queue = row.get_parent() is self.queued_songs_list
         return Gdk.ContentProvider.new_for_value(
             GObject.Value(GObject.TYPE_STRING, row.get_name())
         )
@@ -261,10 +230,9 @@ class HTQueueWidget(Gtk.Box):
             row.remove_css_class("drop-above" if below else "drop-below")
 
     def _update_drop_line(self) -> None:
-        """Show the line at the queued or next song under the pointer, if any"""
+        """Show the line at the song of the queue under the pointer, if any"""
         row = self.scrolled_window.pick(*self._drag_point, Gtk.PickFlags.INSENSITIVE)
-        lists = (self.queued_songs_list, self.next_songs_list)
-        while row is not None and row.get_parent() not in lists:
+        while row is not None and row.get_parent() is not self.next_songs_list:
             row = row.get_parent()
         below = False
         if row is not None:
@@ -330,30 +298,26 @@ class HTQueueWidget(Gtk.Box):
         if dragged is None or row is None or dragged is row:
             return False
         player = utils.player_object
-        from_queue = self._dragged_from_queue
-        to_queue = row.get_parent() is self.queued_songs_list
-        index = self._index_of(
-            dragged, player.queue if from_queue else player.tracks_to_play
-        )
-        target_index = self._index_of(
-            row, player.queue if to_queue else player.tracks_to_play
-        )
-        if index is None or target_index is None:
-            return False
-        # Above or below the row it's dropped on, where the line was
-        new_index = target_index + (1 if below else 0)
-        if from_queue == to_queue:
+
+        def places():
+            index = self._index_of(dragged, player.tracks_to_play)
+            target_index = self._index_of(row, player.tracks_to_play)
+            if index is None or target_index is None:
+                return None
+            # Above or below the row it's dropped on, where the line was
+            new_index = target_index + (1 if below else 0)
             if index < new_index:
                 new_index -= 1  # counted without the moved track
-            if new_index == index:
-                return False
-            move = player.move_in_queue if to_queue else player.move_in_next_songs
-        else:
-            move = player.move_to_queue if to_queue else player.move_to_next_songs
+            return None if new_index == index else (index, new_index)
+
+        if places() is None:
+            return False
 
         def apply():
-            move(index, new_index)
-            if not (from_queue and to_queue):
+            # Again: a song that started meanwhile left the queue
+            moved = places()
+            if moved is not None:
+                player.move_in_next_songs(*moved)
                 self.update_next_songs(player)
             return False
 
@@ -486,10 +450,9 @@ class HTQueueWidget(Gtk.Box):
             list_box.get_row_at_index(index).set_name(str(index))
 
     def update_all(self, player) -> None:
-        """Updates played songs, queue and next songs"""
+        """Updates the played songs, the playing one and the queue"""
         self.update_played_songs(player)
         self.update_playing_song(player)
-        self.update_queue(player)
         self.update_next_songs(player)
 
     def update_played_songs(self, player) -> None:
@@ -516,22 +479,8 @@ class HTQueueWidget(Gtk.Box):
         self._sync(self.playing_song_list, [track] if track else [], make_row)
         self.playing_song_box.set_visible(track is not None)
 
-    def update_queue(self, player) -> None:
-        """Updates the queue"""
-        def make_row(track):
-            listing = HTGenericTrackWidget(track)
-            listing.hide_queue_button()
-            listing.never_mark_playing()
-            listing.add_remove_button(self._remove_queued)
-            self._make_draggable(listing)
-            return listing
-
-        self._sync(self.queued_songs_list, player.queue, make_row)
-        self.queued_songs_box.set_visible(len(player.queue) > 0)
-        self.queued_in_view.refresh()
-
     def update_next_songs(self, player) -> None:
-        """Updates next songs"""
+        """Updates the queue"""
         def make_row(track):
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()

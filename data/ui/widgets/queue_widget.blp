@@ -73,7 +73,7 @@ template $HTQueueWidget: Box {
           }
         }
 
-        Box queued_songs_box {
+        Box next_songs_box {
           orientation: vertical;
           spacing: 6;
 
@@ -89,46 +89,9 @@ template $HTQueueWidget: Box {
               label: _("Queue");
             }
 
-            Button clear_queue_button {
-              label: _("Clear");
-              tooltip-text: _("Remove all songs from the queue");
-              valign: center;
-              clicked => $on_clear_queue_clicked();
-
-              styles [
-                "flat",
-              ]
-            }
-          }
-
-          ListBox queued_songs_list {
-            row-activated => $on_queued_song_activated();
-
-            styles [
-              "tracks-list-box",
-            ]
-          }
-        }
-
-        Box next_songs_box {
-          orientation: vertical;
-          spacing: 6;
-
-          Box {
-            Label {
-              styles [
-                "title-4",
-              ]
-
-              ellipsize: end;
-              hexpand: true;
-              xalign: 0.0;
-              label: _("Next Songs");
-            }
-
             Button clear_next_songs_button {
               label: _("Clear");
-              tooltip-text: _("Remove all next songs");
+              tooltip-text: _("Remove all songs from the queue");
               valign: center;
               clicked => $on_clear_next_songs_clicked();
 
