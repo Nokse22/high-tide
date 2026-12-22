@@ -122,6 +122,8 @@ class DownloadManager(GObject.Object):
         self._saved: frozenset | None = None
         # Downloading stopped for lack of disk space (said once, see _work)
         self.out_of_space = False
+        # Said once a session: downloads can't work with a QR code login
+        self.login_noticed = False
         # The ids whose covers the image cache keeps, worked out once per change
         self._cover_ids: frozenset | None = None
         # The daily check and the one when the connection comes back, see start
@@ -380,6 +382,20 @@ class DownloadManager(GObject.Object):
         """Register this device for offline use, once"""
         if self.client_id is not None:
             return True
+        if utils.device_login:
+            # A QR code login is TIDAL's car app to TIDAL, which it never lets
+            # download: only the browser login (its phone app) can
+            if not self.login_noticed:
+                self.login_noticed = True
+                GLib.idle_add(
+                    utils.send_toast,
+                    _(
+                        "TIDAL only allows downloads with the browser login. To "
+                        "download, log out and log back in with “Sign in another way”."
+                    ),
+                    8,
+                )
+            return False
         response = self._request("GET", "sessions")
         if response is None or not response.ok:
             return False
@@ -496,7 +512,10 @@ class DownloadManager(GObject.Object):
         key = collection_key(item)
         kind, item_id = key.split(":", 1)
         if not self._register_device():
-            GLib.idle_add(utils.send_toast, _("TIDAL didn't allow downloads on this device"), 3)
+            if not utils.device_login:
+                GLib.idle_add(
+                    utils.send_toast, _("TIDAL didn't allow downloads on this device"), 3
+                )
             return
         if not self._list_on_tidal(kind, item_id):
             # TIDAL may have taken it all the same and only not shown it yet: left
