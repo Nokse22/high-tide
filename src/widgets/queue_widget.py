@@ -428,23 +428,39 @@ class HTQueueWidget(Gtk.Box):
         while (row := list_box.get_row_at_index(len(rows))) is not None:
             rows.append(row)
 
-        same_start = 0
-        while (
-            same_start < len(rows)
-            and same_start < len(tracks)
-            and rows[same_start].track is tracks[same_start]
-        ):
-            same_start += 1
-        old_end, new_end = len(rows), len(tracks)
-        while (
-            old_end > same_start
-            and new_end > same_start
-            and rows[old_end - 1].track is tracks[new_end - 1]
-        ):
-            old_end -= 1
-            new_end -= 1
+        def matching(skip):
+            """With the first skip rows dropped: how many rows at the start match,
+            and where the matching rows at the end start, in rows and in tracks"""
+            start = 0
+            while (
+                skip + start < len(rows)
+                and start < len(tracks)
+                and rows[skip + start].track is tracks[start]
+            ):
+                start += 1
+            old_end, new_end = len(rows), len(tracks)
+            while (
+                old_end > skip + start
+                and new_end > start
+                and rows[old_end - 1].track is tracks[new_end - 1]
+            ):
+                old_end -= 1
+                new_end -= 1
+            return start, old_end, new_end
 
-        gone = rows[same_start:old_end]
+        skip = 0
+        same_start, old_end, new_end = matching(0)
+        if rows and tracks and rows[0].track is not tracks[0]:
+            # Songs left the start: the history keeps only its last songs, so
+            # one more at its end drops one at its start, and neither end matched
+            first = next((k for k, row in enumerate(rows) if row.track is tracks[0]), None)
+            if first is not None:
+                shifted = matching(first)
+                if shifted[0] - shifted[1] > same_start - old_end:
+                    skip = first
+                    same_start, old_end, new_end = shifted
+
+        gone = rows[:skip] + rows[skip + same_start : old_end]
         root = self.get_root()
         focus = root.get_focus() if root else None
         if focus is not None and any(focus.is_ancestor(row) for row in gone):
@@ -460,7 +476,9 @@ class HTQueueWidget(Gtk.Box):
             list_box.insert(make_row(tracks[position]), position)
 
         # Each row's name is its place in the list, see _index_of
-        if len(gone) != new_end - same_start:
+        if skip:
+            renamed = range(len(tracks))
+        elif len(gone) != new_end - same_start:
             renamed = range(same_start, len(tracks))
         else:
             renamed = range(same_start, new_end)
