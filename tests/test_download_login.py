@@ -66,7 +66,7 @@ class DownloadLoginTest(unittest.TestCase):
         self.download(times=2)
         self.assertEqual(len(self.said), 1)
         self.assertIn("browser login", self.said[0])
-        self.assertIn("Sign in another way", self.said[0])
+        self.assertIn("instead of the QR code", self.said[0])
         # TIDAL isn't asked: it always refuses this login
         self.assertEqual(self.asked, [])
 

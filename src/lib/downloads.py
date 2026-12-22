@@ -391,7 +391,8 @@ class DownloadManager(GObject.Object):
                     utils.send_toast,
                     _(
                         "TIDAL only allows downloads with the browser login. To "
-                        "download, log out and log back in with “Sign in another way”."
+                        "download, log out and log back in with the browser login "
+                        "instead of the QR code."
                     ),
                     8,
                 )
