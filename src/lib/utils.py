@@ -1382,13 +1382,8 @@ def queue_menu(item) -> tuple:
     menu = Gio.Menu()
     menu.append(_("Play next"), "queue.play-next")
     menu.append(_("Add to queue"), "queue.add-to-queue")
-    menu.append(_("Play last"), "queue.play-last")
     actions = Gio.SimpleActionGroup()
-    for name, where in (
-        ("play-next", "next"),
-        ("add-to-queue", "queue"),
-        ("play-last", "end"),
-    ):
+    for name, where in (("play-next", "next"), ("add-to-queue", "queue")):
         action = Gio.SimpleAction.new(name, None)
         action.connect("activate", lambda *_args, w=where: queue_whole(item, w))
         actions.add_action(action)
@@ -1423,9 +1418,9 @@ def _on_download_changed(action, value, item) -> None:
 
 
 def queue_whole(item, where: str) -> None:
-    """Queue every song of an album, playlist or mix, the songs Play would play:
-    where is "next" (before everything queued), "queue" (after it) or "end"
-    (after everything still to play)"""
+    """Add every song of an album, playlist or mix to the queue, the songs Play
+    would play: where is "next" (at the start of the queue) or "queue" (at its
+    end)"""
 
     def fetch():
         tracks = []
@@ -1447,14 +1442,10 @@ def queue_whole(item, where: str) -> None:
             send_toast(_("Couldn't add the songs to the queue"), 3)
             return False
         count = len(tracks)
-        if where == "end":
-            player_object.add_to_end(tracks, item)
-            text = ngettext("{} song plays last", "{} songs play last", count)
-        else:
-            player_object.add_tracks_to_queue(tracks, where == "next", item)
+        player_object.add_tracks_to_queue(tracks, where == "next", item)
         if where == "next":
             text = ngettext("{} song plays next", "{} songs play next", count)
-        elif where == "queue":
+        else:
             text = ngettext("{} song added to the queue", "{} songs added to the queue", count)
         send_toast(text.format(count), 2)
         return False

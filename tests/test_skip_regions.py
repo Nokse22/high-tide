@@ -325,7 +325,6 @@ class Player(PlayerObject):
     def __init__(self, shuffle=False):
         GObject.Object.__init__(self)
         for name in (
-            "queue",
             "played_songs",
             "_tracks_to_play",
             "_shuffled_tracks_to_play",
@@ -339,7 +338,6 @@ class Player(PlayerObject):
         self._autoplay_loading_for = self._rest_request = None
         self._asked_track = self._started_with = None
         self.playing_track = None
-        self.playing_from_queue = False
         self._shuffle = shuffle
         self._repeat_type = RepeatType.NONE
         self.autoplay = False
@@ -424,16 +422,14 @@ class PlayingTest(RegionsTest):
     def test_picking_a_region_while_a_mix_plays(self):
         regions.set_skipped([], False)
         self.player.play_this(self.tracks, 0, source=mix_of(*self.tracks))
-        by_hand = song(6, AUSTRIAN)
-        queued = song(7, AUSTRIAN)
-        self.player.add_to_end([by_hand])
-        self.player.queue.append(queued)
+        mix = mix_of(*self.tracks)
+        self.player.add_next(song(6, AUSTRIAN), mix)
+        self.player.add_to_queue(song(7, AUSTRIAN), mix)
         regions.set_skipped(["AT"], False)
         self.player.skip_regions()
         self.settle()
-        # The one playing, the one added by hand and the queue stay
-        self.assertEqual(self.played(), [1, 2, 4, 5, 6])
-        self.assertEqual(self.player.queue, [queued])
+        # The one playing and the ones added by hand stay, also from a mix
+        self.assertEqual(self.played(), [1, 6, 2, 4, 5, 7])
 
     def test_picking_a_region_while_an_album_plays(self):
         regions.set_skipped([], False)

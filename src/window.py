@@ -748,7 +748,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         # these
         self.queue_restored = False
         self.history_restored = False
-        self.player_object.clear_queue()
+        self.player_object.clear_next_songs()
         del self.player_object.played_songs[:]
         self.player_object.can_go_prev = False
         self.player_object.notify("can-go-prev")
@@ -882,10 +882,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         if not tracks:
             def restore_queue_only():
                 started = already_playing()
-                if queue:
-                    self.player_object.restore_queue(
-                        queue, queue_playing and not started
-                    )
+                # Something else started meanwhile replaced the queue
+                if queue and not started:
+                    self.player_object.restore_added(queue, queue_playing)
                 self.queue_restored = True
                 self.save_queue()
                 if queue_playing and not started:
@@ -908,6 +907,9 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         def restore():
             started = already_playing()
+            player = self.player_object
+            # Songs added while this was being fetched: kept, at the end
+            early = [t for t in player.tracks_to_play if player.is_added(t)]
             # Shuffle first, so the other songs are the shuffled ones (#255)
             self.player_object.shuffle = shuffle
             if not started:
@@ -915,11 +917,13 @@ class HighTideWindow(Adw.ApplicationWindow):
                 self.player_object.play_this(tracks, index, source=source)
                 if shuffle:
                     self.player_object.restore_shuffled_order(shuffle_order)
-            # The queue goes before the rest of the list; a queued song that was
-            # playing plays again (it only comes first in the queue if something
-            # else plays already)
-            if queue:
-                self.player_object.restore_queue(queue, queue_playing and not started)
+            # The songs added to the queue go back where they were in it; one
+            # that was playing plays again. Something else started meanwhile
+            # replaced the queue
+            if queue and not started:
+                self.player_object.restore_added(queue, queue_playing)
+            if early and not started:
+                player.append_added(early)
             self.queue_restored = True
             self.save_queue()
             if not started:
@@ -1084,29 +1088,41 @@ class HighTideWindow(Adw.ApplicationWindow):
         return None
 
     def save_queue(self) -> None:
-        """Save the queue, with what each song was queued from and the queued
-        song playing, if any, so the queue is still there after a restart"""
+        """Save the songs added to the queue by hand, with what each was added
+        from and where it is in the queue, and the added song playing, if any. The
+        rest of the queue comes back from the list played (save_last_playing_thing)"""
         if not self.queue_restored:
-            # Saving now would drop the queue that is still being restored
+            # Saving now would drop the songs that are still being restored
             return
         player = self.player_object
-        songs = list(player.queue)
-        playing = player.playing_from_queue and player.playing_track is not None
-        if playing:
-            songs.insert(0, player.playing_track)
+        songs = []
+        if player.playing_added_song:
+            songs.append(("1", player.playing_track, 0))
+        # Each with how many of the list's own songs come before it: the list
+        # comes back from where it was, and an added song that can't be found
+        # then doesn't move the others
+        own = 0
+        for track in player.tracks_to_play:
+            if player.is_added(track):
+                songs.append(("0", track, own))
+            else:
+                own += 1
         entries = []
-        for position, track in enumerate(songs):
+        for current, track, place in songs:
             kind, thing_id = self._source_ref(track.__dict__.get("_ht_source"))
-            current = "1" if playing and position == 0 else "0"
-            entries.append(f"{current}\t{track.id}\t{kind}\t{thing_id}")
+            entries.append(f"{current}\t{track.id}\t{kind}\t{thing_id}\t{place}")
         self.settings.set_strv("queue-songs", entries)
 
     def _fetch_saved_queue(self) -> tuple:
-        """Get the songs of the queue saved before the last restart, with what
-        they were queued from, and whether the first one was playing"""
+        """Get the songs added to the queue before the last restart, with what
+        they were added from and where they were, and whether the first one was
+        playing"""
         try:
             saved = [e.split("\t") for e in self.settings.get_strv("queue-songs")]
-            saved = [e for e in saved if len(e) == 4 and e[1]]
+            saved = [e for e in saved if len(e) in (4, 5) and e[1]]
+            # Older versions kept added songs apart, played before the rest: in
+            # front of the queue, in their order
+            saved = [e if len(e) == 5 else e + ["0"] for e in saved]
             if not saved:
                 return [], False
 
@@ -1124,18 +1140,19 @@ class HighTideWindow(Adw.ApplicationWindow):
                     logger.info(f"Can't get {ref} for the queue")
                     return None
 
-            refs = {(kind, thing_id) for _, _, kind, thing_id in saved}
+            refs = {(kind, thing_id) for _, _, kind, thing_id, _ in saved}
             with ThreadPoolExecutor(max_workers=8) as pool:
                 tracks = list(pool.map(get_track, saved))
                 sources = dict(zip(refs, pool.map(get_source, refs)))
             queue = []
             playing = False
-            for track, (current, _, kind, thing_id) in zip(tracks, saved):
+            for track, (current, _, kind, thing_id, place) in zip(tracks, saved):
                 if track is None or utils.is_hidden_track(track):
                     continue
                 if current == "1" and not queue:
                     playing = True
-                queue.append((track, sources.get((kind, thing_id))))
+                place = int(place) if place.isdigit() else 0
+                queue.append((track, sources.get((kind, thing_id)), place))
             logger.info(f"Queue restored: {len(queue)} songs, first playing: {playing}")
             return queue, playing
         except Exception:
@@ -1212,10 +1229,10 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         Saves what the song is played from (an album, playlist, mix, artist or
         the saved tracks) and the song itself; a song played on its own or from
-        search results is saved alone. A song from the queue isn't saved, so the
-        list it interrupted continues: its next song is saved as where it goes on,
-        and the queue itself (with the queued song playing) by save_queue. Also
-        saves the history.
+        search results is saved alone. A song added to the queue by hand isn't
+        saved here, so the list it's played in continues: the list's next song is
+        saved as where it goes on, and the added songs (with the one playing) by
+        save_queue. Also saves the history.
         """
         self.save_history()
         self.save_queue()
@@ -1223,8 +1240,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         track = player.playing_track
         if track is None:
             return
-        upcoming = list(player.tracks_to_play)
-        if player.playing_from_queue:
+        # The list's own songs: the added ones are saved by save_queue
+        upcoming = [t for t in player.tracks_to_play if not player.is_added(t)]
+        if player.playing_added_song:
             if not upcoming:
                 # The list is over: after the queue, nothing
                 self.settings.set_string("last-playing-thing-type", "")
@@ -2240,7 +2258,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         # The queue changed (added, removed, moved, cleared): keep it for a restart
         self.save_queue()
         if self.queue_widget.get_mapped():
-            self.queue_widget.update_queue(self.player_object)
+            self.queue_widget.update_next_songs(self.player_object)
             self.queue_widget_updated = True
         else:
             self.queue_widget_updated = False

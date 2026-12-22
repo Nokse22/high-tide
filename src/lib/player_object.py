@@ -265,7 +265,6 @@ class PlayerObject(GObject.GObject):
 
         self.id_list: List[str] = []
 
-        self.queue: List[Track] = []
         self.current_mix_album_playlist: Union[Mix, Album, Playlist] | None = None
         self.play_source = None
         # Autoplay: the radio being loaded for (a track id), and the songs it added
@@ -277,12 +276,12 @@ class PlayerObject(GObject.GObject):
         # Turned on during the list's last song, also while it's paused: carry on
         # from it too
         self.connect("notify::autoplay", lambda *_: self._autoplay_if_ending())
-        self.playing_from_queue = False
-        self._last_queued_track = None
+        # The queue: the songs still to play, in their order. Songs the user
+        # added go in it too (see add_tracks_to_queue)
         self._tracks_to_play: List[Track] = []
         # The list in use: _tracks_to_play itself, or the shuffled one with
         # shuffle on. The same list from the start, so songs added before a
-        # list was played (Play last) are in it
+        # list was played are in it
         self.tracks_to_play: List[Track] = self._tracks_to_play
         self._shuffled_tracks_to_play: List[Track] = []
         # The list in the order it was started in, to continue from when shuffle is
@@ -889,7 +888,6 @@ class PlayerObject(GObject.GObject):
             utils.send_toast(_("Couldn't play {}, skipped it").format(failed.name), 3)
         self._failed_tracks = []
         self.song_album = self.playing_track.album
-        self.playing_from_queue = self.playing_track is self._last_queued_track
         self.can_go_prev = self._can_go_back()
         self.duration = self.query_duration()
         # Should only trigger when track is enqued on start without playback
@@ -899,7 +897,7 @@ class PlayerObject(GObject.GObject):
         self.notify("can-go-prev")
         self._update_can_go_next()
         autoplay_source = self._autoplay_sources.get(self.playing_track.id)
-        if autoplay_source is not None and not self.playing_from_queue:
+        if autoplay_source is not None and not self.is_added(self.playing_track):
             # Played from the radio autoplay added: say so (Playing from, reports)
             self.play_source = autoplay_source
             self.current_mix_album_playlist = autoplay_source
@@ -1983,18 +1981,15 @@ class PlayerObject(GObject.GObject):
         """Whether play_next will play a track after the current one"""
         return bool(
             self.tracks_to_play
-            or self.queue
             or (self.playing_track and self._repeat_type != RepeatType.NONE)
         )
 
     def _update_can_go_next(self) -> None:
-        """Whether Next does something: a song still to play in the list (the
-        shuffled one with shuffle on), a queued song, or the list starting again
-        with repeat all. The queue counts too: Next was greyed out on an album's
-        last song with songs queued, though the media key played them."""
+        """Whether Next does something: a song still to play in the queue (the
+        shuffled one with shuffle on), or the list starting again with repeat
+        all"""
         self.can_go_next = bool(
             self.tracks_to_play
-            or self.queue
             or (self._repeat_type == RepeatType.LIST and self.playing_track)
         )
         self.notify("can-go-next")
@@ -2003,8 +1998,6 @@ class PlayerObject(GObject.GObject):
         """Get the track that plays when the playing one ends, without removing it"""
         if self._repeat_type == RepeatType.SONG:
             return self.playing_track
-        if self.queue:
-            return self.queue[0]
         if self.shuffle:
             track_list = self._shuffled_tracks_to_play
         else:
@@ -2101,16 +2094,8 @@ class PlayerObject(GObject.GObject):
         self.play_track(track)
 
     def _take_next(self, leave: bool = True) -> Track | None:
-        """Take the song that comes next off the queue or the next songs, and
-        move the current one to the history (unless leave is False). None when
-        nothing comes next."""
-        if self.queue:
-            if leave:
-                self._leave_playing_track()
-            track = self.queue.pop(0)
-            self._last_queued_track = track
-            return track
-
+        """Take the song that comes next off the queue, and move the current one
+        to the history (unless leave is False). None when nothing comes next."""
         self._restart_ended_list()
         track_list = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
@@ -2124,7 +2109,7 @@ class PlayerObject(GObject.GObject):
     def _restart_ended_list(self) -> bool:
         """With repeat all, once the list has no songs left: the whole list again
         from its first song (the list's own order, not the history, which also
-        holds what was played before it). After Clear on Next Songs, the list is
+        holds what was played before it). After Clear on the queue, the list is
         only the current song."""
         if self.tracks_to_play or self._repeat_type != RepeatType.LIST:
             return False
@@ -2138,8 +2123,8 @@ class PlayerObject(GObject.GObject):
         """Give the pipeline the song that comes next, about 3 s before the
         playing one ends, so it starts without a gap.
 
-        Nothing else changes yet: the song stays in the queue or the next songs,
-        and the playing one out of the history, until it starts
+        Nothing else changes yet: the song stays in the queue, and the playing one
+        out of the history, until it starts
         (_start_lined_up). They used to change here, so for a song's last
         seconds the lists were one song ahead of the music: "Play next" came
         second, and a click on a played song played the current one twice and
@@ -2151,7 +2136,7 @@ class PlayerObject(GObject.GObject):
         if self.pipeline.get_state(0)[1] == Gst.State.NULL:
             # Stopped since it asked for the next song (_on_output_failed)
             return
-        if self._repeat_type != RepeatType.SONG and not self.queue:
+        if self._repeat_type != RepeatType.SONG:
             if self._restart_ended_list():
                 self.emit("next-songs-changed")
         track = self._peek_next_track()
@@ -2205,8 +2190,7 @@ class PlayerObject(GObject.GObject):
 
         if self.playing_track and utils.is_hidden_track(self.playing_track):
             has_next = (
-                self.queue
-                or self._tracks_to_play
+                self._tracks_to_play
                 or (self._repeat_type == RepeatType.LIST and self._play_order)
             )
             if self._repeat_type == RepeatType.SONG or not has_next:
@@ -2220,14 +2204,19 @@ class PlayerObject(GObject.GObject):
         self.emit("song-added-to-queue")
 
     def _from_mixes(self, tracks: List[Track]) -> List[Track]:
-        """Those of the songs to play that a mix, radio or autoplay put there"""
-        return [t for t in tracks if isinstance(self._source_of(t), (Mix, MixV2))]
+        """Those of the songs to play that a mix, radio or autoplay put there, and
+        not the user"""
+        return [
+            t
+            for t in tracks
+            if not self.is_added(t) and isinstance(self._source_of(t), (Mix, MixV2))
+        ]
 
     def skip_regions(self) -> None:
         """Leave the songs of skipped regions out of what is left to play of a mix,
         radio or autoplay: the regions changed, or it wasn't known yet where some
         songs are from. The song playing, the one the list was started with and the
-        queue stay: the user asked for those."""
+        songs added to the queue stay: the user asked for those."""
         if not regions.is_on():
             return
         request = self.list_request
@@ -2278,8 +2267,7 @@ class PlayerObject(GObject.GObject):
             not self.autoplay
             or track is None
             or self._repeat_type != RepeatType.NONE
-            or self.queue
-            or self.tracks_to_play  # the list played from (the shuffled one too)
+            or self.tracks_to_play  # the queue (the shuffled one too)
             or self._rest_request == self.list_request  # more songs are coming
             or self._autoplay_loading_for == track.id
         ):
@@ -2319,7 +2307,6 @@ class PlayerObject(GObject.GObject):
             if (
                 not songs
                 or self.playing_track is not track
-                or self.queue
                 or self.tracks_to_play
                 or self._repeat_type != RepeatType.NONE
             ):
@@ -2342,7 +2329,6 @@ class PlayerObject(GObject.GObject):
 
     def _drop_hidden(self) -> None:
         for track_list in (
-            self.queue,
             self._tracks_to_play,
             self._shuffled_tracks_to_play,
             self.played_songs,
@@ -2354,21 +2340,21 @@ class PlayerObject(GObject.GObject):
 
     def get_playing_source(self):
         """What the playing track was played from: an Album, Playlist, Mix or
-        Artist, or something else (a track or a list) when it was played on its own
-        or from the queue"""
+        Artist, or something else (a track or a list) when it was played on its
+        own"""
         return self._source_of(self.playing_track)
 
     def _source_of(self, track: Track | None):
         """What the playing track, or the one asked for and still loading, is
         played from"""
         if track is not None and "_ht_source" in track.__dict__:
-            # Back or the history went to a song played from something else, it
-            # was added to the end from somewhere else (add_to_end), or it was
-            # queued from a list or on its own from its album (_queued)
+            # Back or the history went to a song played from something else, or
+            # it was added to the queue from a list or on its own from its album
+            # (_queued)
             source = track.__dict__["_ht_source"]
             return track if source is None else source
         if track is self.playing_track:
-            return self.playing_track if self.playing_from_queue else self.play_source
+            return self.play_source
         # Not started yet: set_track hasn't made the radio autoplay added its source
         autoplay_source = self._autoplay_sources.get(track.id) if track else None
         return self.play_source if autoplay_source is None else autoplay_source
@@ -2390,7 +2376,7 @@ class PlayerObject(GObject.GObject):
 
     def _remember_source(self, track: Track) -> None:
         """Keep what the current track is played from on it, for when Back or the
-        history plays it again (None: on its own or from the queue)"""
+        history plays it again (None: on its own)"""
         if track is not self._current_track():
             return
         source = self._source_of(track)
@@ -2452,9 +2438,9 @@ class PlayerObject(GObject.GObject):
         return bool(self.played_songs)
 
     def play_from_next_songs(self, index: int) -> None:
-        """Play a track from the tracks to play, as shown in the queue.
-
-        Same as pressing Next until it, but the queued tracks stay queued.
+        """Play a song from the queue, as shown in the queue panel: the same as
+        pressing Next until it. The songs before it are left out, also the ones
+        the user added.
         """
         track_list = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
@@ -2466,16 +2452,6 @@ class PlayerObject(GObject.GObject):
         track = track_list[index]
         del track_list[: index + 1]
         # Clicking a song plays it, also when paused
-        self.playing = True
-        self.play_track(track)
-
-    def play_from_queue(self, index: int) -> None:
-        """Play a queued track now, the rest of the queue stays as it is"""
-        if not 0 <= index < len(self.queue):
-            return
-        self._leave_playing_track()
-        track = self.queue.pop(index)
-        self._last_queued_track = track
         self.playing = True
         self.play_track(track)
 
@@ -2522,17 +2498,31 @@ class PlayerObject(GObject.GObject):
         Used when shuffle is turned off: the official apps carry on from the
         current track instead of going back to where the list was started.
         """
-        if self.playing_track and not self.playing_from_queue:
-            current = self.playing_track
+        playing = self.playing_track
+        after = 1
+        if playing and not self.is_added(playing) and self._in_play_order(playing):
+            current = playing
         else:
-            # Playing something from the queue: continue after the last list track
+            # A song added by hand plays, or Back went to a song from before the
+            # list: continue after the last list song played
             current = next(
-                (t for t in reversed(self.played_songs) if self._in_play_order(t)),
+                (
+                    t
+                    for t in reversed(self.played_songs)
+                    if not self.is_added(t) and self._in_play_order(t)
+                ),
                 None,
             )
+            if current is None:
+                # None played since a restart: from the list's next song on
+                after = 0
+                current = next(
+                    (t for t in self.tracks_to_play if not self.is_added(t)), None
+                )
         for position, track in enumerate(self._play_order):
             if track is current:
-                self._tracks_to_play = self._play_order[position + 1 :]
+                rest = self._play_order[position + after :]
+                self._tracks_to_play = [t for t in rest if t is not playing]
                 return
 
     def _in_play_order(self, track: Track) -> bool:
@@ -2554,87 +2544,153 @@ class PlayerObject(GObject.GObject):
 
     def _update_shuffle_queue(self):
         if self.shuffle:
-            self._shuffled_tracks_to_play = self._tracks_to_play.copy()
-            random.shuffle(self._shuffled_tracks_to_play)
+            # Only the list's own songs: songs added by hand keep their place, so
+            # Play next's song still plays next
+            own = [t for t in self._tracks_to_play if not self.is_added(t)]
+            random.shuffle(own)
+            mixed = iter(own)
+            self._shuffled_tracks_to_play = [
+                t if self.is_added(t) else next(mixed) for t in self._tracks_to_play
+            ]
             self.tracks_to_play = self._shuffled_tracks_to_play
         else:
             self.tracks_to_play = self._tracks_to_play
 
     @staticmethod
     def _queued(track: Track, source=None) -> Track:
-        """A copy of a song to queue, knowing what it's played from: the list it
-        was queued from (an album, playlist, mix, artist or My Tracks), or else
-        its own album. "Playing from" shows it, and plays report it. A copy, so
-        the song shown in that list isn't marked."""
+        """A copy of a song the user adds to the queue, knowing what it's played
+        from: the list it was added from (an album, playlist, mix, artist or My
+        Tracks), or else its own album. "Playing from" shows it, and plays report
+        it. A copy, so the song shown in that list isn't marked, and a song that is
+        also in the queue already stays a separate entry."""
         queued = copy.copy(track)
         if source is None:
             source = getattr(track, "album", None)
         queued.__dict__["_ht_source"] = source
+        queued.__dict__["_ht_added"] = True
         return queued
 
-    def restore_queue(self, entries: List[Tuple[Track, Any]], playing: bool) -> None:
-        """Put back the queue saved before a restart (songs with what they were
-        queued from). playing: its first song was the one playing, so it plays
-        again and the list's current song comes after the queue."""
-        queued = [self._queued(track, source) for track, source in entries]
-        self.queue[0:0] = queued
-        if playing and queued:
-            first = self.queue.pop(0)
+    @staticmethod
+    def is_added(track: Track | None) -> bool:
+        """Whether the user added this song to the queue (Add to queue, Play next),
+        rather than it coming from the list played"""
+        return track is not None and track.__dict__.get("_ht_added", False)
+
+    @property
+    def playing_added_song(self) -> bool:
+        """Whether the song playing is one the user added to the queue"""
+        return self.is_added(self.playing_track)
+
+    def restore_added(
+        self, entries: List[Tuple[Track, Any, int]], playing: bool
+    ) -> None:
+        """Put back the songs the user had added to the queue before a restart,
+        each where it was in the queue (song, what it was added from, place: how
+        many of the list's own songs came before it). playing: the first one was
+        the song playing, so it plays again and the list's current song comes
+        first in the queue."""
+        added = [(self._queued(track, source), place) for track, source, place in entries]
+        if playing and added:
+            first = added.pop(0)[0]
             # At start the list's song was only just asked for and hasn't loaded:
-            # it's the one that comes after the queue
+            # it's the one that comes after the added song
             current = self._current_track()
             if current is not None:
-                track_list = (
-                    self._shuffled_tracks_to_play
-                    if self.shuffle
-                    else self._tracks_to_play
-                )
-                track_list.insert(0, current)
-            self._last_queued_track = first
+                self._insert_upcoming([current], 0, in_order=False)
             self.play_track(first)
+        active = self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        # In order of place, so each lands where it was, after any added before it
+        for track, place in sorted(added, key=lambda entry: entry[1]):
+            index, own = 0, 0
+            while index < len(active) and (
+                own < place or self.is_added(active[index])
+            ):
+                own += not self.is_added(active[index])
+                index += 1
+            self._insert_upcoming([track], index)
         self._on_upcoming_changed()
 
     def add_to_queue(self, track, source=None):
-        """Add a track to the end of the play queue.
+        """Add a song to the end of the queue.
 
         Args:
             track: The Track object to add to the queue
-            source: What it was queued from, see _queued
+            source: What it was added from, see _queued
         """
-        self.queue.append(self._queued(track, source))
-        self._on_upcoming_changed()
+        self.add_tracks_to_queue([track], False, source)
 
     def add_next(self, track, source=None):
-        """Add a track to the top of the queue.
+        """Add a song to the start of the queue, to play after the current one.
 
         Args:
             track: The Track object to play next
-            source: What it was queued from, see _queued
+            source: What it was added from, see _queued
         """
-        self.queue.insert(0, self._queued(track, source))
-        self._on_upcoming_changed()
+        self.add_tracks_to_queue([track], True, source)
 
-    def add_to_end(self, tracks: List[Track], source=None) -> None:
-        """Add songs after everything still to play, as the end of the list
-        played from (Winamp's Enqueue), instead of before the rest of it as the
-        queue does.
+    def add_tracks_to_queue(
+        self, tracks: List[Track], next_up: bool = False, source=None
+    ) -> None:
+        """Add several songs to the queue in their order: at its end, or at its
+        start with next_up (a whole album or playlist, #259)"""
+        tracks = [self._queued(track, source) for track in tracks]
+        if next_up:
+            self._insert_upcoming(tracks, 0)
+            self._on_upcoming_changed()
+        else:
+            self.append_added(tracks)
 
-        Args:
-            tracks: the songs, in their order
-            source: what they come from (an album, playlist, mix), shown as
-                "Playing from" when they play; None for a song on its own
-        """
-        # Copies, so a song that is also in the list stays a separate entry
-        tracks = [copy.copy(track) for track in tracks]
-        for track in tracks:
-            track.__dict__["_ht_source"] = source
-        self._tracks_to_play.extend(tracks)
-        # Turning shuffle off continues from this order: they stay at the end
-        self._play_order.extend(tracks)
+    def append_added(self, tracks: List[Track]) -> None:
+        """Put songs added by hand (from _queued) at the end of the queue: after
+        the list, before the songs autoplay added after it (a radio's worth, so
+        they'd have played after all of those)"""
+        lists = [self._tracks_to_play, self._play_order]
         if self.shuffle:
-            self._shuffled_tracks_to_play.extend(tracks)
-        self.emit("next-songs-changed")
+            lists.append(self._shuffled_tracks_to_play)
+        for order in lists:
+            end = next(
+                (
+                    i
+                    for i, t in enumerate(order)
+                    if not self.is_added(t) and t.id in self._autoplay_sources
+                ),
+                len(order),
+            )
+            order[end:end] = tracks
         self._on_upcoming_changed()
+
+    def _after_list(self, order: List[Track]) -> int:
+        """Where the list's own songs end in order: after its last one, before
+        the songs added by hand at the end"""
+        end = len(order)
+        while end and self.is_added(order[end - 1]):
+            end -= 1
+        return end
+
+    def _insert_upcoming(self, tracks: List[Track], index: int, in_order=True) -> None:
+        """Put songs into the queue at index (as shown, the shuffled one with
+        shuffle on), and into the list's own order so turning shuffle off or
+        repeating all keeps them (in_order False: they're in it already)"""
+        active = self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
+        index = max(0, min(index, len(active)))
+        active[index:index] = tracks
+        if not self.shuffle:
+            if in_order:
+                self._keep_next_songs_order()
+            return
+        if not in_order:
+            return
+        # At the start of the queue: right after the current song once shuffle is
+        # turned off; anywhere else, at the end
+        current = self._current_track()
+        place = len(self._play_order)
+        if index == 0:
+            place = next(
+                (i + 1 for i, t in enumerate(self._play_order) if t is current), place
+            )
+        self._play_order[place:place] = tracks
+        start = 0 if index == 0 else len(self._tracks_to_play)
+        self._tracks_to_play[start:start] = tracks
 
     def load_rest_of_list(self, function: Callable, start: int) -> None:
         """Line up the songs of the list just started that aren't loaded yet, once
@@ -2685,55 +2741,21 @@ class PlayerObject(GObject.GObject):
             self._autoplay_if_ending()
             return
         self.id_list.extend(track.id for track in tracks)
-        self._tracks_to_play.extend(tracks)
-        self._play_order.extend(tracks)
+        # Before the songs added by hand meanwhile, which go after the list
+        for order in (self._tracks_to_play, self._play_order):
+            end = self._after_list(order)
+            order[end:end] = tracks
         if self.shuffle:
             # Shuffled in among the others still to play
             for track in tracks:
                 self._shuffled_tracks_to_play.insert(
-                    random.randint(0, len(self._shuffled_tracks_to_play)), track
+                    random.randint(0, self._after_list(self._shuffled_tracks_to_play)),
+                    track,
                 )
         self.tracks_to_play = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
         )
         self.emit("next-songs-changed")
-        self._on_upcoming_changed()
-
-    def add_tracks_to_queue(
-        self, tracks: List[Track], next_up: bool = False, source=None
-    ) -> None:
-        """Queue several songs in their order: at the end of the queue, or before
-        everything queued with next_up (a whole album or playlist, #259)"""
-        tracks = [self._queued(track, source) for track in tracks]
-        if next_up:
-            self.queue[0:0] = tracks
-        else:
-            self.queue.extend(tracks)
-        self._on_upcoming_changed()
-
-    def remove_from_queue(self, index: int) -> None:
-        """Remove a track from the queue"""
-        if not 0 <= index < len(self.queue):
-            return
-        del self.queue[index]
-        self._on_upcoming_changed()
-
-    def move_in_queue(self, index: int, new_index: int) -> None:
-        """Move a queued track to another place in the queue.
-
-        Args:
-            index: Where the track is now
-            new_index: Where it goes, counted without the track itself
-        """
-        if not 0 <= index < len(self.queue):
-            return
-        track = self.queue.pop(index)
-        self.queue.insert(max(0, min(new_index, len(self.queue))), track)
-        self._on_upcoming_changed()
-
-    def clear_queue(self) -> None:
-        """Remove all tracks from the queue"""
-        self.queue.clear()
         self._on_upcoming_changed()
 
     def remove_from_next_songs(self, index: int) -> None:
@@ -2762,52 +2784,15 @@ class PlayerObject(GObject.GObject):
                     break
         return track
 
-    def move_to_queue(self, index: int, new_index: int) -> None:
-        """Move a track from the rest of the playing list to the queue. It keeps
-        what it's played from.
-
-        Args:
-            index: Where the track is now, as shown in the queue
-            new_index: Where it goes in the queue
-        """
-        track = self._take_next_song(index)
-        if track is None:
-            return
-        source = self._source_of(track)
-        self.queue.insert(new_index, self._queued(track, None if source is track else source))
-        self._update_can_go_next()
-        self._on_upcoming_changed()
-
-    def move_to_next_songs(self, index: int, new_index: int) -> None:
-        """Move a queued track to the rest of the playing list. With shuffle on it's
-        at the list's end once shuffle is turned off.
-
-        Args:
-            index: Where the track is now in the queue
-            new_index: Where it goes, as shown in the queue
-        """
-        if not 0 <= index < len(self.queue):
-            return
-        track = self.queue.pop(index)
-        if self.shuffle:
-            self._shuffled_tracks_to_play.insert(new_index, track)
-            self._tracks_to_play.append(track)
-            self._play_order.append(track)
-        else:
-            self._tracks_to_play.insert(new_index, track)
-            self._keep_next_songs_order()
-        self._update_can_go_next()
-        self._on_upcoming_changed()
-
     def _keep_next_songs_order(self) -> None:
         """Have turning shuffle off continue from the order shown now"""
+        upcoming = {id(t) for t in self._tracks_to_play}
         self._play_order = [
-            t for t in self._play_order if not any(t is x for x in self._tracks_to_play)
+            t for t in self._play_order if id(t) not in upcoming
         ] + self._tracks_to_play
 
     def clear_next_songs(self) -> None:
-        """Remove the rest of the playing list, as shown in the queue. The current
-        track keeps playing, then the queued tracks, if any."""
+        """Empty the queue. The current song keeps playing."""
         self._tracks_to_play.clear()
         self._shuffled_tracks_to_play.clear()
         # Nothing to continue from when shuffle is turned off; repeat all then

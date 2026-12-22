@@ -74,15 +74,15 @@ class QueueRowsTest(unittest.TestCase):
         root.get_focus.side_effect = lambda: self.focus
         self.panel = Mock()
         self.panel.get_root.return_value = root
-        for name in ("_sync", "update_played_songs", "update_playing_song", "update_queue", "update_next_songs"):
+        for name in ("_sync", "update_played_songs", "update_playing_song", "update_next_songs"):
             method = getattr(HTQueueWidget, name)
             setattr(self.panel, name, lambda *args, method=method: method(self.panel, *args))
-        for name in ("played_songs_list", "playing_song_list", "queued_songs_list", "next_songs_list"):
+        for name in ("played_songs_list", "playing_song_list", "next_songs_list"):
             setattr(self.panel, name, ListBox())
 
         self.songs = [SimpleNamespace(id=i) for i in range(1000)]
         self.player = SimpleNamespace(
-            played_songs=[], playing_track=self.songs[0], queue=[], tracks_to_play=self.songs[1:]
+            played_songs=[], playing_track=self.songs[0], tracks_to_play=self.songs[1:]
         )
 
     def show_all(self):
@@ -96,7 +96,6 @@ class QueueRowsTest(unittest.TestCase):
         self.check(self.panel.played_songs_list, self.player.played_songs)
         playing = [self.player.playing_track] if self.player.playing_track else []
         self.assertEqual([row.track for row in self.panel.playing_song_list.rows], playing)
-        self.check(self.panel.queued_songs_list, self.player.queue)
         self.check(self.panel.next_songs_list, self.player.tracks_to_play)
 
     def test_removing_a_song_builds_nothing(self):
@@ -147,7 +146,7 @@ class QueueRowsTest(unittest.TestCase):
         self.show_all()
         for _ in range(300):
             tracks = self.player.tracks_to_play
-            change = rng.choice(["remove", "add", "move", "next", "queue", "shuffle", "drop"])
+            change = rng.choice(["remove", "add", "move", "next", "end", "shuffle", "drop"])
             if change == "remove" and tracks:
                 del tracks[rng.randrange(len(tracks))]
             elif change == "add":
@@ -158,17 +157,17 @@ class QueueRowsTest(unittest.TestCase):
                 self.player.played_songs.append(self.player.playing_track)
                 self.player.played_songs = self.player.played_songs[-20:]
                 self.player.playing_track = tracks.pop(0)
-            elif change == "queue":
-                self.player.queue.insert(rng.randint(0, len(self.player.queue)), rng.choice(self.songs))
             elif change == "drop":
                 del tracks[: rng.randint(1, 5)]
+            elif change == "end":
+                tracks.append(rng.choice(self.songs))
             elif change == "shuffle":
                 rng.shuffle(tracks)
             self.show_all()
             self.check_all()
         everything = [
             row
-            for name in ("played_songs_list", "playing_song_list", "queued_songs_list", "next_songs_list")
+            for name in ("played_songs_list", "playing_song_list", "next_songs_list")
             for row in getattr(self.panel, name).rows
         ]
         self.assertFalse(any(row.disconnected for row in everything))
