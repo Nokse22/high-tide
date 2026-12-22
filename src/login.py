@@ -38,13 +38,15 @@ RETRY_SECONDS = 5
 
 @Gtk.Template(resource_path="/io/github/nokse22/high-tide/ui/login.ui")
 class LoginDialog(Adw.Dialog):
-    """Log in with a QR code (TIDAL's device login: approve on the phone or any
-    browser signed in to TIDAL), or with the browser login (paste the address its
-    "Page not found" page ends on)."""
+    """Log in with the browser login (paste the address its "Page not found" page
+    ends on), or with a QR code (TIDAL's device login: approve on the phone or any
+    browser signed in to TIDAL). The browser login comes first: TIDAL lets only it
+    download, and stops a QR login as soon as the account plays elsewhere."""
 
     __gtype_name__ = "LoginDialog"
 
     navigation_view = Gtk.Template.Child()
+    qr_page = Gtk.Template.Child()
     qr_stack = Gtk.Template.Child()
     qr_picture = Gtk.Template.Child()
     link_button = Gtk.Template.Child()
@@ -66,12 +68,12 @@ class LoginDialog(Adw.Dialog):
         self.win = win
         self.done = False
         self.succeeded = False
+        # A QR code is asked for once its page is opened, then kept fresh
+        self.qr_started = False
         LoginDialog.current = self
 
         self.browser_link_button.set_uri(self.session.pkce_login_url())
         self.connect("closed", self._on_closed)
-
-        self._start_qr_login()
 
     def _on_closed(self, *_args) -> None:
         self.done = True
@@ -79,6 +81,12 @@ class LoginDialog(Adw.Dialog):
             LoginDialog.current = None
 
     # QR code login
+
+    @Gtk.Template.Callback("on_qr_page_showing")
+    def on_qr_page_showing(self, *_args) -> None:
+        if not self.qr_started:
+            self.qr_started = True
+            self._start_qr_login()
 
     def _start_qr_login(self) -> None:
         self.qr_stack.set_visible_child_name("loading")
@@ -101,8 +109,7 @@ class LoginDialog(Adw.Dialog):
             future.result()
         except Exception:
             if not self.done:
-                logger.info("The QR code login link expired, making a new one")
-                GLib.idle_add(self._start_qr_login)
+                GLib.idle_add(self._on_qr_expired)
             return
         # Approved, maybe after this dialog was closed: its code can still be
         # approved on the phone then, and that is a login all the same
@@ -110,6 +117,16 @@ class LoginDialog(Adw.Dialog):
             GLib.idle_add(self._on_success, False)
         elif not self.done:
             GLib.idle_add(self._on_qr_failure, _("Login was rejected by TIDAL."))
+
+    def _on_qr_expired(self) -> None:
+        if self.done:
+            return
+        if self.navigation_view.get_visible_page() is self.qr_page:
+            logger.info("The QR code login link expired, making a new one")
+            self._start_qr_login()
+        else:
+            # Made again when its page is opened again
+            self.qr_started = False
 
     def _show_qr_code(self, link_login) -> None:
         if self.done:

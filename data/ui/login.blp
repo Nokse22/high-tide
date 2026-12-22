@@ -7,10 +7,95 @@ template $LoginDialog: Adw.Dialog {
   content-height: 600;
 
   Adw.NavigationView navigation_view {
-    // Scan a code on the phone (TIDAL's device login), or open the link anywhere
+    // The browser login: sign in on TIDAL's page and paste the address it ends on.
+    // First: only it can download (TIDAL's phone app to TIDAL)
     Adw.NavigationPage {
       title: _("Log In");
+      tag: "browser";
+
+      child: Adw.ToolbarView {
+        [top]
+        Adw.HeaderBar {}
+
+        content: Box {
+          margin-bottom: 12;
+          margin-end: 12;
+          margin-start: 12;
+          margin-top: 12;
+          orientation: vertical;
+          spacing: 12;
+
+          Label {
+            label: _("Sign in on TIDAL. Your browser then shows a “Page not found” page; that's expected. Copy its full address from the address bar and paste it below.");
+            wrap: true;
+            xalign: 0;
+          }
+
+          LinkButton browser_link_button {
+            halign: center;
+            label: _("Open TIDAL Login");
+          }
+
+          ListBox {
+            selection-mode: none;
+
+            styles [
+              "boxed-list",
+            ]
+
+            Adw.EntryRow redirect_url_entry {
+              title: _("Paste the address here");
+              activates-default: true;
+              changed => $on_redirect_url_changed();
+              entry-activated => $on_login_button_clicked();
+            }
+          }
+
+          Label error_label {
+            visible: false;
+            wrap: true;
+            xalign: 0;
+
+            styles [
+              "error",
+            ]
+          }
+
+          Button login_button {
+            sensitive: false;
+            label: _("Log In");
+            halign: center;
+            valign: end;
+            vexpand: true;
+            margin-top: 6;
+
+            styles [
+              "suggested-action",
+              "pill",
+            ]
+
+            clicked => $on_login_button_clicked();
+          }
+
+          Button {
+            label: _("Sign in with a QR code instead");
+            halign: center;
+            action-name: "navigation.push";
+            action-target: "'qr'";
+
+            styles [
+              "flat",
+            ]
+          }
+        };
+      };
+    }
+    // Scan a code on the phone (TIDAL's device login), or open the link anywhere.
+    // Quicker, but TIDAL allows this login less (see the warning)
+    Adw.NavigationPage qr_page {
+      title: _("Sign In With a QR Code");
       tag: "qr";
+      showing => $on_qr_page_showing();
 
       child: Adw.ToolbarView {
         [top]
@@ -32,6 +117,19 @@ template $LoginDialog: Adw.Dialog {
               label: _("Scan the code with your phone, or open the link where you're signed in to TIDAL, and approve High Tide.");
               wrap: true;
               justify: center;
+            }
+
+            // TIDAL lets only its phone app download, which the browser login is
+            // to it; this login is its car app (lib/downloads.py), and TIDAL stops
+            // it as soon as the account plays somewhere else too
+            Label {
+              label: _("With this login, downloads don't work, and TIDAL stops your music as soon as your account plays on another device.");
+              wrap: true;
+              justify: center;
+
+              styles [
+                "warning",
+              ]
             }
 
             Stack qr_stack {
@@ -103,93 +201,10 @@ template $LoginDialog: Adw.Dialog {
                 "error",
               ]
             }
-
-            Button {
-              label: _("Sign in another way");
-              halign: center;
-              margin-top: 6;
-              action-name: "navigation.push";
-              action-target: "'browser'";
-
-              styles [
-                "flat",
-              ]
-            }
           }
         };
       };
     }
 
-    // The browser login: sign in on TIDAL's page and paste the address it ends on
-    Adw.NavigationPage {
-      title: _("Sign In With the Browser");
-      tag: "browser";
-
-      child: Adw.ToolbarView {
-        [top]
-        Adw.HeaderBar {}
-
-        content: Box {
-          margin-bottom: 12;
-          margin-end: 12;
-          margin-start: 12;
-          margin-top: 12;
-          orientation: vertical;
-          spacing: 12;
-
-          Label {
-            label: _("Sign in on TIDAL. Your browser then shows a “Page not found” page; that's expected. Copy its full address from the address bar and paste it below.");
-            wrap: true;
-            xalign: 0;
-          }
-
-          LinkButton browser_link_button {
-            halign: center;
-            label: _("Open TIDAL Login");
-          }
-
-          ListBox {
-            selection-mode: none;
-
-            styles [
-              "boxed-list",
-            ]
-
-            Adw.EntryRow redirect_url_entry {
-              title: _("Paste the address here");
-              activates-default: true;
-              changed => $on_redirect_url_changed();
-              entry-activated => $on_login_button_clicked();
-            }
-          }
-
-          Label error_label {
-            visible: false;
-            wrap: true;
-            xalign: 0;
-
-            styles [
-              "error",
-            ]
-          }
-
-          Button login_button {
-            sensitive: false;
-            label: _("Log In");
-            halign: center;
-            valign: end;
-            vexpand: true;
-            margin-top: 6;
-
-            styles [
-              "suggested-action",
-              "pill",
-            ]
-
-            clicked => $on_login_button_clicked();
-          }
-        };
-      };
-    }
   }
 }

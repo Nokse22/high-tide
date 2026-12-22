@@ -1741,7 +1741,8 @@ def check_stream_quality(track: Track, stream: Any) -> None:
     if device_login:
         message = _(
             "TIDAL sent this song in lower quality than chosen. To get full "
-            "quality again, log out and log back in with “Sign in another way”."
+            "quality again, log out and log back in with the browser login "
+            "instead of the QR code."
         )
     else:
         message = _("TIDAL sent this song in lower quality than chosen")
