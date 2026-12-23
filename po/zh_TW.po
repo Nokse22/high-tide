@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 22:48+0000\n"
+"POT-Creation-Date: 2026-12-23 08:52+0000\n"
 "PO-Revision-Date: 2025-10-02 22:16+0800\n"
 "Last-Translator: Bruce-awareit <bruce at mail.kh.edu.tw>\n"
 "Language-Team:\n"
@@ -43,8 +43,8 @@ msgid "Play next"
 msgstr "播放下一首"
 
 #: data/ui/detailed_track_listing.blp:147
-#: data/ui/detailed_track_listing.blp:177 src/widgets/card_widget.py:477
-#: src/widgets/track_menu.py:174
+#: data/ui/detailed_track_listing.blp:177 src/widgets/card_widget.py:479
+#: src/widgets/track_menu.py:173
 msgid "Add to my collection"
 msgstr "加入我的收藏"
 
@@ -53,34 +53,12 @@ msgstr "加入我的收藏"
 msgid "Add to queue"
 msgstr "加入播放清單"
 
-#: data/ui/login.blp:5 data/ui/login.blp:12 data/ui/login.blp:178
+#: data/ui/login.blp:5 data/ui/login.blp:13 data/ui/login.blp:66
 msgid "Log In"
 msgstr "登入"
 
 # machine-translated
-#: data/ui/login.blp:32
-msgid ""
-"Scan the code with your phone, or open the link where you're signed in to "
-"TIDAL, and approve High Tide."
-msgstr "用手機掃描條碼，或在已登入 TIDAL 的地方開啟連結，然後核准 High Tide。"
-
-# machine-translated
-#: data/ui/login.blp:89
-msgid "Waiting for approval…"
-msgstr "正在等待核准…"
-
-# machine-translated
-#: data/ui/login.blp:108
-msgid "Sign in another way"
-msgstr "使用其他方式登入"
-
-# machine-translated
-#: data/ui/login.blp:125
-msgid "Sign In With the Browser"
-msgstr "使用瀏覽器登入"
-
-# machine-translated
-#: data/ui/login.blp:141
+#: data/ui/login.blp:29
 msgid ""
 "Sign in on TIDAL. Your browser then shows a “Page not found” page; that's "
 "expected. Copy its full address from the address bar and paste it below."
@@ -89,14 +67,43 @@ msgstr ""
 "址，並貼到下方。"
 
 # machine-translated
-#: data/ui/login.blp:148
+#: data/ui/login.blp:36
 msgid "Open TIDAL Login"
 msgstr "開啟 TIDAL 登入頁面"
 
 # machine-translated
-#: data/ui/login.blp:159
+#: data/ui/login.blp:47
 msgid "Paste the address here"
 msgstr "在此貼上網址"
+
+# machine-translated
+#: data/ui/login.blp:81
+msgid "Sign in with a QR code instead"
+msgstr "改用 QR 碼登入"
+
+# machine-translated
+#: data/ui/login.blp:96
+msgid "Sign In With a QR Code"
+msgstr "使用 QR 碼登入"
+
+# machine-translated
+#: data/ui/login.blp:117
+msgid ""
+"Scan the code with your phone, or open the link where you're signed in to "
+"TIDAL, and approve High Tide."
+msgstr "用手機掃描條碼，或在已登入 TIDAL 的地方開啟連結，然後核准 High Tide。"
+
+# machine-translated
+#: data/ui/login.blp:126
+msgid ""
+"With this login, downloads don't work, and TIDAL stops your music as soon as "
+"your account plays on another device."
+msgstr "使用這種方式登入時無法下載，而且只要你的帳號在其他裝置上播放，TIDAL 就會停止你的音樂。"
+
+# machine-translated
+#: data/ui/login.blp:187
+msgid "Waiting for approval…"
+msgstr "正在等待核准…"
 
 #: data/ui/new_playlist.blp:29
 msgid "Playlist Name"
@@ -187,12 +194,24 @@ msgid ""
 msgstr "音樂結束後，像 TIDAL 一樣繼續播放與最後一首相似的歌曲"
 
 # machine-translated
-#: data/ui/preferences.blp:57
+#: data/ui/preferences.blp:55
+msgid "Play only the song you click"
+msgstr "只播放點選的歌曲"
+
+# machine-translated
+#: data/ui/preferences.blp:56
+msgid ""
+"Without the rest of its album or playlist. The Play button at the top still "
+"plays all of it."
+msgstr "不播放專輯或播放清單中的其他歌曲。上方的播放按鈕仍會播放全部。"
+
+# machine-translated
+#: data/ui/preferences.blp:61
 msgid "Sample Rate"
 msgstr "取樣率"
 
 # machine-translated
-#: data/ui/preferences.blp:58
+#: data/ui/preferences.blp:62
 msgid ""
 "Your computer normally plays everything at one rate, usually 48 kHz, and "
 "converts each song to it. Hi-res songs only reach your sound card at their "
@@ -206,37 +225,37 @@ msgstr ""
 "不同，有些音效卡會發出爆音。"
 
 # machine-translated
-#: data/ui/preferences.blp:61
+#: data/ui/preferences.blp:65
 msgid "Play Songs at Their Own Rate"
 msgstr "以歌曲原本的取樣率播放"
 
 # machine-translated
-#: data/ui/preferences.blp:71
+#: data/ui/preferences.blp:75
 msgid "Convert Songs To"
 msgstr "將歌曲轉換為"
 
 # machine-translated
-#: data/ui/preferences.blp:72
+#: data/ui/preferences.blp:76
 msgid "Pick a rate to stop the pop"
 msgstr "選擇一個取樣率以避免爆音"
 
 # machine-translated
-#: data/ui/preferences.blp:75
+#: data/ui/preferences.blp:79
 msgid "Don't Convert"
 msgstr "不轉換"
 
 # machine-translated
-#: data/ui/preferences.blp:88
+#: data/ui/preferences.blp:92
 msgid "Content"
 msgstr "內容"
 
 # machine-translated
-#: data/ui/preferences.blp:90
+#: data/ui/preferences.blp:94
 msgid "Hide AI-generated music"
 msgstr "隱藏 AI 生成的音樂"
 
 # machine-translated
-#: data/ui/preferences.blp:91
+#: data/ui/preferences.blp:95
 msgid ""
 "Leave AI-generated tracks out of lists and skip them during playback. TIDAL "
 "does not expose its AI content preference through the API, so this setting "
@@ -246,116 +265,115 @@ msgstr ""
 "好設定，因此此設定只儲存在本機。"
 
 # machine-translated
-#: data/ui/preferences.blp:94
+#: data/ui/preferences.blp:98
 msgid "Skip songs by release region"
 msgstr "依發行地區略過歌曲"
 
 # machine-translated
-#: data/ui/preferences.blp:107 src/pages/collection_page.py:96
+#: data/ui/preferences.blp:111 src/pages/collection_page.py:96
 msgid "Downloads"
 msgstr "下載"
 
 # machine-translated
-#: data/ui/preferences.blp:109
+#: data/ui/preferences.blp:113
 msgid "Download My Tracks"
 msgstr "下載我的歌曲"
 
 # machine-translated
-#: data/ui/preferences.blp:110
+#: data/ui/preferences.blp:114
 msgid ""
 "Keep every saved song on this device to play offline. Not on metered "
 "connections"
 msgstr "將所有收藏的歌曲保存在此裝置上以離線播放。使用計量付費網路時不會下載"
 
 # machine-translated
-#: data/ui/preferences.blp:113
+#: data/ui/preferences.blp:117
 msgid "Space Used by Downloads"
 msgstr "下載內容使用的空間"
 
 # machine-translated
-#: data/ui/preferences.blp:114
+#: data/ui/preferences.blp:118
 msgid "Downloading stops when less than 2 GB is free on the disk"
 msgstr "磁碟可用空間少於 2 GB 時停止下載"
 
-#: data/ui/preferences.blp:126 data/ui/widgets/queue_widget.blp:37
+#: data/ui/preferences.blp:130 data/ui/widgets/queue_widget.blp:37
 msgid "Played Songs"
 msgstr "已播放歌曲"
 
 # machine-translated
-#: data/ui/preferences.blp:128
+#: data/ui/preferences.blp:132
 msgid "Keep on This Device"
 msgstr "保留在此裝置上"
 
 # machine-translated
-#: data/ui/preferences.blp:129
+#: data/ui/preferences.blp:133
 msgid "So playing them again needs no download. Downloads don't count"
 msgstr "再次播放時就不必重新下載。下載的歌曲不計入"
 
 # machine-translated
-#: data/ui/preferences.blp:132
+#: data/ui/preferences.blp:136
 msgid "Space Used by Played Songs"
 msgstr "已播放歌曲使用的空間"
 
 # machine-translated
-#: data/ui/preferences.blp:143 data/ui/widgets/queue_widget.blp:93
-#: data/ui/widgets/queue_widget.blp:130
+#: data/ui/preferences.blp:147 data/ui/widgets/queue_widget.blp:93
 msgid "Clear"
 msgstr "清除"
 
-#: data/ui/preferences.blp:150
+#: data/ui/preferences.blp:154
 msgid "App"
 msgstr "應用程式"
 
-#: data/ui/preferences.blp:152
+#: data/ui/preferences.blp:156
 msgid "Run in the background"
 msgstr "在背景執行"
 
-#: data/ui/preferences.blp:155
+#: data/ui/preferences.blp:159
 msgid "Use quadratic volume control"
 msgstr "採用二次曲面式音量調節"
 
-#: data/ui/preferences.blp:158
+#: data/ui/preferences.blp:162
 msgid "Display animated covers"
 msgstr "顯示動態封面"
 
 # machine-translated
-#: data/ui/preferences.blp:161
+#: data/ui/preferences.blp:165
 msgid "Blur behind the window"
 msgstr "視窗背景模糊"
 
 # machine-translated
-#: data/ui/preferences.blp:162
+#: data/ui/preferences.blp:166
 msgid ""
 "See the desktop through the window, blurred. Needs a desktop that can blur "
 "behind windows"
 msgstr "透過視窗看到模糊的桌面。需要支援視窗背景模糊的桌面環境"
 
 # machine-translated
-#: data/ui/preferences.blp:165
+#: data/ui/preferences.blp:169
 msgid "How see-through"
 msgstr "透明程度"
 
 # machine-translated
-#: data/ui/preferences.blp:183
+#: data/ui/preferences.blp:187
 msgid "Blur menus and dialogs too"
 msgstr "選單和對話框也套用模糊效果"
 
 # machine-translated
-#: data/ui/preferences.blp:184
+#: data/ui/preferences.blp:188
 msgid "Menus, these settings, and the boxes over the lyrics and elsewhere"
 msgstr "選單、這些設定，以及歌詞上方和其他地方的方框"
 
-#: data/ui/preferences.blp:187
+#: data/ui/preferences.blp:191
 msgid "Enable Discord Rich Presence"
 msgstr "啟用 Discord 多媒體狀態顯示"
 
 # machine-translated
-#: data/ui/preferences.blp:190
+#: data/ui/preferences.blp:194
 msgid "Lyrics from other sources"
 msgstr "其他來源的歌詞"
 
 # machine-translated
-#: data/ui/preferences.blp:191
+#: data/ui/preferences.blp:195
 msgid ""
 "Look up lyrics on LRCLIB too when TIDAL has none. It gets the song's name, "
 "artist and album"
@@ -363,99 +381,99 @@ msgstr ""
 "TIDAL 沒有歌詞時，也在 LRCLIB 上搜尋。LRCLIB 會收到歌曲的名稱、藝人和專輯"
 
 # machine-translated
-#: data/ui/preferences.blp:194
+#: data/ui/preferences.blp:198
 msgid "Prefer clean versions"
 msgstr "偏好無不雅內容的版本"
 
 # machine-translated
-#: data/ui/preferences.blp:195
+#: data/ui/preferences.blp:199
 msgid ""
 "On artist pages, show the clean version of albums that also have an explicit "
 "one"
 msgstr "在藝人頁面上，若專輯同時有不雅內容版本，則顯示無不雅內容的版本"
 
 # machine-translated
-#: data/ui/preferences.blp:199
+#: data/ui/preferences.blp:203
 msgid "Last.fm Scrobbling"
 msgstr "Last.fm 播放紀錄"
 
 # machine-translated
-#: data/ui/preferences.blp:200
+#: data/ui/preferences.blp:204
 msgid "Send the songs you play to your Last.fm profile."
 msgstr "將你播放的歌曲傳送到你的 Last.fm 個人檔案。"
 
 # machine-translated
-#: data/ui/preferences.blp:203 src/main.py:620
+#: data/ui/preferences.blp:207 src/main.py:627
 msgid "Not connected"
 msgstr "未連線"
 
 # machine-translated
-#: data/ui/preferences.blp:208 src/main.py:622
+#: data/ui/preferences.blp:212 src/main.py:629
 msgid "Connect"
 msgstr "連線"
 
 # machine-translated
-#: data/ui/preferences.blp:218 data/ui/preferences.blp:252
+#: data/ui/preferences.blp:222 data/ui/preferences.blp:256
 msgid "Disconnect"
 msgstr "中斷連線"
 
 # machine-translated
-#: data/ui/preferences.blp:226
+#: data/ui/preferences.blp:230
 msgid "ListenBrainz"
 msgstr "ListenBrainz"
 
 # machine-translated
-#: data/ui/preferences.blp:227
+#: data/ui/preferences.blp:231
 msgid "Send the songs you play to your ListenBrainz profile."
 msgstr "將你播放的歌曲傳送到你的 ListenBrainz 個人檔案。"
 
 # machine-translated
-#: data/ui/preferences.blp:230
+#: data/ui/preferences.blp:234
 msgid "User Token"
 msgstr "使用者權杖"
 
 # machine-translated
-#: data/ui/preferences.blp:235
+#: data/ui/preferences.blp:239
 msgid "Get Your User Token"
 msgstr "取得你的使用者權杖"
 
 # machine-translated
-#: data/ui/preferences.blp:246
+#: data/ui/preferences.blp:250
 msgid "Connected"
 msgstr "已連線"
 
 # machine-translated
-#: data/ui/preferences.blp:261
+#: data/ui/preferences.blp:265
 msgid "Blocked"
 msgstr "已封鎖"
 
 # machine-translated
-#: data/ui/preferences.blp:265
+#: data/ui/preferences.blp:269
 msgid "Blocked artists and tracks are left out of your mixes and radio."
 msgstr "已封鎖的藝人與歌曲不會出現在你的選曲與電台中。"
 
-#: data/ui/preferences.blp:269 src/pages/collection_page.py:149
+#: data/ui/preferences.blp:273 src/pages/collection_page.py:149
 #: src/pages/search_page.py:62
 msgid "Artists"
 msgstr "藝人"
 
-#: data/ui/preferences.blp:273 src/pages/collection_page.py:138
-#: src/pages/credits_page.py:211 src/pages/search_page.py:65
+#: data/ui/preferences.blp:277 src/pages/collection_page.py:138
+#: src/pages/credits_page.py:217 src/pages/search_page.py:65
 msgid "Tracks"
 msgstr "歌曲"
 
 # machine-translated
-#: data/ui/preferences.blp:277
+#: data/ui/preferences.blp:281
 msgid "Videos"
 msgstr "影片"
 
 # machine-translated
-#: data/ui/preferences.blp:282
+#: data/ui/preferences.blp:286
 msgid "Hidden"
 msgstr "已隱藏"
 
 # machine-translated
-#: data/ui/preferences.blp:286
+#: data/ui/preferences.blp:290
 msgid ""
 "Albums hidden from an artist's page with “Hide from this artist”. They still "
 "show in search, on their own page and in your collection."
@@ -463,7 +481,7 @@ msgstr ""
 "使用「從此藝人隱藏」從藝人頁面隱藏的專輯。它們仍會出現在搜尋結果、專輯本身的"
 "頁面和你的收藏中。"
 
-#: data/ui/preferences.blp:290 src/pages/artist_page.py:284
+#: data/ui/preferences.blp:294 src/pages/artist_page.py:284
 #: src/pages/collection_page.py:129 src/pages/search_page.py:63
 msgid "Albums"
 msgstr "專輯"
@@ -562,7 +580,7 @@ msgid "Nobody"
 msgstr "無人"
 
 # machine-translated
-#: data/ui/window.blp:721 data/ui/window.blp:737 src/window.py:2178
+#: data/ui/window.blp:721 data/ui/window.blp:737 src/window.py:2210
 msgid "Play On"
 msgstr "播放裝置"
 
@@ -584,13 +602,13 @@ msgid ""
 msgstr "喇叭和電視必須與這台電腦位於同一個網路。防火牆也可能讓它們無法顯示。"
 
 # machine-translated
-#: data/ui/window.blp:801 src/lib/player_object.py:3430
+#: data/ui/window.blp:801 src/lib/player_object.py:3555
 msgid "Help"
 msgstr "說明"
 
 # machine-translated
 #: data/ui/window.blp:812 data/ui/pages_ui/artist_page_template.blp:324
-#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1846
+#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1838
 msgid "Add to My Collection"
 msgstr "加入我的收藏"
 
@@ -601,7 +619,7 @@ msgstr "封鎖"
 
 # machine-translated
 #: data/ui/window.blp:849 data/ui/widgets/generic_track_widget.blp:215
-#: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:198
+#: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:200
 #: src/pages/generic_page.py:286
 msgid "More"
 msgstr "更多"
@@ -615,7 +633,7 @@ msgid "Skip Backward"
 msgstr "上一首"
 
 # machine-translated
-#: data/ui/window.blp:960 src/window.py:1473
+#: data/ui/window.blp:960 src/window.py:1505
 msgid "Repeat Off"
 msgstr "關閉重複播放"
 
@@ -703,7 +721,7 @@ msgid "Sort by"
 msgstr "排序依據"
 
 #: data/ui/pages_ui/tracks_list_template.blp:315 src/pages/artist_page.py:266
-#: src/widgets/card_widget.py:433 src/widgets/top_hit_widget.py:220
+#: src/widgets/card_widget.py:435 src/widgets/top_hit_widget.py:220
 #: src/lib/utils.py:705 src/lib/utils.py:711
 #: src/widgets/search_suggestions.py:241 src/widgets/shortcuts_widget.py:85
 msgid "Artist"
@@ -726,20 +744,20 @@ msgid "Search in This List"
 msgstr "在此清單中搜尋"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:137
+#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:140
 msgid "Album Info"
 msgstr "專輯資訊"
 
 # machine-translated
 #: data/ui/pages_ui/tracks_list_template.blp:439
-#: src/pages/collection_page.py:183 src/widgets/card_widget.py:348
-#: src/widgets/card_widget.py:352 src/pages/track_list_page.py:275
+#: src/pages/collection_page.py:183 src/widgets/card_widget.py:350
+#: src/widgets/card_widget.py:354 src/pages/track_list_page.py:275
 msgid "Playlist Options"
 msgstr "播放清單選項"
 
 # machine-translated
 #: data/ui/pages_ui/tracks_list_template.blp:503
-#: src/pages/collection_page.py:147 src/window.py:2682
+#: src/pages/collection_page.py:147 src/window.py:2714
 msgid "Filter by title, artist or album"
 msgstr "依標題、藝人或專輯篩選"
 
@@ -787,15 +805,6 @@ msgstr "正在播放"
 #: data/ui/widgets/queue_widget.blp:94
 msgid "Remove all songs from the queue"
 msgstr "從播放清單移除所有歌曲"
-
-#: data/ui/widgets/queue_widget.blp:126
-msgid "Next Songs"
-msgstr "下一首歌曲"
-
-# machine-translated
-#: data/ui/widgets/queue_widget.blp:131
-msgid "Remove all next songs"
-msgstr "移除所有下一首歌曲"
 
 #: data/ui/widgets/top_hit_widget.blp:18
 msgid "Top Hit"
@@ -935,15 +944,26 @@ msgstr "尚未播放的歌曲，依隨機順序排列"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:38
-msgid ""
-"The queue, each as \"1 if it's the song playing, tab, track id, tab, type of "
-"what it was queued from, tab, its id\""
-msgstr ""
-"播放清單，每項格式為「正在播放的歌曲為 1、tab、歌曲 ID、tab、加入來源的類型、"
-"tab、來源 ID」"
+msgid "The last song was played without the rest of what it was played from"
+msgstr "上次播放的歌曲是單獨播放的，不含其來源中的其他歌曲"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:42
+msgid "None of the songs of the last played list were still to come"
+msgstr "上次播放的清單中已沒有尚未播放的歌曲"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.gschema.xml:46
+msgid ""
+"Songs of the queue the last played list doesn't bring back, each as \"1 if "
+"it's the song playing, tab, track id, tab, type of what it was queued from, "
+"tab, its id, tab, how many of the list's songs come before it (empty if it "
+"isn't to come), tab, the same in what repeat all repeats, dot, its order "
+"there (empty if it isn't repeated)\""
+msgstr "上次播放的清單不會帶回的待播歌曲，每項格式為「正在播放的歌曲為 1、tab、歌曲 ID、tab、加入來源的類型、tab、來源 ID、tab、清單中排在它前面的歌曲數（不會再播放則留空）、tab、在全部重複範圍中的相同數字、點、在其中的順序（不重複則留空）」"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.gschema.xml:50
 msgid ""
 "The history: played songs, oldest first, each as \"track id, tab, type of "
 "what it was played from, tab, its id\""
@@ -952,122 +972,129 @@ msgstr ""
 "型、tab、來源 ID」"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:60
+#: data/io.github.nokse22.high-tide.gschema.xml:68
 msgid ""
 "The tab (Home, Explore or Collection) to open at start, the last one used"
 msgstr "啟動時開啟的分頁（首頁、探索或收藏），即上次使用的分頁"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:137
+#: data/io.github.nokse22.high-tide.gschema.xml:139
+msgid ""
+"Clicking a song in an album, playlist or other list plays only that song, "
+"not the ones after it"
+msgstr "在專輯、播放清單或其他清單中點選歌曲時，只播放該首歌曲，不播放後面的歌曲"
+
+# machine-translated
+#: data/io.github.nokse22.high-tide.gschema.xml:149
 msgid ""
 "Sample rate songs are converted to before the output (\"Convert Songs To\"), "
 "0 for no conversion"
 msgstr "歌曲在輸出前轉換成的取樣率（「將歌曲轉換為」），0 代表不轉換"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:144
+#: data/io.github.nokse22.high-tide.gschema.xml:156
 msgid "Fade the music out when pausing and back in when playing"
 msgstr "暫停時淡出音樂，播放時再淡入"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:156
+#: data/io.github.nokse22.high-tide.gschema.xml:168
 msgid "Light or dark: follow the system (default), or always light or dark"
 msgstr "淺色或深色：跟隨系統（預設），或一律淺色或深色"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:163
+#: data/io.github.nokse22.high-tide.gschema.xml:175
 msgid ""
 "How many GB the songs kept from playing may take (downloads aside), 0 to "
 "keep none"
 msgstr "播放後保留的歌曲最多可使用幾 GB（不含下載的歌曲），設為 0 則不保留"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:167
+#: data/io.github.nokse22.high-tide.gschema.xml:179
 msgid "Download every saved song for offline listening"
 msgstr "下載所有收藏的歌曲以離線收聽"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:171
+#: data/io.github.nokse22.high-tide.gschema.xml:183
 msgid "Make the window see-through with the desktop blurred behind it"
 msgstr "讓視窗透明，並模糊其後方的桌面"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:176
+#: data/io.github.nokse22.high-tide.gschema.xml:188
 msgid "How see-through the window is with background-blur on"
 msgstr "開啟背景模糊時視窗的透明程度"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:180
+#: data/io.github.nokse22.high-tide.gschema.xml:192
 msgid ""
 "With background-blur on, make menus and dialogs see-through and blurred too"
 msgstr "啟用 background-blur 時，讓選單和對話框也變成半透明並套用模糊效果"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:187
+#: data/io.github.nokse22.high-tide.gschema.xml:199
 msgid "Also look up lyrics on LRCLIB, not only on TIDAL"
 msgstr "也在 LRCLIB 上搜尋歌詞，而不只是 TIDAL"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:194
+#: data/io.github.nokse22.high-tide.gschema.xml:206
 msgid "Countries whose songs mixes, radio and autoplay leave out"
 msgstr "選曲、電台與自動播放要略過其歌曲的國家"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:195
+#: data/io.github.nokse22.high-tide.gschema.xml:207
 msgid "Two-letter country codes: where a song's ISRC was registered"
 msgstr "兩個字母的國家代碼：歌曲 ISRC 的註冊地"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:199
+#: data/io.github.nokse22.high-tide.gschema.xml:211
 msgid ""
 "Leave songs written in another alphabet than the Latin one out of mixes, "
 "radio and autoplay"
 msgstr "在選曲、電台與自動播放中略過以拉丁字母以外文字書寫的歌曲"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:203
+#: data/io.github.nokse22.high-tide.gschema.xml:215
 msgid "Genres whose songs mixes, radio and autoplay leave out"
 msgstr "選曲、電台與自動播放要略過其歌曲的曲風"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:204
+#: data/io.github.nokse22.high-tide.gschema.xml:216
 msgid "TIDAL's genre ids"
 msgstr "TIDAL 的曲風 ID"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:208
+#: data/io.github.nokse22.high-tide.gschema.xml:220
 msgid "Always show a My Tracks button on Home"
 msgstr "一律在首頁顯示「我的歌曲」按鈕"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:212
+#: data/io.github.nokse22.high-tide.gschema.xml:224
 msgid "Albums hidden from an artist's page"
 msgstr "從藝人頁面隱藏的專輯"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:213
+#: data/io.github.nokse22.high-tide.gschema.xml:225
 msgid ""
 "Artist id, album id, album name and artist name of each album hidden from "
 "that artist's page"
 msgstr "每張從藝人頁面隱藏之專輯的藝人 ID、專輯 ID、專輯名稱與藝人名稱"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:217
+#: data/io.github.nokse22.high-tide.gschema.xml:229
 msgid "Home rows turned off in Customize Home"
 msgstr "在「自訂首頁」中關閉的首頁列"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:218
+#: data/io.github.nokse22.high-tide.gschema.xml:230
 msgid "TIDAL's id of each hidden row, with its title when it was hidden"
 msgstr "每個已隱藏列的 TIDAL ID，以及隱藏時的標題"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:225
+#: data/io.github.nokse22.high-tide.gschema.xml:237
 msgid "Where the JACK output connects to"
 msgstr "JACK 輸出要連接的目標"
 
 # machine-translated
-#: data/io.github.nokse22.high-tide.gschema.xml:226
+#: data/io.github.nokse22.high-tide.gschema.xml:238
 msgid ""
 "A JACK client's name, '' for the sound card or '@nothing' to leave "
 "connecting to a patchbay"
@@ -1257,8 +1284,8 @@ msgid "Top Tracks"
 msgstr "熱門音訊"
 
 # machine-translated
-#: src/pages/artist_page.py:278 src/pages/credits_page.py:125
-#: src/pages/credits_page.py:162
+#: src/pages/artist_page.py:278 src/pages/credits_page.py:128
+#: src/pages/credits_page.py:165
 msgid "Credits"
 msgstr "製作人員"
 
@@ -1295,7 +1322,7 @@ msgstr "我的選曲與電台"
 
 # machine-translated
 #: src/pages/collection_page.py:113 src/pages/collection_page.py:126
-#: src/pages/collection_page.py:157 src/window.py:2641
+#: src/pages/collection_page.py:157 src/window.py:2673
 msgid "Filter by name"
 msgstr "依名稱篩選"
 
@@ -1310,7 +1337,7 @@ msgstr "依標題或藝人篩選"
 
 # machine-translated
 #: src/pages/collection_page.py:177 src/lib/utils.py:1137
-#: src/widgets/track_menu.py:180
+#: src/widgets/track_menu.py:179
 msgid "New playlist…"
 msgstr "新增播放清單…"
 
@@ -1330,40 +1357,50 @@ msgid "My Tracks Options"
 msgstr "我的歌曲選項"
 
 # machine-translated
-#: src/pages/credits_page.py:134
+#: src/pages/credits_page.py:137
 msgid "No credits available"
 msgstr "沒有製作人員資訊"
 
 # machine-translated
-#: src/pages/credits_page.py:147
+#: src/pages/credits_page.py:150
 msgid "Review"
 msgstr "評論"
 
 # machine-translated
-#: src/pages/credits_page.py:151
+#: src/pages/credits_page.py:154
 #, python-brace-format
 msgid "Review by {}"
 msgstr "評論來源：{}"
 
 # machine-translated
-#: src/pages/credits_page.py:186
+#: src/pages/credits_page.py:197
 msgid "Album released"
 msgstr "專輯發行日期"
 
 # machine-translated
-#: src/pages/credits_page.py:207
+#: src/pages/credits_page.py:201
+msgid "Genre"
+msgstr "曲風"
+
+# machine-translated
+#: src/pages/credits_page.py:201 src/widgets/regions_page.py:73
+msgid "Genres"
+msgstr "曲風"
+
+# machine-translated
+#: src/pages/credits_page.py:213
 msgid "Released"
 msgstr "發行日期"
 
 # machine-translated
-#: src/pages/credits_page.py:212 src/pages/track_list_page.py:164
+#: src/pages/credits_page.py:218 src/pages/track_list_page.py:164
 #, python-brace-format
 msgid "{} track ({})"
 msgid_plural "{} tracks ({})"
 msgstr[0] "{} 首曲目（{}）"
 
 # machine-translated
-#: src/pages/credits_page.py:216
+#: src/pages/credits_page.py:222
 msgid "Copyright"
 msgstr "版權"
 
@@ -1421,75 +1458,75 @@ msgid "Track by {}"
 msgstr "由 {} 的音訊"
 
 # machine-translated
-#: src/widgets/card_widget.py:243 src/pages/track_list_page.py:274
+#: src/widgets/card_widget.py:245 src/pages/track_list_page.py:274
 msgid "Mix Options"
 msgstr "選曲選項"
 
 # machine-translated
-#: src/widgets/card_widget.py:280
+#: src/widgets/card_widget.py:282
 msgid "Hide from this artist"
 msgstr "從此藝人隱藏"
 
 # machine-translated
-#: src/widgets/card_widget.py:294 src/pages/track_list_page.py:273
+#: src/widgets/card_widget.py:296 src/pages/track_list_page.py:273
 msgid "Album Options"
 msgstr "專輯選項"
 
 # machine-translated
-#: src/widgets/card_widget.py:303
+#: src/widgets/card_widget.py:305
 #, python-brace-format
 msgid "“{}” hidden from {}"
 msgstr "「{}」已從 {} 隱藏"
 
 # machine-translated
-#: src/widgets/card_widget.py:304
+#: src/widgets/card_widget.py:306
 msgid "Undo"
 msgstr "復原"
 
-#: src/widgets/card_widget.py:340 src/widgets/top_hit_widget.py:193
+#: src/widgets/card_widget.py:342 src/widgets/top_hit_widget.py:193
 #: src/widgets/shortcuts_widget.py:92
 #, python-brace-format
 msgid "By {}"
 msgstr "由 {}"
 
 # machine-translated
-#: src/widgets/card_widget.py:363
+#: src/widgets/card_widget.py:365
 #, python-brace-format
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] "{} 個播放清單"
 
 # machine-translated
-#: src/widgets/card_widget.py:375 src/window.py:2652
+#: src/widgets/card_widget.py:377 src/window.py:2684
 msgid "Folder Options"
 msgstr "資料夾選項"
 
 # machine-translated
-#: src/widgets/card_widget.py:473
+#: src/widgets/card_widget.py:475
 msgid "Go to artist radio"
 msgstr "前往藝人電台"
 
 # machine-translated
-#: src/widgets/card_widget.py:475
+#: src/widgets/card_widget.py:477
 msgid "Remove from my collection"
 msgstr "從我的收藏移除"
 
-#: src/widgets/card_widget.py:478 src/widgets/track_menu.py:176
+#: src/widgets/card_widget.py:480 src/widgets/track_menu.py:175
 msgid "Copy share url"
 msgstr "複製分享網址"
 
 # machine-translated
-#: src/widgets/card_widget.py:480 src/lib/utils.py:1591
+#: src/widgets/card_widget.py:482 src/lib/utils.py:1582
 msgid "Unblock artist"
 msgstr "解除封鎖藝人"
 
 # machine-translated
-#: src/widgets/card_widget.py:482 src/lib/utils.py:1591 src/lib/utils.py:1608
+#: src/widgets/card_widget.py:484 src/lib/utils.py:1582 src/lib/utils.py:1599
 msgid "Block artist"
 msgstr "封鎖藝人"
 
 # machine-translated
-#: src/widgets/card_widget.py:485
+#: src/widgets/card_widget.py:487
 msgid "Artist Options"
 msgstr "藝人選項"
 
@@ -1517,28 +1554,28 @@ msgid "Mix"
 msgstr "選曲"
 
 # machine-translated
-#: src/login.py:112 src/login.py:212
+#: src/login.py:119 src/login.py:229
 msgid "Login was rejected by TIDAL."
 msgstr "TIDAL 拒絕了登入。"
 
 # machine-translated
-#: src/login.py:151
+#: src/login.py:168
 msgid "TIDAL can't be reached"
 msgstr "無法連線到 TIDAL"
 
 # machine-translated
-#: src/login.py:162 src/login.py:242
+#: src/login.py:179 src/login.py:259
 #, python-brace-format
 msgid "Login failed: {error}"
 msgstr "登入失敗：{error}"
 
 # machine-translated
-#: src/login.py:198
+#: src/login.py:215
 msgid "this isn't the address of the “Page not found” page"
 msgstr "這不是「找不到頁面」那一頁的網址"
 
 # machine-translated
-#: src/login.py:237
+#: src/login.py:254
 msgid ""
 "Couldn't save your login to the keyring, so you'll need to log in again next "
 "time"
@@ -1551,79 +1588,79 @@ msgid "{} can't be reached"
 msgstr "無法連線到 {}"
 
 # machine-translated
-#: src/main.py:292
+#: src/main.py:299
 msgid "Needs GStreamer's GTK 4 plugin, which isn't installed"
 msgstr "需要 GStreamer 的 GTK 4 外掛程式，但尚未安裝"
 
 # machine-translated
-#: src/main.py:460
+#: src/main.py:467
 msgid "Off"
 msgstr "關閉"
 
 # machine-translated
-#: src/main.py:460
+#: src/main.py:467
 #, python-brace-format
 msgid "Up to {} GB"
 msgstr "最多 {} GB"
 
 # machine-translated
-#: src/main.py:535
+#: src/main.py:542
 msgid "Unblock"
 msgstr "解除封鎖"
 
 # machine-translated
-#: src/main.py:561
+#: src/main.py:568
 msgid "Show"
 msgstr "顯示"
 
 # machine-translated
-#: src/main.py:604 src/main.py:681
+#: src/main.py:611 src/main.py:688
 msgid "Connection failed"
 msgstr "連線失敗"
 
 # machine-translated
-#: src/main.py:608 src/main.py:685
+#: src/main.py:615 src/main.py:692
 #, python-brace-format
 msgid "Connected as {username}"
 msgstr "已連線為 {username}"
 
 # machine-translated
-#: src/main.py:611
+#: src/main.py:618
 msgid "Now playing and completed listens will be sent to Last.fm."
 msgstr "正在播放與已聽完的歌曲將會傳送到 Last.fm。"
 
 # machine-translated
-#: src/main.py:614
+#: src/main.py:621
 msgid "Waiting for authorization"
 msgstr "正在等待授權"
 
 # machine-translated
-#: src/main.py:616
+#: src/main.py:623
 msgid "Authorize High Tide in your browser, then click Finish."
 msgstr "請在瀏覽器中授權 High Tide，然後點擊「完成」。"
 
 # machine-translated
-#: src/main.py:618
+#: src/main.py:625
 msgid "Finish"
 msgstr "完成"
 
 # machine-translated
-#: src/main.py:688
+#: src/main.py:695
 msgid "Songs you listen to will be sent to ListenBrainz."
 msgstr "你聆聽的歌曲將會傳送到 ListenBrainz。"
 
 # machine-translated
-#: src/main.py:725 src/main.py:733
+#: src/main.py:732 src/main.py:740
 msgid "Nothing (Use a Patchbay)"
 msgstr "無（使用 Patchbay）"
 
 # machine-translated
-#: src/main.py:726
+#: src/main.py:733
 msgid "Apps from Flathub can't connect themselves"
 msgstr "來自 Flathub 的應用程式無法自行連接"
 
 # machine-translated
-#: src/main.py:733
+#: src/main.py:740
 msgid "Sound Card"
 msgstr "音效卡"
 
@@ -1642,127 +1679,127 @@ msgstr "編輯播放清單"
 msgid "Save"
 msgstr "儲存"
 
-#: src/window.py:508
+#: src/window.py:514
 msgid "Playing Music"
 msgstr "正在播放音樂"
 
 # machine-translated
-#: src/window.py:1405
+#: src/window.py:1437
 #, python-brace-format
 msgid "{} and {}"
 msgstr "{} 和 {}"
 
 # machine-translated
-#: src/window.py:1409
+#: src/window.py:1441
 #, python-brace-format
 msgid "{} plays neither FLAC nor WAV, so it gets {}"
 msgstr "{} 無法播放 FLAC 和 WAV，因此會收到 {}"
 
 # machine-translated
-#: src/window.py:1413
+#: src/window.py:1445
 #, python-brace-format
 msgid "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
 msgstr "{} 無法播放 FLAC，且 WAV 只列出 {}，因此會收到 {}"
 
 # machine-translated
-#: src/window.py:1415
+#: src/window.py:1447
 #, python-brace-format
 msgid "{} doesn't play FLAC, so it gets {}"
 msgstr "{} 無法播放 FLAC，因此會收到 {}"
 
 # machine-translated
-#: src/window.py:1417
+#: src/window.py:1449
 #, python-brace-format
 msgid "Cast devices play up to 96 kHz, so {} gets {}"
 msgstr "Cast 裝置最高可播放 96 kHz，因此 {} 會收到 {}"
 
 # machine-translated
-#: src/window.py:1421
+#: src/window.py:1453
 #, python-brace-format
 msgid "{} lists only {} for FLAC, so it gets {}"
 msgstr "{} 的 FLAC 只列出 {}，因此會收到 {}"
 
 # machine-translated
-#: src/window.py:1429
+#: src/window.py:1461
 #, python-brace-format
 msgid "{} gets the same {}"
 msgstr "{} 收到相同的 {}"
 
 # machine-translated
-#: src/window.py:1430
+#: src/window.py:1462
 #, python-brace-format
 msgid "{} gets it as {}"
 msgstr "{} 收到的格式為 {}"
 
 # machine-translated
-#: src/window.py:1450
+#: src/window.py:1482
 msgid "Playback of music is in progress"
 msgstr "正在播放音樂"
 
 # machine-translated
-#: src/window.py:1467
+#: src/window.py:1499
 msgid "Repeat One"
 msgstr "單曲重複"
 
 # machine-translated
-#: src/window.py:1471
+#: src/window.py:1503
 msgid "Repeat All"
 msgstr "全部重複"
 
 # machine-translated
-#: src/window.py:1506 src/window.py:1518
+#: src/window.py:1538 src/window.py:1550
 #, python-brace-format
 msgid "Playing from: {}"
 msgstr "播放來源：{}"
 
 # machine-translated
-#: src/window.py:2143
+#: src/window.py:2175
 msgid "This Computer"
 msgstr "這台電腦"
 
 # machine-translated
-#: src/window.py:2175
+#: src/window.py:2207
 #, python-brace-format
 msgid "Playing on {}"
 msgstr "正在 {} 上播放"
 
 # machine-translated
-#: src/window.py:2439
+#: src/window.py:2471
 msgid "Customize Home"
 msgstr "自訂首頁"
 
 # machine-translated
-#: src/window.py:2444 src/window.py:2675 src/lib/utils.py:71
+#: src/window.py:2476 src/window.py:2707 src/lib/utils.py:71
 msgid "My Tracks"
 msgstr "我的歌曲"
 
 # machine-translated
-#: src/window.py:2445
+#: src/window.py:2477
 msgid "Always show a button to your liked songs at the top"
 msgstr "一律在頂端顯示前往你喜歡的歌曲的按鈕"
 
 # machine-translated
-#: src/window.py:2458
+#: src/window.py:2490
 msgid "Turn off the rows you don't want on Home"
 msgstr "關閉你不想在首頁看到的列"
 
 # machine-translated
-#: src/window.py:2492
+#: src/window.py:2524
 msgid "Genre picks based on what you listen to"
 msgstr "根據你聆聽的內容挑選的曲風"
 
 # machine-translated
-#: src/window.py:2497
+#: src/window.py:2529
 msgid "Not on Home today"
 msgstr "今天未出現在首頁"
 
 # machine-translated
-#: src/window.py:2573
+#: src/window.py:2605
 msgid "AI-generated tracks are now hidden"
 msgstr "已隱藏 AI 生成的歌曲"
 
 # machine-translated
-#: src/window.py:2631 src/window.py:2658
+#: src/window.py:2663 src/window.py:2690
 msgid "Folder"
 msgstr "資料夾"
 
@@ -1838,7 +1875,7 @@ msgid "Failed to create the folder"
 msgstr "無法建立資料夾"
 
 # machine-translated
-#: src/lib/utils.py:926 src/lib/utils.py:2079
+#: src/lib/utils.py:926 src/lib/utils.py:2071
 #, python-brace-format
 msgid "Created {}"
 msgstr "已建立 {}"
@@ -1878,7 +1915,7 @@ msgid "Failed to delete the folder"
 msgstr "無法刪除資料夾"
 
 # machine-translated
-#: src/lib/utils.py:1043 src/lib/utils.py:2209
+#: src/lib/utils.py:1043 src/lib/utils.py:2201
 #, python-brace-format
 msgid "Deleted {}"
 msgstr "已刪除 {}"
@@ -1889,7 +1926,7 @@ msgid "Name"
 msgstr "名稱"
 
 # machine-translated
-#: src/lib/utils.py:1069 src/lib/utils.py:1111 src/lib/utils.py:2166
+#: src/lib/utils.py:1069 src/lib/utils.py:1111 src/lib/utils.py:2158
 msgid "Cancel"
 msgstr "取消"
 
@@ -1904,7 +1941,7 @@ msgid "Rename"
 msgstr "重新命名"
 
 # machine-translated
-#: src/lib/utils.py:1108 src/lib/utils.py:2163
+#: src/lib/utils.py:1108 src/lib/utils.py:2155
 #, python-brace-format
 msgid "Delete {}?"
 msgstr "要刪除 {} 嗎？"
@@ -1915,7 +1952,7 @@ msgid "The playlists in it move to the top level."
 msgstr "其中的播放清單會移到最上層。"
 
 # machine-translated
-#: src/lib/utils.py:1112 src/lib/utils.py:2167
+#: src/lib/utils.py:1112 src/lib/utils.py:2159
 msgid "Delete"
 msgstr "刪除"
 
@@ -1935,265 +1972,251 @@ msgid "Added to queue"
 msgstr "已加入播放清單"
 
 # machine-translated
-#: src/lib/utils.py:1385 src/widgets/track_menu.py:172
-msgid "Play last"
-msgstr "最後播放"
-
-# machine-translated
-#: src/lib/utils.py:1397
+#: src/lib/utils.py:1392
 msgid "Download"
 msgstr "下載"
 
 # machine-translated
-#: src/lib/utils.py:1419
+#: src/lib/utils.py:1414
 #, python-brace-format
 msgid "Downloading {}"
 msgstr "正在下載 {}"
 
 # machine-translated
-#: src/lib/utils.py:1422
+#: src/lib/utils.py:1417
 #, python-brace-format
 msgid "Removed the download of {}"
 msgstr "已移除 {} 的下載"
 
 # machine-translated
-#: src/lib/utils.py:1447
+#: src/lib/utils.py:1442
 msgid "Couldn't add the songs to the queue"
 msgstr "無法將歌曲加入播放清單"
 
 # machine-translated
-#: src/lib/utils.py:1452
-#, python-brace-format
-msgid "{} song plays last"
-msgid_plural "{} songs play last"
-msgstr[0] "{} 首歌曲將最後播放"
-
-# machine-translated
-#: src/lib/utils.py:1456
+#: src/lib/utils.py:1447
 #, python-brace-format
 msgid "{} song plays next"
 msgid_plural "{} songs play next"
 msgstr[0] "{} 首歌曲將接著播放"
 
 # machine-translated
-#: src/lib/utils.py:1458
+#: src/lib/utils.py:1449
 #, python-brace-format
 msgid "{} song added to the queue"
 msgid_plural "{} songs added to the queue"
 msgstr[0] "已將 {} 首歌曲加入播放清單"
 
 # machine-translated
-#: src/lib/utils.py:1526
+#: src/lib/utils.py:1517
 msgid "Failed to block"
 msgstr "無法封鎖"
 
 # machine-translated
-#: src/lib/utils.py:1547
+#: src/lib/utils.py:1538
 msgid "Failed to unblock"
 msgstr "無法解除封鎖"
 
 # machine-translated
-#: src/lib/utils.py:1559
+#: src/lib/utils.py:1550
 #, python-brace-format
 msgid "Blocked {}"
 msgstr "已封鎖 {}"
 
 # machine-translated
-#: src/lib/utils.py:1562
+#: src/lib/utils.py:1553
 #, python-brace-format
 msgid "Unblocked {}"
 msgstr "已解除封鎖 {}"
 
 # machine-translated
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1573
 msgid "Unblock track"
 msgstr "解除封鎖歌曲"
 
 # machine-translated
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1573
 msgid "Block track"
 msgstr "封鎖歌曲"
 
 # machine-translated
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1593
 #, python-brace-format
 msgid "Unblock {}"
 msgstr "解除封鎖 {}"
 
 # machine-translated
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1593
 #, python-brace-format
 msgid "Block {}"
 msgstr "封鎖 {}"
 
 # machine-translated
-#: src/lib/utils.py:1743
+#: src/lib/utils.py:1734
 msgid ""
 "TIDAL sent this song in lower quality than chosen. To get full quality "
-"again, log out and log back in with “Sign in another way”."
-msgstr ""
-"TIDAL 傳送的這首歌曲音質低於所選音質。若要恢復完整音質，請登出後再以「使用其"
-"他方式登入」重新登入。"
+"again, log out and log back in with the browser login instead of the QR code."
+msgstr "TIDAL 傳送的這首歌曲音質低於所選音質。若要恢復完整音質，請登出後改用瀏覽器重新登入，不要使用 QR 碼。"
 
 # machine-translated
-#: src/lib/utils.py:1747
+#: src/lib/utils.py:1739
 msgid "TIDAL sent this song in lower quality than chosen"
 msgstr "TIDAL 傳送的這首歌曲音質低於所選音質"
 
-#: src/lib/utils.py:1796
+#: src/lib/utils.py:1788
 msgid "Successfully added to my collection"
 msgstr "成功加入我的收藏"
 
-#: src/lib/utils.py:1799
+#: src/lib/utils.py:1791
 msgid "Failed to add item to my collection"
 msgstr "無法加入我的收藏"
 
-#: src/lib/utils.py:1828
+#: src/lib/utils.py:1820
 msgid "Successfully removed from my collection"
 msgstr "成功從我的收藏移除"
 
-#: src/lib/utils.py:1831
+#: src/lib/utils.py:1823
 msgid "Failed to remove item from my collection"
 msgstr "無法從我的收藏移除"
 
 # machine-translated
-#: src/lib/utils.py:1843
+#: src/lib/utils.py:1835
 msgid "Remove from My Collection"
 msgstr "從我的收藏移除"
 
 # machine-translated
-#: src/lib/utils.py:1976 src/lib/utils.py:2087
+#: src/lib/utils.py:1968 src/lib/utils.py:2079
 msgid "Failed to add to playlist"
 msgstr "無法加入播放清單"
 
 # machine-translated
-#: src/lib/utils.py:1981 src/lib/utils.py:2084
+#: src/lib/utils.py:1973 src/lib/utils.py:2076
 #, python-brace-format
 msgid "Added to {}"
 msgstr "已加入 {}"
 
 # machine-translated
-#: src/lib/utils.py:1983
+#: src/lib/utils.py:1975
 #, python-brace-format
 msgid "Already in {}"
 msgstr "已在 {} 中"
 
 # machine-translated
-#: src/lib/utils.py:2017
+#: src/lib/utils.py:2009
 msgid "Failed to remove from playlist"
 msgstr "無法從播放清單移除"
 
 # machine-translated
-#: src/lib/utils.py:2020
+#: src/lib/utils.py:2012
 #, python-brace-format
 msgid "Removed from {}"
 msgstr "已從 {} 移除"
 
 # machine-translated
-#: src/lib/utils.py:2074
+#: src/lib/utils.py:2066
 msgid "Failed to create playlist"
 msgstr "無法建立播放清單"
 
 # machine-translated
-#: src/lib/utils.py:2119
+#: src/lib/utils.py:2111
 msgid "Failed to save the playlist"
 msgstr "無法儲存播放清單"
 
 # machine-translated
-#: src/lib/utils.py:2147
+#: src/lib/utils.py:2139
 msgid "Failed to change the playlist"
 msgstr "無法變更播放清單"
 
 # machine-translated
-#: src/lib/utils.py:2151
+#: src/lib/utils.py:2143
 #, python-brace-format
 msgid "{} is now public"
 msgstr "{} 已設為公開"
 
 # machine-translated
-#: src/lib/utils.py:2153
+#: src/lib/utils.py:2145
 #, python-brace-format
 msgid "{} is now private"
 msgstr "{} 已設為私人"
 
 # machine-translated
-#: src/lib/utils.py:2164
+#: src/lib/utils.py:2156
 msgid "The playlist will be deleted from your TIDAL account."
 msgstr "此播放清單將從你的 TIDAL 帳戶中刪除。"
 
 # machine-translated
-#: src/lib/utils.py:2203
+#: src/lib/utils.py:2195
 msgid "Failed to delete the playlist"
 msgstr "無法刪除播放清單"
 
-#: src/lib/utils.py:2238
+#: src/lib/utils.py:2230
 msgid "Copied share URL in the clipboard"
 msgstr "已將分享網址複製到剪貼簿"
 
-#: src/lib/player_object.py:735
+#: src/lib/player_object.py:757
 msgid "ALSA Audio Device is not available"
 msgstr "ALSA 音訊設備不可用"
 
 # machine-translated
-#: src/lib/player_object.py:796
+#: src/lib/player_object.py:818
 msgid "This sound output isn't available, pick another one in Preferences"
 msgstr "此音訊輸出無法使用，請在偏好設定中選擇其他輸出"
 
 # machine-translated
-#: src/lib/player_object.py:889
+#: src/lib/player_object.py:911
 #, python-brace-format
 msgid "Couldn't play {}, skipped it"
 msgstr "無法播放 {}，已略過"
 
 # machine-translated
-#: src/lib/player_object.py:1176
+#: src/lib/player_object.py:1230
 msgid "All of these songs are from regions or genres you skip"
 msgstr "這些歌曲全都來自你略過的地區或曲風"
 
 # machine-translated
-#: src/lib/player_object.py:1371
+#: src/lib/player_object.py:1425
 #, python-brace-format
 msgid "The download of {} expired, connect to renew it"
 msgstr "{} 的下載已過期，請連線以更新"
 
 # machine-translated
-#: src/lib/player_object.py:1435
+#: src/lib/player_object.py:1502
 #, python-brace-format
 msgid "Couldn't play {}"
 msgstr "無法播放 {}"
 
 # machine-translated
-#: src/lib/player_object.py:1438
+#: src/lib/player_object.py:1505
 #, python-brace-format
 msgid "Couldn't play {} and the songs after it"
 msgstr "無法播放 {} 及其後的歌曲"
 
 # machine-translated
-#: src/lib/player_object.py:3404
+#: src/lib/player_object.py:3529
 #, python-brace-format
 msgid "Couldn't play on {}"
 msgstr "無法在 {} 上播放"
 
 # machine-translated
-#: src/lib/player_object.py:3427
+#: src/lib/player_object.py:3552
 #, python-brace-format
 msgid "{} couldn't reach this computer. A firewall may be blocking it"
 msgstr "{} 無法連線到這台電腦。可能遭到防火牆封鎖"
 
 # machine-translated
-#: src/lib/player_object.py:3610
+#: src/lib/player_object.py:3735
 #, python-brace-format
 msgid "{} is playing something else"
 msgstr "{} 正在播放其他內容"
 
 # machine-translated
-#: src/lib/player_object.py:3620
+#: src/lib/player_object.py:3745
 #, python-brace-format
 msgid "{} closed its player"
 msgstr "{} 關閉了播放器"
 
 # machine-translated
-#: src/lib/player_object.py:3629
+#: src/lib/player_object.py:3754
 #, python-brace-format
 msgid "{} stopped answering"
 msgstr "{} 已停止回應"
@@ -2561,36 +2584,43 @@ msgid "ListenBrainz doesn't accept this token"
 msgstr "ListenBrainz 不接受此權杖"
 
 # machine-translated
-#: src/lib/downloads.py:499
+#: src/lib/downloads.py:393
+msgid ""
+"TIDAL only allows downloads with the browser login. To download, log out and "
+"log back in with the browser login instead of the QR code."
+msgstr "TIDAL 只允許以瀏覽器登入時下載。若要下載，請登出後改用瀏覽器重新登入，不要使用 QR 碼。"
+
+# machine-translated
+#: src/lib/downloads.py:518
 msgid "TIDAL didn't allow downloads on this device"
 msgstr "TIDAL 不允許在此裝置上下載"
 
 # machine-translated
-#: src/lib/downloads.py:505 src/lib/downloads.py:526
+#: src/lib/downloads.py:525 src/lib/downloads.py:546
 #, python-brace-format
 msgid "Couldn't download {}"
 msgstr "無法下載 {}"
 
 # machine-translated
-#: src/lib/downloads.py:649
+#: src/lib/downloads.py:669
 msgid "Not enough disk space to download more songs"
 msgstr "磁碟空間不足，無法下載更多歌曲"
 
 # machine-translated
-#: src/lib/downloads.py:701
+#: src/lib/downloads.py:721
 #, python-brace-format
 msgid "{} song of {} couldn't be downloaded"
 msgid_plural "{} songs of {} couldn't be downloaded"
 msgstr[0] "有 {} 首歌曲無法下載（{}）"
 
 # machine-translated
-#: src/lib/downloads.py:706
+#: src/lib/downloads.py:726
 #, python-brace-format
 msgid "{} is downloaded"
 msgstr "{} 已下載"
 
 # machine-translated
-#: src/lib/downloads.py:723
+#: src/lib/downloads.py:743
 #, python-brace-format
 msgid "{} song couldn't be downloaded"
 msgid_plural "{} songs couldn't be downloaded"
@@ -2659,7 +2689,9 @@ msgstr "依地區略過歌曲"
 msgid ""
 "Songs left out of mixes, radio and autoplay. A song you pick yourself always "
 "plays, and so do albums and playlists."
-msgstr "選曲、電台與自動播放會略過這些歌曲。你自己挑選的歌曲一律會播放，專輯與播放清單也是。"
+msgstr ""
+"選曲、電台與自動播放會略過這些歌曲。你自己挑選的歌曲一律會播放，專輯與播放清"
+"單也是。"
 
 # machine-translated
 #: src/widgets/regions_page.py:57
@@ -2671,19 +2703,17 @@ msgstr "略過其他文字"
 msgid ""
 "Songs with a title, artist or album in Japanese, Korean, Arabic, Cyrillic or "
 "another alphabet than the Latin one"
-msgstr "標題、藝人或專輯為日文、韓文、阿拉伯文、西里爾字母或其他非拉丁字母文字的歌曲"
-
-# machine-translated
-#: src/widgets/regions_page.py:73
-msgid "Genres"
-msgstr "曲風"
+msgstr ""
+"標題、藝人或專輯為日文、韓文、阿拉伯文、西里爾字母或其他非拉丁字母文字的歌曲"
 
 # machine-translated
 #: src/widgets/regions_page.py:75
 msgid ""
 "Genres tied to a place or a language, as TIDAL tags songs. Not every song "
 "has the one you'd expect: some K-pop songs are only “Pop”."
-msgstr "與某個地方或語言相關的曲風，依 TIDAL 為歌曲加上的標籤。並非每首歌都有你預期的曲風：有些 K-Pop 歌曲只標為「Pop」。"
+msgstr ""
+"與某個地方或語言相關的曲風，依 TIDAL 為歌曲加上的標籤。並非每首歌都有你預期的"
+"曲風：有些 K-Pop 歌曲只標為「Pop」。"
 
 # machine-translated
 #: src/widgets/regions_page.py:96
@@ -2695,7 +2725,9 @@ msgstr "地區"
 msgid ""
 "The country a song's recording code was registered in, often the label's. It "
 "isn't always where the artist is from or the language they sing in."
-msgstr "歌曲錄音代碼的註冊國家，通常是唱片公司所在的國家。不一定是藝人的出身地或演唱的語言。"
+msgstr ""
+"歌曲錄音代碼的註冊國家，通常是唱片公司所在的國家。不一定是藝人的出身地或演唱"
+"的語言。"
 
 # machine-translated
 #: src/widgets/regions_page.py:103
@@ -2769,22 +2801,51 @@ msgstr "前往專輯"
 msgid "Show credits"
 msgstr "顯示製作人員"
 
-#: src/widgets/track_menu.py:177
+#: src/widgets/track_menu.py:176
 msgid "Add to a playlist"
 msgstr "加入播放清單"
 
 # machine-translated
-#: src/widgets/track_menu.py:213
+#: src/widgets/track_menu.py:211
 msgid "Remove from this playlist"
 msgstr "從此播放清單移除"
 
 # machine-translated
 #. No action, so it shows dimmed
-#: src/widgets/track_menu.py:252
+#: src/widgets/track_menu.py:250
 msgid "No playlists found"
 msgstr "找不到播放清單"
 
 # machine-translated
-#: src/widgets/track_menu.py:260
+#: src/widgets/track_menu.py:258
 msgid "Search playlists"
 msgstr "搜尋播放清單"
+
+# machine-translated
+#~ msgid "Sign in another way"
+#~ msgstr "使用其他方式登入"
+
+#~ msgid "Next Songs"
+#~ msgstr "下一首歌曲"
+
+# machine-translated
+#~ msgid "Remove all next songs"
+#~ msgstr "移除所有下一首歌曲"
+
+# machine-translated
+#~ msgid ""
+#~ "The queue, each as \"1 if it's the song playing, tab, track id, tab, type "
+#~ "of what it was queued from, tab, its id\""
+#~ msgstr ""
+#~ "播放清單，每項格式為「正在播放的歌曲為 1、tab、歌曲 ID、tab、加入來源的類"
+#~ "型、tab、來源 ID」"
+
+# machine-translated
+#~ msgid "Play last"
+#~ msgstr "最後播放"
+
+# machine-translated
+#, python-brace-format
+#~ msgid "{} song plays last"
+#~ msgid_plural "{} songs play last"
+#~ msgstr[0] "{} 首歌曲將最後播放"
