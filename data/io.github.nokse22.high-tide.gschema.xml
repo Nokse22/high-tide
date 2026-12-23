@@ -33,6 +33,10 @@
 	  <key name="last-playing-track-id" type="s">
       <default>''</default>
     </key>
+	  <key name="last-playing-alone" type="b">
+      <default>false</default>
+      <summary>The last song was played without the rest of what it was played from</summary>
+    </key>
 	  <key name="queue-songs" type="as">
       <default>[]</default>
       <summary>The queue, each as "1 if it's the song playing, tab, track id, tab, type of what it was queued from, tab, its id"</summary>
@@ -125,6 +129,10 @@
     </key>
 	  <key name="autoplay" type="b">
       <default>false</default>
+    </key>
+	  <key name="play-only-clicked" type="b">
+      <default>false</default>
+      <summary>Clicking a song in an album, playlist or other list plays only that song, not the ones after it</summary>
     </key>
 	  <key name="run-background" type="b">
       <default>false</default>

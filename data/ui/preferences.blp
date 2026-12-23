@@ -51,6 +51,10 @@ Adw.PreferencesDialog _preference_window {
         title: _("Autoplay similar songs");
         subtitle: _("When the music ends, keep playing songs like the last one, as TIDAL does");
       }
+      Adw.SwitchRow _play_only_clicked_row {
+        title: _("Play only the song you click");
+        subtitle: _("Without the rest of its album or playlist. The Play button at the top still plays all of it.");
+      }
     }
 
     Adw.PreferencesGroup {

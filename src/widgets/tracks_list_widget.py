@@ -112,7 +112,8 @@ class HTTracksListWidget(Gtk.Box, IDisconnectable):
     def _on_tracks_row_selected(self, list_box, row) -> None:
         index = int(row.get_name())
 
-        utils.player_object.play_this(self.tracks, index, source=self.source)
-        if self.get_function is not None:
+        player = utils.player_object
+        goes_on = player.play_clicked(self.tracks, index, source=self.source)
+        if goes_on and self.get_function is not None:
             # The whole list, not only the songs shown here
-            utils.player_object.load_rest_of_list(self.get_function, self.offset)
+            player.load_rest_of_list(self.get_function, self.offset)

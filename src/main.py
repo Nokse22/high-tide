@@ -184,6 +184,13 @@ class HighTideApplication(Adw.Application):
             )
 
             self.settings.bind(
+                "play-only-clicked",
+                builder.get_object("_play_only_clicked_row"),
+                "active",
+                Gio.SettingsBindFlags.DEFAULT,
+            )
+
+            self.settings.bind(
                 "download-my-tracks",
                 builder.get_object("_download_my_tracks_row"),
                 "active",

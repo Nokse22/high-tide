@@ -390,6 +390,6 @@ class HTAutoLoadWidget(Gtk.Box, IDisconnectable):
 
     def _on_tracks_row_selected(self, list_box, row):
         player = utils.player_object
-        player.play_this(self.items, row.index, source=self.source)
-        if self.function is not None and not self.complete:
+        goes_on = player.play_clicked(self.items, row.index, source=self.source)
+        if goes_on and self.function is not None and not self.complete:
             player.load_rest_of_list(self.function, self.offset)
