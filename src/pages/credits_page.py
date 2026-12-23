@@ -28,7 +28,7 @@ from gi.repository import Gtk
 from tidalapi.album import Album
 from tidalapi.media import Track
 
-from ..lib import utils
+from ..lib import regions, utils
 from .page import Page
 
 logger = logging.getLogger(__name__)
@@ -43,6 +43,7 @@ class HTCreditsPage(Page):
     item: Track | Album | None = None
     # A track's album, for when it was released
     album: Album | None = None
+    genres: List[str] = []
     is_album: bool = False
     credits: List[dict] = []
     tracks_credits: List[dict] = []
@@ -82,15 +83,17 @@ class HTCreditsPage(Page):
             self.item = utils.get_track(self.id)
             # TIDAL's answers about a song don't say when its album came out
             # (only when the song arrived on TIDAL): asked of the album, next to
-            # the credits
-            with ThreadPoolExecutor(max_workers=1) as pool:
+            # the credits. The genres have an answer of their own too
+            with ThreadPoolExecutor(max_workers=2) as pool:
                 album = pool.submit(self._get_track_album)
+                genres = pool.submit(self._get_track_genres)
                 self.credits = request.request(
                     "GET",
                     f"tracks/{self.item.id}/credits",
                     params={"limit": 100, "includeContributors": "true"},
                 ).json()
                 self.album = album.result()
+                self.genres = genres.result()
             return
 
         self.item = utils.get_album(self.id)
@@ -129,7 +132,7 @@ class HTCreditsPage(Page):
                 css_classes=["dim-label"],
                 margin_top=0,
             )
-            self._append_album_released()
+            self._append_track_info()
             if not self._append_credits(self.credits):
                 self._append_label(_("No credits available"), css_classes=["dim-label"])
             return
@@ -177,26 +180,29 @@ class HTCreditsPage(Page):
             logger.info(f"Couldn't get the album of track {self.item.id}")
             return None
 
-    def _append_album_released(self) -> None:
+    def _get_track_genres(self) -> List[str]:
+        try:
+            return regions.song_genres(utils.session, self.item.id)
+        except Exception:
+            # The credits show without them
+            logger.info(f"Couldn't get the genres of track {self.item.id}")
+            return []
+
+    def _append_track_info(self) -> None:
         album = self.album
         release_date = album and (album.release_date or album.available_release_date)
-        if not release_date:
-            return
-        grid = self._new_grid()
-        grid.attach(self._new_role_label(_("Album released")), 0, 0, 1, 1)
-        grid.attach(
-            Gtk.Label(
-                label=utils.format_date(release_date),
-                xalign=0,
-                wrap=True,
-                selectable=True,
-            ),
-            1,
-            0,
-            1,
-            1,
+        self._append_rows(
+            [
+                (
+                    _("Album released"),
+                    utils.format_date(release_date) if release_date else None,
+                ),
+                (
+                    _("Genre") if len(self.genres) == 1 else _("Genres"),
+                    ", ".join(self.genres),
+                ),
+            ]
         )
-        self.append(grid)
 
     def _append_info(self) -> None:
         album: Album = self.item
@@ -216,8 +222,15 @@ class HTCreditsPage(Page):
             (_("Copyright"), album.copyright),
         ]
 
+        self._append_rows(rows)
+
+    def _append_rows(self, rows: List[tuple]) -> None:
+        """Append titles with their values, leaving out the ones without a value"""
+        rows = [row for row in rows if row[1]]
+        if not rows:
+            return
         grid = self._new_grid()
-        for index, (title, value) in enumerate(row for row in rows if row[1]):
+        for index, (title, value) in enumerate(rows):
             grid.attach(self._new_role_label(title), 0, index, 1, 1)
             grid.attach(
                 Gtk.Label(label=value, xalign=0, wrap=True, selectable=True),
