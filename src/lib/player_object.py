@@ -151,6 +151,9 @@ class PlayerObject(GObject.GObject):
     can_go_prev = GObject.Property(type=bool, default=True)
     # When the list ends, keep playing the last song's radio (the autoplay setting)
     autoplay = GObject.Property(type=bool, default=False)
+    # A click on a song in a list plays that song alone, not the ones after it too
+    # (the play-only-clicked setting)
+    only_clicked = GObject.Property(type=bool, default=False)
 
     __gsignals__ = {
         "songs-list-changed": (GObject.SignalFlags.RUN_FIRST, None, (int,)),
@@ -273,6 +276,8 @@ class PlayerObject(GObject.GObject):
         self._autoplay_sources: dict = {}
         # The song the list playing was started with, see skip_regions
         self._started_with: Track | None = None
+        # That song was played without the rest of its list, see play_alone
+        self._started_alone = False
         # Turned on during the list's last song, also while it's paused: carry on
         # from it too
         self.connect("notify::autoplay", lambda *_: self._autoplay_if_ending())
@@ -1032,6 +1037,7 @@ class PlayerObject(GObject.GObject):
         index: int = 0,
         tracks: List[Track] | None = None,
         source=None,
+        alone: bool = False,
     ) -> None:
         """Play tracks from a mix, album, playlist, or artist.
 
@@ -1041,6 +1047,8 @@ class PlayerObject(GObject.GObject):
             tracks: The tracks of thing, if already fetched (default: None)
             source: What a list of tracks was played from (Album, Playlist, Mix,
                 Artist), for the plays reported to TIDAL
+            alone: This is one song of its source, played without the rest of it,
+                see play_alone
         """
         self.list_request += 1
         # What the current song was played from, before it changes to this list
@@ -1065,6 +1073,8 @@ class PlayerObject(GObject.GObject):
             return
         track: Track = tracks[index]
         self._started_with = track
+        # Before the song starts: what's playing is saved then
+        self._started_alone = alone
         if isinstance(self.play_source, (Mix, MixV2)):
             # The song asked for always plays, wherever it's from
             kept = [t is track or not regions.is_skipped(t) for t in tracks]
@@ -1097,6 +1107,33 @@ class PlayerObject(GObject.GObject):
         # Songs on a page opened before any region was picked
         if regions.missing_details(self._from_mixes(self._tracks_to_play)):
             self.skip_regions()
+
+    def play_clicked(self, tracks: List[Track], index: int, source=None) -> bool:
+        """Play a song clicked in a list and the songs after it, or only that song
+        if the user chose so in the settings.
+
+        Args:
+            tracks: The songs of the list
+            index: Which one was clicked
+            source: What the list is, see play_this
+
+        Returns:
+            Whether the rest of the list plays too
+        """
+        if self.only_clicked:
+            self.play_alone(tracks[index], source)
+            return False
+        self.play_this(tracks, index, source=source)
+        return True
+
+    def play_alone(self, track: Track, source=None) -> None:
+        """Play a song of a list without the rest of the list: repeat all then
+        repeats only this song, and the ones added to the queue."""
+        self.play_this([track], 0, source=source, alone=True)
+
+    def is_alone(self, track: Track) -> bool:
+        """Whether this song was played without the rest of its list"""
+        return self._started_alone and track is self._started_with
 
     def shuffle_this(
         self,

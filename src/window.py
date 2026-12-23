@@ -360,6 +360,12 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.settings.bind(
             "autoplay", self.player_object, "autoplay", Gio.SettingsBindFlags.DEFAULT
         )
+        self.settings.bind(
+            "play-only-clicked",
+            self.player_object,
+            "only-clicked",
+            Gio.SettingsBindFlags.DEFAULT,
+        )
         self.player_object.connect("notify::playing", self.update_controls)
         self.player_object.connect(
             "notify::playing",
@@ -904,6 +910,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         shuffle = self.settings.get_boolean("shuffle")
         shuffle_order = self.settings.get_strv("last-playing-shuffle-order")
+        alone = self.settings.get_boolean("last-playing-alone")
 
         def restore():
             started = already_playing()
@@ -914,7 +921,10 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.player_object.shuffle = shuffle
             if not started:
                 # The source too, so the player shows what it's playing from
-                self.player_object.play_this(tracks, index, source=source)
+                if alone:
+                    player.play_alone(tracks[index], source)
+                else:
+                    player.play_this(tracks, index, source=source)
                 if shuffle:
                     self.player_object.restore_shuffled_order(shuffle_order)
             # The songs added to the queue go back where they were in it; one
@@ -1260,6 +1270,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.settings.set_string("last-playing-thing-type", thing_type)
         self.settings.set_string("last-playing-thing-id", thing_id)
         self.settings.set_string("last-playing-track-id", str(track.id))
+        # Played without the rest of its album: that doesn't come back either
+        self.settings.set_boolean("last-playing-alone", player.is_alone(track))
         self.settings.set_int(
             "last-playing-index",
             player.id_list.index(track.id) if track.id in player.id_list else 0,
