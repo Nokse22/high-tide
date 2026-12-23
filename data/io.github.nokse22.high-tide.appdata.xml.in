@@ -99,6 +99,20 @@
   </screenshots>
 
   <releases>
+    <release version="1.20.0" date="2026-12-23">
+      <description translate="no">
+        <p>The queue is now one list. Add to queue puts songs at its end, Play next at its start, and playing something else replaces it</p>
+        <p>New setting to play only the song you click instead of the rest of its album too, so Repeat All can keep one song or a few on repeat</p>
+        <p>Logging in starts with the browser, which downloads need. The QR code is still there, with a note about what doesn't work with it</p>
+        <p>After a restart the queue is the same as you left it, also with songs you added, songs on repeat or after going back</p>
+        <p>Clicking a song's card opens its album instead of replacing your queue. Its play button is always visible and plays the song</p>
+        <p>A song's credits show its genre</p>
+        <p>Long queues no longer freeze the window</p>
+        <p>One song on repeat no longer fills the history, and a song that can't be played is no longer tried without end</p>
+        <p>Covers of mixes and playlists no longer sometimes show as broken</p>
+        <p>Updated translations for all 8 languages. Corrections from native speakers are welcome</p>
+      </description>
+    </release>
     <release version="1.19.0" date="2026-12-20">
       <description translate="no">
         <p>Mixes, radio and autoplay can skip songs from chosen countries, genres or alphabets, set in Preferences. Songs you pick yourself always play</p>
