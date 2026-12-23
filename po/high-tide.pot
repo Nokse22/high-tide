@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: high-tide\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-20 22:48+0000\n"
+"POT-Creation-Date: 2026-12-23 08:52+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -44,8 +44,8 @@ msgid "Play next"
 msgstr ""
 
 #: data/ui/detailed_track_listing.blp:147
-#: data/ui/detailed_track_listing.blp:177 src/widgets/card_widget.py:477
-#: src/widgets/track_menu.py:174
+#: data/ui/detailed_track_listing.blp:177 src/widgets/card_widget.py:479
+#: src/widgets/track_menu.py:173
 msgid "Add to my collection"
 msgstr ""
 
@@ -54,40 +54,46 @@ msgstr ""
 msgid "Add to queue"
 msgstr ""
 
-#: data/ui/login.blp:5 data/ui/login.blp:12 data/ui/login.blp:178
+#: data/ui/login.blp:5 data/ui/login.blp:13 data/ui/login.blp:66
 msgid "Log In"
 msgstr ""
 
-#: data/ui/login.blp:32
-msgid ""
-"Scan the code with your phone, or open the link where you're signed in to "
-"TIDAL, and approve High Tide."
-msgstr ""
-
-#: data/ui/login.blp:89
-msgid "Waiting for approval…"
-msgstr ""
-
-#: data/ui/login.blp:108
-msgid "Sign in another way"
-msgstr ""
-
-#: data/ui/login.blp:125
-msgid "Sign In With the Browser"
-msgstr ""
-
-#: data/ui/login.blp:141
+#: data/ui/login.blp:29
 msgid ""
 "Sign in on TIDAL. Your browser then shows a “Page not found” page; that's "
 "expected. Copy its full address from the address bar and paste it below."
 msgstr ""
 
-#: data/ui/login.blp:148
+#: data/ui/login.blp:36
 msgid "Open TIDAL Login"
 msgstr ""
 
-#: data/ui/login.blp:159
+#: data/ui/login.blp:47
 msgid "Paste the address here"
+msgstr ""
+
+#: data/ui/login.blp:81
+msgid "Sign in with a QR code instead"
+msgstr ""
+
+#: data/ui/login.blp:96
+msgid "Sign In With a QR Code"
+msgstr ""
+
+#: data/ui/login.blp:117
+msgid ""
+"Scan the code with your phone, or open the link where you're signed in to "
+"TIDAL, and approve High Tide."
+msgstr ""
+
+#: data/ui/login.blp:126
+msgid ""
+"With this login, downloads don't work, and TIDAL stops your music as soon as "
+"your account plays on another device."
+msgstr ""
+
+#: data/ui/login.blp:187
+msgid "Waiting for approval…"
 msgstr ""
 
 #: data/ui/new_playlist.blp:29
@@ -171,11 +177,21 @@ msgid ""
 "When the music ends, keep playing songs like the last one, as TIDAL does"
 msgstr ""
 
-#: data/ui/preferences.blp:57
+#: data/ui/preferences.blp:55
+msgid "Play only the song you click"
+msgstr ""
+
+#: data/ui/preferences.blp:56
+msgid ""
+"Without the rest of its album or playlist. The Play button at the top still "
+"plays all of it."
+msgstr ""
+
+#: data/ui/preferences.blp:61
 msgid "Sample Rate"
 msgstr ""
 
-#: data/ui/preferences.blp:58
+#: data/ui/preferences.blp:62
 msgid ""
 "Your computer normally plays everything at one rate, usually 48 kHz, and "
 "converts each song to it. Hi-res songs only reach your sound card at their "
@@ -184,219 +200,218 @@ msgid ""
 "pop when the next song has a different rate."
 msgstr ""
 
-#: data/ui/preferences.blp:61
+#: data/ui/preferences.blp:65
 msgid "Play Songs at Their Own Rate"
 msgstr ""
 
-#: data/ui/preferences.blp:71
+#: data/ui/preferences.blp:75
 msgid "Convert Songs To"
 msgstr ""
 
-#: data/ui/preferences.blp:72
+#: data/ui/preferences.blp:76
 msgid "Pick a rate to stop the pop"
 msgstr ""
 
-#: data/ui/preferences.blp:75
+#: data/ui/preferences.blp:79
 msgid "Don't Convert"
 msgstr ""
 
-#: data/ui/preferences.blp:88
+#: data/ui/preferences.blp:92
 msgid "Content"
 msgstr ""
 
-#: data/ui/preferences.blp:90
+#: data/ui/preferences.blp:94
 msgid "Hide AI-generated music"
 msgstr ""
 
-#: data/ui/preferences.blp:91
+#: data/ui/preferences.blp:95
 msgid ""
 "Leave AI-generated tracks out of lists and skip them during playback. TIDAL "
 "does not expose its AI content preference through the API, so this setting "
 "is stored locally."
 msgstr ""
 
-#: data/ui/preferences.blp:94
+#: data/ui/preferences.blp:98
 msgid "Skip songs by release region"
 msgstr ""
 
-#: data/ui/preferences.blp:107 src/pages/collection_page.py:96
+#: data/ui/preferences.blp:111 src/pages/collection_page.py:96
 msgid "Downloads"
 msgstr ""
 
-#: data/ui/preferences.blp:109
+#: data/ui/preferences.blp:113
 msgid "Download My Tracks"
 msgstr ""
 
-#: data/ui/preferences.blp:110
+#: data/ui/preferences.blp:114
 msgid ""
 "Keep every saved song on this device to play offline. Not on metered "
 "connections"
 msgstr ""
 
-#: data/ui/preferences.blp:113
+#: data/ui/preferences.blp:117
 msgid "Space Used by Downloads"
 msgstr ""
 
-#: data/ui/preferences.blp:114
+#: data/ui/preferences.blp:118
 msgid "Downloading stops when less than 2 GB is free on the disk"
 msgstr ""
 
-#: data/ui/preferences.blp:126 data/ui/widgets/queue_widget.blp:37
+#: data/ui/preferences.blp:130 data/ui/widgets/queue_widget.blp:37
 msgid "Played Songs"
 msgstr ""
 
-#: data/ui/preferences.blp:128
+#: data/ui/preferences.blp:132
 msgid "Keep on This Device"
 msgstr ""
 
-#: data/ui/preferences.blp:129
+#: data/ui/preferences.blp:133
 msgid "So playing them again needs no download. Downloads don't count"
 msgstr ""
 
-#: data/ui/preferences.blp:132
+#: data/ui/preferences.blp:136
 msgid "Space Used by Played Songs"
 msgstr ""
 
-#: data/ui/preferences.blp:143 data/ui/widgets/queue_widget.blp:93
-#: data/ui/widgets/queue_widget.blp:130
+#: data/ui/preferences.blp:147 data/ui/widgets/queue_widget.blp:93
 msgid "Clear"
 msgstr ""
 
-#: data/ui/preferences.blp:150
+#: data/ui/preferences.blp:154
 msgid "App"
 msgstr ""
 
-#: data/ui/preferences.blp:152
+#: data/ui/preferences.blp:156
 msgid "Run in the background"
 msgstr ""
 
-#: data/ui/preferences.blp:155
+#: data/ui/preferences.blp:159
 msgid "Use quadratic volume control"
 msgstr ""
 
-#: data/ui/preferences.blp:158
+#: data/ui/preferences.blp:162
 msgid "Display animated covers"
 msgstr ""
 
-#: data/ui/preferences.blp:161
+#: data/ui/preferences.blp:165
 msgid "Blur behind the window"
 msgstr ""
 
-#: data/ui/preferences.blp:162
+#: data/ui/preferences.blp:166
 msgid ""
 "See the desktop through the window, blurred. Needs a desktop that can blur "
 "behind windows"
 msgstr ""
 
-#: data/ui/preferences.blp:165
+#: data/ui/preferences.blp:169
 msgid "How see-through"
 msgstr ""
 
-#: data/ui/preferences.blp:183
+#: data/ui/preferences.blp:187
 msgid "Blur menus and dialogs too"
 msgstr ""
 
-#: data/ui/preferences.blp:184
+#: data/ui/preferences.blp:188
 msgid "Menus, these settings, and the boxes over the lyrics and elsewhere"
 msgstr ""
 
-#: data/ui/preferences.blp:187
+#: data/ui/preferences.blp:191
 msgid "Enable Discord Rich Presence"
 msgstr ""
 
-#: data/ui/preferences.blp:190
+#: data/ui/preferences.blp:194
 msgid "Lyrics from other sources"
 msgstr ""
 
-#: data/ui/preferences.blp:191
+#: data/ui/preferences.blp:195
 msgid ""
 "Look up lyrics on LRCLIB too when TIDAL has none. It gets the song's name, "
 "artist and album"
 msgstr ""
 
-#: data/ui/preferences.blp:194
+#: data/ui/preferences.blp:198
 msgid "Prefer clean versions"
 msgstr ""
 
-#: data/ui/preferences.blp:195
+#: data/ui/preferences.blp:199
 msgid ""
 "On artist pages, show the clean version of albums that also have an explicit "
 "one"
 msgstr ""
 
-#: data/ui/preferences.blp:199
+#: data/ui/preferences.blp:203
 msgid "Last.fm Scrobbling"
 msgstr ""
 
-#: data/ui/preferences.blp:200
+#: data/ui/preferences.blp:204
 msgid "Send the songs you play to your Last.fm profile."
 msgstr ""
 
-#: data/ui/preferences.blp:203 src/main.py:620
+#: data/ui/preferences.blp:207 src/main.py:627
 msgid "Not connected"
 msgstr ""
 
-#: data/ui/preferences.blp:208 src/main.py:622
+#: data/ui/preferences.blp:212 src/main.py:629
 msgid "Connect"
 msgstr ""
 
-#: data/ui/preferences.blp:218 data/ui/preferences.blp:252
+#: data/ui/preferences.blp:222 data/ui/preferences.blp:256
 msgid "Disconnect"
 msgstr ""
 
-#: data/ui/preferences.blp:226
+#: data/ui/preferences.blp:230
 msgid "ListenBrainz"
 msgstr ""
 
-#: data/ui/preferences.blp:227
+#: data/ui/preferences.blp:231
 msgid "Send the songs you play to your ListenBrainz profile."
 msgstr ""
 
-#: data/ui/preferences.blp:230
+#: data/ui/preferences.blp:234
 msgid "User Token"
 msgstr ""
 
-#: data/ui/preferences.blp:235
+#: data/ui/preferences.blp:239
 msgid "Get Your User Token"
 msgstr ""
 
-#: data/ui/preferences.blp:246
+#: data/ui/preferences.blp:250
 msgid "Connected"
 msgstr ""
 
-#: data/ui/preferences.blp:261
+#: data/ui/preferences.blp:265
 msgid "Blocked"
 msgstr ""
 
-#: data/ui/preferences.blp:265
+#: data/ui/preferences.blp:269
 msgid "Blocked artists and tracks are left out of your mixes and radio."
 msgstr ""
 
-#: data/ui/preferences.blp:269 src/pages/collection_page.py:149
+#: data/ui/preferences.blp:273 src/pages/collection_page.py:149
 #: src/pages/search_page.py:62
 msgid "Artists"
 msgstr ""
 
-#: data/ui/preferences.blp:273 src/pages/collection_page.py:138
-#: src/pages/credits_page.py:211 src/pages/search_page.py:65
+#: data/ui/preferences.blp:277 src/pages/collection_page.py:138
+#: src/pages/credits_page.py:217 src/pages/search_page.py:65
 msgid "Tracks"
 msgstr ""
 
-#: data/ui/preferences.blp:277
+#: data/ui/preferences.blp:281
 msgid "Videos"
 msgstr ""
 
-#: data/ui/preferences.blp:282
+#: data/ui/preferences.blp:286
 msgid "Hidden"
 msgstr ""
 
-#: data/ui/preferences.blp:286
+#: data/ui/preferences.blp:290
 msgid ""
 "Albums hidden from an artist's page with “Hide from this artist”. They still "
 "show in search, on their own page and in your collection."
 msgstr ""
 
-#: data/ui/preferences.blp:290 src/pages/artist_page.py:284
+#: data/ui/preferences.blp:294 src/pages/artist_page.py:284
 #: src/pages/collection_page.py:129 src/pages/search_page.py:63
 msgid "Albums"
 msgstr ""
@@ -482,7 +497,7 @@ msgstr ""
 msgid "Nobody"
 msgstr ""
 
-#: data/ui/window.blp:721 data/ui/window.blp:737 src/window.py:2178
+#: data/ui/window.blp:721 data/ui/window.blp:737 src/window.py:2210
 msgid "Play On"
 msgstr ""
 
@@ -500,12 +515,12 @@ msgid ""
 "can also hide them."
 msgstr ""
 
-#: data/ui/window.blp:801 src/lib/player_object.py:3430
+#: data/ui/window.blp:801 src/lib/player_object.py:3555
 msgid "Help"
 msgstr ""
 
 #: data/ui/window.blp:812 data/ui/pages_ui/artist_page_template.blp:324
-#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1846
+#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1838
 msgid "Add to My Collection"
 msgstr ""
 
@@ -514,7 +529,7 @@ msgid "Block"
 msgstr ""
 
 #: data/ui/window.blp:849 data/ui/widgets/generic_track_widget.blp:215
-#: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:198
+#: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:200
 #: src/pages/generic_page.py:286
 msgid "More"
 msgstr ""
@@ -527,7 +542,7 @@ msgstr ""
 msgid "Skip Backward"
 msgstr ""
 
-#: data/ui/window.blp:960 src/window.py:1473
+#: data/ui/window.blp:960 src/window.py:1505
 msgid "Repeat Off"
 msgstr ""
 
@@ -608,7 +623,7 @@ msgid "Sort by"
 msgstr ""
 
 #: data/ui/pages_ui/tracks_list_template.blp:315 src/pages/artist_page.py:266
-#: src/widgets/card_widget.py:433 src/widgets/top_hit_widget.py:220
+#: src/widgets/card_widget.py:435 src/widgets/top_hit_widget.py:220
 #: src/lib/utils.py:705 src/lib/utils.py:711
 #: src/widgets/search_suggestions.py:241 src/widgets/shortcuts_widget.py:85
 msgid "Artist"
@@ -627,18 +642,18 @@ msgstr ""
 msgid "Search in This List"
 msgstr ""
 
-#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:137
+#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:140
 msgid "Album Info"
 msgstr ""
 
 #: data/ui/pages_ui/tracks_list_template.blp:439
-#: src/pages/collection_page.py:183 src/widgets/card_widget.py:348
-#: src/widgets/card_widget.py:352 src/pages/track_list_page.py:275
+#: src/pages/collection_page.py:183 src/widgets/card_widget.py:350
+#: src/widgets/card_widget.py:354 src/pages/track_list_page.py:275
 msgid "Playlist Options"
 msgstr ""
 
 #: data/ui/pages_ui/tracks_list_template.blp:503
-#: src/pages/collection_page.py:147 src/window.py:2682
+#: src/pages/collection_page.py:147 src/window.py:2714
 msgid "Filter by title, artist or album"
 msgstr ""
 
@@ -678,14 +693,6 @@ msgstr ""
 
 #: data/ui/widgets/queue_widget.blp:94
 msgid "Remove all songs from the queue"
-msgstr ""
-
-#: data/ui/widgets/queue_widget.blp:126
-msgid "Next Songs"
-msgstr ""
-
-#: data/ui/widgets/queue_widget.blp:131
-msgid "Remove all next songs"
 msgstr ""
 
 #: data/ui/widgets/top_hit_widget.blp:18
@@ -797,112 +804,129 @@ msgid "The songs still to play, in their shuffled order"
 msgstr ""
 
 #: data/io.github.nokse22.high-tide.gschema.xml:38
-msgid ""
-"The queue, each as \"1 if it's the song playing, tab, track id, tab, type of "
-"what it was queued from, tab, its id\""
+msgid "The last song was played without the rest of what it was played from"
 msgstr ""
 
 #: data/io.github.nokse22.high-tide.gschema.xml:42
+msgid "None of the songs of the last played list were still to come"
+msgstr ""
+
+#: data/io.github.nokse22.high-tide.gschema.xml:46
+msgid ""
+"Songs of the queue the last played list doesn't bring back, each as \"1 if "
+"it's the song playing, tab, track id, tab, type of what it was queued from, "
+"tab, its id, tab, how many of the list's songs come before it (empty if it "
+"isn't to come), tab, the same in what repeat all repeats, dot, its order "
+"there (empty if it isn't repeated)\""
+msgstr ""
+
+#: data/io.github.nokse22.high-tide.gschema.xml:50
 msgid ""
 "The history: played songs, oldest first, each as \"track id, tab, type of "
 "what it was played from, tab, its id\""
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:60
+#: data/io.github.nokse22.high-tide.gschema.xml:68
 msgid ""
 "The tab (Home, Explore or Collection) to open at start, the last one used"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:137
+#: data/io.github.nokse22.high-tide.gschema.xml:139
+msgid ""
+"Clicking a song in an album, playlist or other list plays only that song, "
+"not the ones after it"
+msgstr ""
+
+#: data/io.github.nokse22.high-tide.gschema.xml:149
 msgid ""
 "Sample rate songs are converted to before the output (\"Convert Songs To\"), "
 "0 for no conversion"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:144
+#: data/io.github.nokse22.high-tide.gschema.xml:156
 msgid "Fade the music out when pausing and back in when playing"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:156
+#: data/io.github.nokse22.high-tide.gschema.xml:168
 msgid "Light or dark: follow the system (default), or always light or dark"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:163
+#: data/io.github.nokse22.high-tide.gschema.xml:175
 msgid ""
 "How many GB the songs kept from playing may take (downloads aside), 0 to "
 "keep none"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:167
+#: data/io.github.nokse22.high-tide.gschema.xml:179
 msgid "Download every saved song for offline listening"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:171
+#: data/io.github.nokse22.high-tide.gschema.xml:183
 msgid "Make the window see-through with the desktop blurred behind it"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:176
+#: data/io.github.nokse22.high-tide.gschema.xml:188
 msgid "How see-through the window is with background-blur on"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:180
+#: data/io.github.nokse22.high-tide.gschema.xml:192
 msgid ""
 "With background-blur on, make menus and dialogs see-through and blurred too"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:187
+#: data/io.github.nokse22.high-tide.gschema.xml:199
 msgid "Also look up lyrics on LRCLIB, not only on TIDAL"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:194
+#: data/io.github.nokse22.high-tide.gschema.xml:206
 msgid "Countries whose songs mixes, radio and autoplay leave out"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:195
+#: data/io.github.nokse22.high-tide.gschema.xml:207
 msgid "Two-letter country codes: where a song's ISRC was registered"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:199
+#: data/io.github.nokse22.high-tide.gschema.xml:211
 msgid ""
 "Leave songs written in another alphabet than the Latin one out of mixes, "
 "radio and autoplay"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:203
+#: data/io.github.nokse22.high-tide.gschema.xml:215
 msgid "Genres whose songs mixes, radio and autoplay leave out"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:204
+#: data/io.github.nokse22.high-tide.gschema.xml:216
 msgid "TIDAL's genre ids"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:208
+#: data/io.github.nokse22.high-tide.gschema.xml:220
 msgid "Always show a My Tracks button on Home"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:212
+#: data/io.github.nokse22.high-tide.gschema.xml:224
 msgid "Albums hidden from an artist's page"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:213
+#: data/io.github.nokse22.high-tide.gschema.xml:225
 msgid ""
 "Artist id, album id, album name and artist name of each album hidden from "
 "that artist's page"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:217
+#: data/io.github.nokse22.high-tide.gschema.xml:229
 msgid "Home rows turned off in Customize Home"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:218
+#: data/io.github.nokse22.high-tide.gschema.xml:230
 msgid "TIDAL's id of each hidden row, with its title when it was hidden"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:225
+#: data/io.github.nokse22.high-tide.gschema.xml:237
 msgid "Where the JACK output connects to"
 msgstr ""
 
-#: data/io.github.nokse22.high-tide.gschema.xml:226
+#: data/io.github.nokse22.high-tide.gschema.xml:238
 msgid ""
 "A JACK client's name, '' for the sound card or '@nothing' to leave "
 "connecting to a patchbay"
@@ -1065,8 +1089,8 @@ msgstr ""
 msgid "Top Tracks"
 msgstr ""
 
-#: src/pages/artist_page.py:278 src/pages/credits_page.py:125
-#: src/pages/credits_page.py:162
+#: src/pages/artist_page.py:278 src/pages/credits_page.py:128
+#: src/pages/credits_page.py:165
 msgid "Credits"
 msgstr ""
 
@@ -1099,7 +1123,7 @@ msgid "My Mixes and Radios"
 msgstr ""
 
 #: src/pages/collection_page.py:113 src/pages/collection_page.py:126
-#: src/pages/collection_page.py:157 src/window.py:2641
+#: src/pages/collection_page.py:157 src/window.py:2673
 msgid "Filter by name"
 msgstr ""
 
@@ -1112,7 +1136,7 @@ msgid "Filter by title or artist"
 msgstr ""
 
 #: src/pages/collection_page.py:177 src/lib/utils.py:1137
-#: src/widgets/track_menu.py:180
+#: src/widgets/track_menu.py:179
 msgid "New playlist…"
 msgstr ""
 
@@ -1128,35 +1152,43 @@ msgstr ""
 msgid "My Tracks Options"
 msgstr ""
 
-#: src/pages/credits_page.py:134
+#: src/pages/credits_page.py:137
 msgid "No credits available"
 msgstr ""
 
-#: src/pages/credits_page.py:147
+#: src/pages/credits_page.py:150
 msgid "Review"
 msgstr ""
 
-#: src/pages/credits_page.py:151
+#: src/pages/credits_page.py:154
 #, python-brace-format
 msgid "Review by {}"
 msgstr ""
 
-#: src/pages/credits_page.py:186
+#: src/pages/credits_page.py:197
 msgid "Album released"
 msgstr ""
 
-#: src/pages/credits_page.py:207
+#: src/pages/credits_page.py:201
+msgid "Genre"
+msgstr ""
+
+#: src/pages/credits_page.py:201 src/widgets/regions_page.py:73
+msgid "Genres"
+msgstr ""
+
+#: src/pages/credits_page.py:213
 msgid "Released"
 msgstr ""
 
-#: src/pages/credits_page.py:212 src/pages/track_list_page.py:164
+#: src/pages/credits_page.py:218 src/pages/track_list_page.py:164
 #, python-brace-format
 msgid "{} track ({})"
 msgid_plural "{} tracks ({})"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/pages/credits_page.py:216
+#: src/pages/credits_page.py:222
 msgid "Copyright"
 msgstr ""
 
@@ -1207,65 +1239,65 @@ msgstr ""
 msgid "Track by {}"
 msgstr ""
 
-#: src/widgets/card_widget.py:243 src/pages/track_list_page.py:274
+#: src/widgets/card_widget.py:245 src/pages/track_list_page.py:274
 msgid "Mix Options"
 msgstr ""
 
-#: src/widgets/card_widget.py:280
+#: src/widgets/card_widget.py:282
 msgid "Hide from this artist"
 msgstr ""
 
-#: src/widgets/card_widget.py:294 src/pages/track_list_page.py:273
+#: src/widgets/card_widget.py:296 src/pages/track_list_page.py:273
 msgid "Album Options"
 msgstr ""
 
-#: src/widgets/card_widget.py:303
+#: src/widgets/card_widget.py:305
 #, python-brace-format
 msgid "“{}” hidden from {}"
 msgstr ""
 
-#: src/widgets/card_widget.py:304
+#: src/widgets/card_widget.py:306
 msgid "Undo"
 msgstr ""
 
-#: src/widgets/card_widget.py:340 src/widgets/top_hit_widget.py:193
+#: src/widgets/card_widget.py:342 src/widgets/top_hit_widget.py:193
 #: src/widgets/shortcuts_widget.py:92
 #, python-brace-format
 msgid "By {}"
 msgstr ""
 
-#: src/widgets/card_widget.py:363
+#: src/widgets/card_widget.py:365
 #, python-brace-format
 msgid "{} playlist"
 msgid_plural "{} playlists"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/widgets/card_widget.py:375 src/window.py:2652
+#: src/widgets/card_widget.py:377 src/window.py:2684
 msgid "Folder Options"
 msgstr ""
 
-#: src/widgets/card_widget.py:473
+#: src/widgets/card_widget.py:475
 msgid "Go to artist radio"
 msgstr ""
 
-#: src/widgets/card_widget.py:475
+#: src/widgets/card_widget.py:477
 msgid "Remove from my collection"
 msgstr ""
 
-#: src/widgets/card_widget.py:478 src/widgets/track_menu.py:176
+#: src/widgets/card_widget.py:480 src/widgets/track_menu.py:175
 msgid "Copy share url"
 msgstr ""
 
-#: src/widgets/card_widget.py:480 src/lib/utils.py:1591
+#: src/widgets/card_widget.py:482 src/lib/utils.py:1582
 msgid "Unblock artist"
 msgstr ""
 
-#: src/widgets/card_widget.py:482 src/lib/utils.py:1591 src/lib/utils.py:1608
+#: src/widgets/card_widget.py:484 src/lib/utils.py:1582 src/lib/utils.py:1599
 msgid "Block artist"
 msgstr ""
 
-#: src/widgets/card_widget.py:485
+#: src/widgets/card_widget.py:487
 msgid "Artist Options"
 msgstr ""
 
@@ -1289,24 +1321,24 @@ msgstr ""
 msgid "Mix"
 msgstr ""
 
-#: src/login.py:112 src/login.py:212
+#: src/login.py:119 src/login.py:229
 msgid "Login was rejected by TIDAL."
 msgstr ""
 
-#: src/login.py:151
+#: src/login.py:168
 msgid "TIDAL can't be reached"
 msgstr ""
 
-#: src/login.py:162 src/login.py:242
+#: src/login.py:179 src/login.py:259
 #, python-brace-format
 msgid "Login failed: {error}"
 msgstr ""
 
-#: src/login.py:198
+#: src/login.py:215
 msgid "this isn't the address of the “Page not found” page"
 msgstr ""
 
-#: src/login.py:237
+#: src/login.py:254
 msgid ""
 "Couldn't save your login to the keyring, so you'll need to log in again next "
 "time"
@@ -1317,65 +1349,65 @@ msgstr ""
 msgid "{} can't be reached"
 msgstr ""
 
-#: src/main.py:292
+#: src/main.py:299
 msgid "Needs GStreamer's GTK 4 plugin, which isn't installed"
 msgstr ""
 
-#: src/main.py:460
+#: src/main.py:467
 msgid "Off"
 msgstr ""
 
-#: src/main.py:460
+#: src/main.py:467
 #, python-brace-format
 msgid "Up to {} GB"
 msgstr ""
 
-#: src/main.py:535
+#: src/main.py:542
 msgid "Unblock"
 msgstr ""
 
-#: src/main.py:561
+#: src/main.py:568
 msgid "Show"
 msgstr ""
 
-#: src/main.py:604 src/main.py:681
+#: src/main.py:611 src/main.py:688
 msgid "Connection failed"
 msgstr ""
 
-#: src/main.py:608 src/main.py:685
+#: src/main.py:615 src/main.py:692
 #, python-brace-format
 msgid "Connected as {username}"
 msgstr ""
 
-#: src/main.py:611
+#: src/main.py:618
 msgid "Now playing and completed listens will be sent to Last.fm."
 msgstr ""
 
-#: src/main.py:614
+#: src/main.py:621
 msgid "Waiting for authorization"
 msgstr ""
 
-#: src/main.py:616
+#: src/main.py:623
 msgid "Authorize High Tide in your browser, then click Finish."
 msgstr ""
 
-#: src/main.py:618
+#: src/main.py:625
 msgid "Finish"
 msgstr ""
 
-#: src/main.py:688
+#: src/main.py:695
 msgid "Songs you listen to will be sent to ListenBrainz."
 msgstr ""
 
-#: src/main.py:725 src/main.py:733
+#: src/main.py:732 src/main.py:740
 msgid "Nothing (Use a Patchbay)"
 msgstr ""
 
-#: src/main.py:726
+#: src/main.py:733
 msgid "Apps from Flathub can't connect themselves"
 msgstr ""
 
-#: src/main.py:733
+#: src/main.py:740
 msgid "Sound Card"
 msgstr ""
 
@@ -1391,105 +1423,105 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-#: src/window.py:508
+#: src/window.py:514
 msgid "Playing Music"
 msgstr ""
 
-#: src/window.py:1405
+#: src/window.py:1437
 #, python-brace-format
 msgid "{} and {}"
 msgstr ""
 
-#: src/window.py:1409
+#: src/window.py:1441
 #, python-brace-format
 msgid "{} plays neither FLAC nor WAV, so it gets {}"
 msgstr ""
 
-#: src/window.py:1413
+#: src/window.py:1445
 #, python-brace-format
 msgid "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
 msgstr ""
 
-#: src/window.py:1415
+#: src/window.py:1447
 #, python-brace-format
 msgid "{} doesn't play FLAC, so it gets {}"
 msgstr ""
 
-#: src/window.py:1417
+#: src/window.py:1449
 #, python-brace-format
 msgid "Cast devices play up to 96 kHz, so {} gets {}"
 msgstr ""
 
-#: src/window.py:1421
+#: src/window.py:1453
 #, python-brace-format
 msgid "{} lists only {} for FLAC, so it gets {}"
 msgstr ""
 
-#: src/window.py:1429
+#: src/window.py:1461
 #, python-brace-format
 msgid "{} gets the same {}"
 msgstr ""
 
-#: src/window.py:1430
+#: src/window.py:1462
 #, python-brace-format
 msgid "{} gets it as {}"
 msgstr ""
 
-#: src/window.py:1450
+#: src/window.py:1482
 msgid "Playback of music is in progress"
 msgstr ""
 
-#: src/window.py:1467
+#: src/window.py:1499
 msgid "Repeat One"
 msgstr ""
 
-#: src/window.py:1471
+#: src/window.py:1503
 msgid "Repeat All"
 msgstr ""
 
-#: src/window.py:1506 src/window.py:1518
+#: src/window.py:1538 src/window.py:1550
 #, python-brace-format
 msgid "Playing from: {}"
 msgstr ""
 
-#: src/window.py:2143
+#: src/window.py:2175
 msgid "This Computer"
 msgstr ""
 
-#: src/window.py:2175
+#: src/window.py:2207
 #, python-brace-format
 msgid "Playing on {}"
 msgstr ""
 
-#: src/window.py:2439
+#: src/window.py:2471
 msgid "Customize Home"
 msgstr ""
 
-#: src/window.py:2444 src/window.py:2675 src/lib/utils.py:71
+#: src/window.py:2476 src/window.py:2707 src/lib/utils.py:71
 msgid "My Tracks"
 msgstr ""
 
-#: src/window.py:2445
+#: src/window.py:2477
 msgid "Always show a button to your liked songs at the top"
 msgstr ""
 
-#: src/window.py:2458
+#: src/window.py:2490
 msgid "Turn off the rows you don't want on Home"
 msgstr ""
 
-#: src/window.py:2492
+#: src/window.py:2524
 msgid "Genre picks based on what you listen to"
 msgstr ""
 
-#: src/window.py:2497
+#: src/window.py:2529
 msgid "Not on Home today"
 msgstr ""
 
-#: src/window.py:2573
+#: src/window.py:2605
 msgid "AI-generated tracks are now hidden"
 msgstr ""
 
-#: src/window.py:2631 src/window.py:2658
+#: src/window.py:2663 src/window.py:2690
 msgid "Folder"
 msgstr ""
 
@@ -1551,7 +1583,7 @@ msgstr ""
 msgid "Failed to create the folder"
 msgstr ""
 
-#: src/lib/utils.py:926 src/lib/utils.py:2079
+#: src/lib/utils.py:926 src/lib/utils.py:2071
 #, python-brace-format
 msgid "Created {}"
 msgstr ""
@@ -1584,7 +1616,7 @@ msgstr ""
 msgid "Failed to delete the folder"
 msgstr ""
 
-#: src/lib/utils.py:1043 src/lib/utils.py:2209
+#: src/lib/utils.py:1043 src/lib/utils.py:2201
 #, python-brace-format
 msgid "Deleted {}"
 msgstr ""
@@ -1593,7 +1625,7 @@ msgstr ""
 msgid "Name"
 msgstr ""
 
-#: src/lib/utils.py:1069 src/lib/utils.py:1111 src/lib/utils.py:2166
+#: src/lib/utils.py:1069 src/lib/utils.py:1111 src/lib/utils.py:2158
 msgid "Cancel"
 msgstr ""
 
@@ -1605,7 +1637,7 @@ msgstr ""
 msgid "Rename"
 msgstr ""
 
-#: src/lib/utils.py:1108 src/lib/utils.py:2163
+#: src/lib/utils.py:1108 src/lib/utils.py:2155
 #, python-brace-format
 msgid "Delete {}?"
 msgstr ""
@@ -1614,7 +1646,7 @@ msgstr ""
 msgid "The playlists in it move to the top level."
 msgstr ""
 
-#: src/lib/utils.py:1112 src/lib/utils.py:2167
+#: src/lib/utils.py:1112 src/lib/utils.py:2159
 msgid "Delete"
 msgstr ""
 
@@ -1630,225 +1662,214 @@ msgstr ""
 msgid "Added to queue"
 msgstr ""
 
-#: src/lib/utils.py:1385 src/widgets/track_menu.py:172
-msgid "Play last"
-msgstr ""
-
-#: src/lib/utils.py:1397
+#: src/lib/utils.py:1392
 msgid "Download"
 msgstr ""
 
-#: src/lib/utils.py:1419
+#: src/lib/utils.py:1414
 #, python-brace-format
 msgid "Downloading {}"
 msgstr ""
 
-#: src/lib/utils.py:1422
+#: src/lib/utils.py:1417
 #, python-brace-format
 msgid "Removed the download of {}"
 msgstr ""
 
-#: src/lib/utils.py:1447
+#: src/lib/utils.py:1442
 msgid "Couldn't add the songs to the queue"
 msgstr ""
 
-#: src/lib/utils.py:1452
-#, python-brace-format
-msgid "{} song plays last"
-msgid_plural "{} songs play last"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/lib/utils.py:1456
+#: src/lib/utils.py:1447
 #, python-brace-format
 msgid "{} song plays next"
 msgid_plural "{} songs play next"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/lib/utils.py:1458
+#: src/lib/utils.py:1449
 #, python-brace-format
 msgid "{} song added to the queue"
 msgid_plural "{} songs added to the queue"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/lib/utils.py:1526
+#: src/lib/utils.py:1517
 msgid "Failed to block"
 msgstr ""
 
-#: src/lib/utils.py:1547
+#: src/lib/utils.py:1538
 msgid "Failed to unblock"
 msgstr ""
 
-#: src/lib/utils.py:1559
+#: src/lib/utils.py:1550
 #, python-brace-format
 msgid "Blocked {}"
 msgstr ""
 
-#: src/lib/utils.py:1562
+#: src/lib/utils.py:1553
 #, python-brace-format
 msgid "Unblocked {}"
 msgstr ""
 
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1573
 msgid "Unblock track"
 msgstr ""
 
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1573
 msgid "Block track"
 msgstr ""
 
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1593
 #, python-brace-format
 msgid "Unblock {}"
 msgstr ""
 
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1593
 #, python-brace-format
 msgid "Block {}"
 msgstr ""
 
-#: src/lib/utils.py:1743
+#: src/lib/utils.py:1734
 msgid ""
 "TIDAL sent this song in lower quality than chosen. To get full quality "
-"again, log out and log back in with “Sign in another way”."
+"again, log out and log back in with the browser login instead of the QR code."
 msgstr ""
 
-#: src/lib/utils.py:1747
+#: src/lib/utils.py:1739
 msgid "TIDAL sent this song in lower quality than chosen"
 msgstr ""
 
-#: src/lib/utils.py:1796
+#: src/lib/utils.py:1788
 msgid "Successfully added to my collection"
 msgstr ""
 
-#: src/lib/utils.py:1799
+#: src/lib/utils.py:1791
 msgid "Failed to add item to my collection"
 msgstr ""
 
-#: src/lib/utils.py:1828
+#: src/lib/utils.py:1820
 msgid "Successfully removed from my collection"
 msgstr ""
 
-#: src/lib/utils.py:1831
+#: src/lib/utils.py:1823
 msgid "Failed to remove item from my collection"
 msgstr ""
 
-#: src/lib/utils.py:1843
+#: src/lib/utils.py:1835
 msgid "Remove from My Collection"
 msgstr ""
 
-#: src/lib/utils.py:1976 src/lib/utils.py:2087
+#: src/lib/utils.py:1968 src/lib/utils.py:2079
 msgid "Failed to add to playlist"
 msgstr ""
 
-#: src/lib/utils.py:1981 src/lib/utils.py:2084
+#: src/lib/utils.py:1973 src/lib/utils.py:2076
 #, python-brace-format
 msgid "Added to {}"
 msgstr ""
 
-#: src/lib/utils.py:1983
+#: src/lib/utils.py:1975
 #, python-brace-format
 msgid "Already in {}"
 msgstr ""
 
-#: src/lib/utils.py:2017
+#: src/lib/utils.py:2009
 msgid "Failed to remove from playlist"
 msgstr ""
 
-#: src/lib/utils.py:2020
+#: src/lib/utils.py:2012
 #, python-brace-format
 msgid "Removed from {}"
 msgstr ""
 
-#: src/lib/utils.py:2074
+#: src/lib/utils.py:2066
 msgid "Failed to create playlist"
 msgstr ""
 
-#: src/lib/utils.py:2119
+#: src/lib/utils.py:2111
 msgid "Failed to save the playlist"
 msgstr ""
 
-#: src/lib/utils.py:2147
+#: src/lib/utils.py:2139
 msgid "Failed to change the playlist"
 msgstr ""
 
-#: src/lib/utils.py:2151
+#: src/lib/utils.py:2143
 #, python-brace-format
 msgid "{} is now public"
 msgstr ""
 
-#: src/lib/utils.py:2153
+#: src/lib/utils.py:2145
 #, python-brace-format
 msgid "{} is now private"
 msgstr ""
 
-#: src/lib/utils.py:2164
+#: src/lib/utils.py:2156
 msgid "The playlist will be deleted from your TIDAL account."
 msgstr ""
 
-#: src/lib/utils.py:2203
+#: src/lib/utils.py:2195
 msgid "Failed to delete the playlist"
 msgstr ""
 
-#: src/lib/utils.py:2238
+#: src/lib/utils.py:2230
 msgid "Copied share URL in the clipboard"
 msgstr ""
 
-#: src/lib/player_object.py:735
+#: src/lib/player_object.py:757
 msgid "ALSA Audio Device is not available"
 msgstr ""
 
-#: src/lib/player_object.py:796
+#: src/lib/player_object.py:818
 msgid "This sound output isn't available, pick another one in Preferences"
 msgstr ""
 
-#: src/lib/player_object.py:889
+#: src/lib/player_object.py:911
 #, python-brace-format
 msgid "Couldn't play {}, skipped it"
 msgstr ""
 
-#: src/lib/player_object.py:1176
+#: src/lib/player_object.py:1230
 msgid "All of these songs are from regions or genres you skip"
 msgstr ""
 
-#: src/lib/player_object.py:1371
+#: src/lib/player_object.py:1425
 #, python-brace-format
 msgid "The download of {} expired, connect to renew it"
 msgstr ""
 
-#: src/lib/player_object.py:1435
+#: src/lib/player_object.py:1502
 #, python-brace-format
 msgid "Couldn't play {}"
 msgstr ""
 
-#: src/lib/player_object.py:1438
+#: src/lib/player_object.py:1505
 #, python-brace-format
 msgid "Couldn't play {} and the songs after it"
 msgstr ""
 
-#: src/lib/player_object.py:3404
+#: src/lib/player_object.py:3529
 #, python-brace-format
 msgid "Couldn't play on {}"
 msgstr ""
 
-#: src/lib/player_object.py:3427
+#: src/lib/player_object.py:3552
 #, python-brace-format
 msgid "{} couldn't reach this computer. A firewall may be blocking it"
 msgstr ""
 
-#: src/lib/player_object.py:3610
+#: src/lib/player_object.py:3735
 #, python-brace-format
 msgid "{} is playing something else"
 msgstr ""
 
-#: src/lib/player_object.py:3620
+#: src/lib/player_object.py:3745
 #, python-brace-format
 msgid "{} closed its player"
 msgstr ""
 
-#: src/lib/player_object.py:3629
+#: src/lib/player_object.py:3754
 #, python-brace-format
 msgid "{} stopped answering"
 msgstr ""
@@ -2143,32 +2164,38 @@ msgstr ""
 msgid "ListenBrainz doesn't accept this token"
 msgstr ""
 
-#: src/lib/downloads.py:499
+#: src/lib/downloads.py:393
+msgid ""
+"TIDAL only allows downloads with the browser login. To download, log out and "
+"log back in with the browser login instead of the QR code."
+msgstr ""
+
+#: src/lib/downloads.py:518
 msgid "TIDAL didn't allow downloads on this device"
 msgstr ""
 
-#: src/lib/downloads.py:505 src/lib/downloads.py:526
+#: src/lib/downloads.py:525 src/lib/downloads.py:546
 #, python-brace-format
 msgid "Couldn't download {}"
 msgstr ""
 
-#: src/lib/downloads.py:649
+#: src/lib/downloads.py:669
 msgid "Not enough disk space to download more songs"
 msgstr ""
 
-#: src/lib/downloads.py:701
+#: src/lib/downloads.py:721
 #, python-brace-format
 msgid "{} song of {} couldn't be downloaded"
 msgid_plural "{} songs of {} couldn't be downloaded"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/lib/downloads.py:706
+#: src/lib/downloads.py:726
 #, python-brace-format
 msgid "{} is downloaded"
 msgstr ""
 
-#: src/lib/downloads.py:723
+#: src/lib/downloads.py:743
 #, python-brace-format
 msgid "{} song couldn't be downloaded"
 msgid_plural "{} songs couldn't be downloaded"
@@ -2236,10 +2263,6 @@ msgstr ""
 msgid ""
 "Songs with a title, artist or album in Japanese, Korean, Arabic, Cyrillic or "
 "another alphabet than the Latin one"
-msgstr ""
-
-#: src/widgets/regions_page.py:73
-msgid "Genres"
 msgstr ""
 
 #: src/widgets/regions_page.py:75
@@ -2319,19 +2342,19 @@ msgstr ""
 msgid "Show credits"
 msgstr ""
 
-#: src/widgets/track_menu.py:177
+#: src/widgets/track_menu.py:176
 msgid "Add to a playlist"
 msgstr ""
 
-#: src/widgets/track_menu.py:213
+#: src/widgets/track_menu.py:211
 msgid "Remove from this playlist"
 msgstr ""
 
 #. No action, so it shows dimmed
-#: src/widgets/track_menu.py:252
+#: src/widgets/track_menu.py:250
 msgid "No playlists found"
 msgstr ""
 
-#: src/widgets/track_menu.py:260
+#: src/widgets/track_menu.py:258
 msgid "Search playlists"
 msgstr ""
