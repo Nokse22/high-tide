@@ -29,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from enum import IntEnum
 from gettext import gettext as _
 from pathlib import Path
-from typing import Any, Callable, List, Tuple, Union
+from typing import Any, Callable, List, NamedTuple, Tuple, Union
 
 import gi
 
@@ -141,6 +141,22 @@ def _wait_while_growing(process: Any, path: Path) -> bytes:
             logger.warning(f"Nothing more came for {path.name}: giving it up")
             process.kill()
             return process.communicate()[1]
+
+
+class SavedSong(NamedTuple):
+    """A song to put back in the queue after a restart, that the list played
+    doesn't bring back: one added by hand, or that Back went to"""
+
+    track: Track
+    # What it was played or added from
+    source: Any
+    # How many of the list's own songs come before it in the queue, None if it isn't
+    # still to come: it's playing, or was played before the playing song
+    place: int | None
+    # Its place in what repeat all repeats: how many of the list's own songs come
+    # before it there, and which of these songs it is. None if it isn't repeated,
+    # False if that wasn't saved (1.19 and before)
+    loop: Tuple[int, int] | None | bool = False
 
 
 class PlayerObject(GObject.GObject):
@@ -301,6 +317,8 @@ class PlayerObject(GObject.GObject):
         self._asked_track: Track | None = None
         # The songs that couldn't be loaded since a song last started
         self._failed_tracks: List[Track] = []
+        # All of them, also the ones known to be unavailable: not tried twice in a row
+        self._tried_tracks: List[Track] = []
         # The playing song reached its end, and no other has started since
         self._song_ended = False
         self.song_album: Album | None = None
@@ -892,6 +910,7 @@ class PlayerObject(GObject.GObject):
         for failed in self._failed_tracks:
             utils.send_toast(_("Couldn't play {}, skipped it").format(failed.name), 3)
         self._failed_tracks = []
+        self._tried_tracks = []
         self.song_album = self.playing_track.album
         self.can_go_prev = self._can_go_back()
         self.duration = self.query_duration()
@@ -1449,16 +1468,28 @@ class PlayerObject(GObject.GObject):
         self._asked_track = None
         if self.renderer:
             return
+        self._tried_tracks.append(track)
         if tell:
             self._failed_tracks.append(track)
         following = None
         if len(self._failed_tracks) < MAX_FAILED_LOADS:
-            # The song before the failed one already went to the history
-            following = self._take_next(leave=False)
+            following = self._take_untried()
         if following is not None:
             self.play_track(following)
         else:
             self._stop_on_failed_tracks()
+
+    def _take_untried(self) -> Track | None:
+        """Take the next song that hasn't just failed to load off the queue. None
+        when there is none: repeat all would start the same songs again, asking
+        TIDAL for them without end."""
+        tried = {id(track) for track in self._tried_tracks}
+        while self.tracks_to_play or any(id(t) not in tried for t in self._play_order):
+            # The song before the failed one already went to the history
+            track = self._take_next(leave=False)
+            if track is None or id(track) not in tried:
+                return track
+        return None
 
     def _stop_on_failed_tracks(self) -> None:
         """No song could be loaded in place of the playing one (nothing comes
@@ -1466,6 +1497,7 @@ class PlayerObject(GObject.GObject):
         playing song is the current one again, and the ones that failed come
         next again, so that none is lost and Next tries them again."""
         failed, self._failed_tracks = self._failed_tracks, []
+        self._tried_tracks = []
         if len(failed) == 1:
             utils.send_toast(_("Couldn't play {}").format(failed[0].name), 3)
         elif failed:
@@ -2139,7 +2171,9 @@ class PlayerObject(GObject.GObject):
         )
         if not self.tracks_to_play or not track_list:
             return None
-        if leave:
+        # Repeat all with one song: the same song again isn't history, as with
+        # repeat one. It filled up with that song
+        if leave and track_list[0] is not self._current_track():
             self._leave_playing_track()
         return track_list.pop(0)
 
@@ -2246,7 +2280,7 @@ class PlayerObject(GObject.GObject):
         return [
             t
             for t in tracks
-            if not self.is_added(t) and isinstance(self._source_of(t), (Mix, MixV2))
+            if not self.is_added(t) and isinstance(self.source_of(t), (Mix, MixV2))
         ]
 
     def skip_regions(self) -> None:
@@ -2259,7 +2293,7 @@ class PlayerObject(GObject.GObject):
         request = self.list_request
         by_mix: dict = {}
         for track in self._from_mixes(self._tracks_to_play):
-            by_mix.setdefault(self._source_of(track).id, []).append(track)
+            by_mix.setdefault(self.source_of(track).id, []).append(track)
 
         def ask():
             for mix_id, tracks in by_mix.items():
@@ -2379,9 +2413,9 @@ class PlayerObject(GObject.GObject):
         """What the playing track was played from: an Album, Playlist, Mix or
         Artist, or something else (a track or a list) when it was played on its
         own"""
-        return self._source_of(self.playing_track)
+        return self.source_of(self.playing_track)
 
-    def _source_of(self, track: Track | None):
+    def source_of(self, track: Track | None):
         """What the playing track, or the one asked for and still loading, is
         played from"""
         if track is not None and "_ht_source" in track.__dict__:
@@ -2416,7 +2450,7 @@ class PlayerObject(GObject.GObject):
         history plays it again (None: on its own)"""
         if track is not self._current_track():
             return
-        source = self._source_of(track)
+        source = self.source_of(track)
         track.__dict__["_ht_source"] = None if source is track else source
 
     def _leave_playing_track(self) -> None:
@@ -2618,23 +2652,83 @@ class PlayerObject(GObject.GObject):
         """Whether the song playing is one the user added to the queue"""
         return self.is_added(self.playing_track)
 
+    def saved_songs(self) -> Tuple[Track | None, bool, bool, List[SavedSong]]:
+        """What to save to have the same queue after a restart.
+
+        Returns:
+            The song of the list played to bring the list back at: the one
+                playing, or else the next one, or the last one when it's over
+            Whether the playing song isn't that one, but the first of the others
+            Whether the list is over, so none of its songs are still to come
+            The songs the list doesn't bring back, see restore_added
+        """
+        own = {id(t) for t in self._play_order if not self.is_added(t)}
+        loop = {}
+        before = 0
+        for position, track in enumerate(self._play_order):
+            if id(track) in own:
+                before += 1
+            else:
+                loop[id(track)] = (before, position)
+
+        def saved(track, place):
+            source = track.__dict__.get("_ht_source")
+            return SavedSong(track, source, place, loop.get(id(track)))
+
+        playing = self._current_track()
+        others = playing is not None and id(playing) not in own
+        songs = []
+        if others:
+            self._remember_source(playing)
+            songs.append(saved(playing, None))
+        before = 0
+        for track in self.tracks_to_play:
+            if id(track) in own:
+                before += 1
+            else:
+                songs.append(saved(track, before))
+        kept = {id(song.track) for song in songs}
+        songs += [
+            saved(t, None)
+            for t in self._play_order
+            if id(t) not in own and id(t) not in kept
+        ]
+        if not others:
+            return playing, False, False, songs
+        coming = next((t for t in self.tracks_to_play if id(t) in own), None)
+        if coming is not None:
+            return coming, True, False, songs
+        last = next((t for t in reversed(self._play_order) if id(t) in own), None)
+        return last, True, True, songs
+
     def restore_added(
-        self, entries: List[Tuple[Track, Any, int]], playing: bool
+        self, entries: List[SavedSong], playing: bool, over: bool = False
     ) -> None:
-        """Put back the songs the user had added to the queue before a restart,
-        each where it was in the queue (song, what it was added from, place: how
-        many of the list's own songs came before it). playing: the first one was
-        the song playing, so it plays again and the list's current song comes
-        first in the queue."""
-        added = [(self._queued(track, source), place) for track, source, place in entries]
+        """Put back the songs the list played doesn't bring back after a restart
+        (see saved_songs), each where it was in the queue and in what repeat all
+        repeats.
+
+        Args:
+            entries: The songs
+            playing: The first one was the song playing, so it plays again and the
+                list's current song comes first in the queue
+            over: The list was over, so none of its songs come
+        """
+        songs = [SavedSong(*entry) for entry in entries]
+        songs = [s._replace(track=self._queued(s.track, s.source)) for s in songs]
+        added = [(s.track, s.place) for s in songs]
+        if over:
+            self._tracks_to_play.clear()
+            self._shuffled_tracks_to_play.clear()
         if playing and added:
             first = added.pop(0)[0]
             # At start the list's song was only just asked for and hasn't loaded:
             # it's the one that comes after the added song
             current = self._current_track()
-            if current is not None:
+            if current is not None and not over:
                 self._insert_upcoming([current], 0, in_order=False)
             self.play_track(first)
+        added = [(track, place) for track, place in added if place is not None]
         active = self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
         # In order of place, so each lands where it was, after any added before it
         for track, place in sorted(added, key=lambda entry: entry[1]):
@@ -2645,6 +2739,15 @@ class PlayerObject(GObject.GObject):
                 own += not self.is_added(active[index])
                 index += 1
             self._insert_upcoming([track], index)
+        if all(song.loop is not False for song in songs):
+            own = [t for t in self._play_order if not self.is_added(t)]
+            order = []
+            taken = 0
+            for song in sorted((s for s in songs if s.loop), key=lambda s: s.loop):
+                order += own[taken : song.loop[0]]
+                taken = max(taken, song.loop[0])
+                order.append(song.track)
+            self._play_order = order + own[taken:]
         self._on_upcoming_changed()
 
     def add_to_queue(self, track, source=None):

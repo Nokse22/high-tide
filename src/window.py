@@ -42,7 +42,7 @@ from .lib import answers, regions, scramble
 from .lib.tidal_compat import AbuseDetected, TidalBackoffError
 from .lib.downloads import DownloadManager
 from .lib.play_reporter import PlayReporter
-from .lib.player_object import AudioSink
+from .lib.player_object import AudioSink, SavedSong
 from .widgets.track_menu import TrackMenu
 from .login import LoginDialog
 from .mpris import MPRIS
@@ -877,6 +877,16 @@ class HighTideWindow(Adw.ApplicationWindow):
         except Exception:
             logger.exception("Error while setting last played song")
 
+        alone = bool(thing_type) and self.settings.get_boolean("last-playing-alone")
+        if alone and not any(str(t.id) == track_id for t in tracks or []):
+            # No longer in what it was played from (a daily mix that changed): the
+            # song itself, not another one
+            try:
+                tracks = [self.session.track(track_id)]
+            except Exception:
+                logger.exception("Couldn't get the last played song")
+                tracks = None
+
         queue, queue_playing = self._fetch_saved_queue()
 
         def already_playing():
@@ -910,7 +920,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         shuffle = self.settings.get_boolean("shuffle")
         shuffle_order = self.settings.get_strv("last-playing-shuffle-order")
-        alone = self.settings.get_boolean("last-playing-alone")
+        over = self.settings.get_boolean("last-playing-over")
 
         def restore():
             started = already_playing()
@@ -930,8 +940,8 @@ class HighTideWindow(Adw.ApplicationWindow):
             # The songs added to the queue go back where they were in it; one
             # that was playing plays again. Something else started meanwhile
             # replaced the queue
-            if queue and not started:
-                self.player_object.restore_added(queue, queue_playing)
+            if (queue or over) and not started:
+                self.player_object.restore_added(queue, queue_playing, over)
             if early and not started:
                 player.append_added(early)
             self.queue_restored = True
@@ -1098,41 +1108,68 @@ class HighTideWindow(Adw.ApplicationWindow):
         return None
 
     def save_queue(self) -> None:
-        """Save the songs added to the queue by hand, with what each was added
-        from and where it is in the queue, and the added song playing, if any. The
-        rest of the queue comes back from the list played (save_last_playing_thing)"""
+        """Save the queue so the app can continue it after a restart.
+
+        Saves what the list played is (an album, playlist, mix, artist or the saved
+        tracks) and the song it's at; a song played on its own or from search
+        results is saved alone. The rest of the list comes back from that. The
+        songs that don't are saved one by one: the ones added by hand, and ones
+        from before the list that Back went to.
+        """
         if not self.queue_restored:
             # Saving now would drop the songs that are still being restored
             return
         player = self.player_object
-        songs = []
-        if player.playing_added_song:
-            songs.append(("1", player.playing_track, 0))
-        # Each with how many of the list's own songs come before it: the list
-        # comes back from where it was, and an added song that can't be found
-        # then doesn't move the others
-        own = 0
-        for track in player.tracks_to_play:
-            if player.is_added(track):
-                songs.append(("0", track, own))
-            else:
-                own += 1
+        track, playing_other, over, songs = player.saved_songs()
         entries = []
-        for current, track, place in songs:
-            kind, thing_id = self._source_ref(track.__dict__.get("_ht_source"))
-            entries.append(f"{current}\t{track.id}\t{kind}\t{thing_id}\t{place}")
+        for position, song in enumerate(songs):
+            current = "1" if playing_other and position == 0 else "0"
+            kind, thing_id = self._source_ref(song.source)
+            place = "" if song.place is None else song.place
+            loop = "{}.{}".format(*song.loop) if song.loop else ""
+            entries.append(
+                f"{current}\t{song.track.id}\t{kind}\t{thing_id}\t{place}\t{loop}"
+            )
         self.settings.set_strv("queue-songs", entries)
 
+        if player.playing_track is None:
+            return
+        self.settings.set_boolean("last-playing-over", over)
+        if track is None:
+            # Only songs that were added
+            self.settings.set_string("last-playing-thing-type", "")
+            return
+
+        thing_type, thing_id = self._source_ref(player.source_of(track))
+        if not thing_type:
+            # Can't be fetched again (search results, a single song): the song alone
+            thing_type, thing_id = "track", str(track.id)
+
+        self.settings.set_string("last-playing-thing-type", thing_type)
+        self.settings.set_string("last-playing-thing-id", thing_id)
+        self.settings.set_string("last-playing-track-id", str(track.id))
+        # Played without the rest of its album: that doesn't come back either
+        self.settings.set_boolean("last-playing-alone", player.is_alone(track))
+        self.settings.set_int(
+            "last-playing-index",
+            player.id_list.index(track.id) if track.id in player.id_list else 0,
+        )
+        # The shuffled order too, so it continues the same after a restart (#255)
+        others = {id(song.track) for song in songs} | {id(track)}
+        order = [str(t.id) for t in player.tracks_to_play if id(t) not in others]
+        if not player.shuffle:
+            order = []
+        self.settings.set_strv("last-playing-shuffle-order", order)
+
     def _fetch_saved_queue(self) -> tuple:
-        """Get the songs added to the queue before the last restart, with what
-        they were added from and where they were, and whether the first one was
-        playing"""
+        """Get the songs save_queue saved one by one before the last restart, and
+        whether the first one was playing"""
         try:
             saved = [e.split("\t") for e in self.settings.get_strv("queue-songs")]
-            saved = [e for e in saved if len(e) in (4, 5) and e[1]]
+            saved = [e for e in saved if len(e) in (4, 5, 6) and e[1]]
             # Older versions kept added songs apart, played before the rest: in
             # front of the queue, in their order
-            saved = [e if len(e) == 5 else e + ["0"] for e in saved]
+            saved = [e if len(e) > 4 else e + ["0"] for e in saved]
             if not saved:
                 return [], False
 
@@ -1150,19 +1187,25 @@ class HighTideWindow(Adw.ApplicationWindow):
                     logger.info(f"Can't get {ref} for the queue")
                     return None
 
-            refs = {(kind, thing_id) for _, _, kind, thing_id, _ in saved}
+            refs = {(kind, thing_id) for _, _, kind, thing_id, *_ in saved}
             with ThreadPoolExecutor(max_workers=8) as pool:
                 tracks = list(pool.map(get_track, saved))
                 sources = dict(zip(refs, pool.map(get_source, refs)))
             queue = []
             playing = False
-            for track, (current, _, kind, thing_id, place) in zip(tracks, saved):
+            for track, entry in zip(tracks, saved):
                 if track is None or utils.is_hidden_track(track):
                     continue
+                current, _id, kind, thing_id, place, *loop = entry
                 if current == "1" and not queue:
                     playing = True
-                place = int(place) if place.isdigit() else 0
-                queue.append((track, sources.get((kind, thing_id)), place))
+                source = sources.get((kind, thing_id))
+                place = int(place) if place else None
+                if loop:
+                    loop = tuple(int(n) for n in loop[0].split(".")) if loop[0] else None
+                    queue.append(SavedSong(track, source, place, loop))
+                else:
+                    queue.append(SavedSong(track, source, place))
             logger.info(f"Queue restored: {len(queue)} songs, first playing: {playing}")
             return queue, playing
         except Exception:
@@ -1235,50 +1278,9 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.queue_widget_updated = False
 
     def save_last_playing_thing(self):
-        """Save what's playing so the app can continue it after a restart.
-
-        Saves what the song is played from (an album, playlist, mix, artist or
-        the saved tracks) and the song itself; a song played on its own or from
-        search results is saved alone. A song added to the queue by hand isn't
-        saved here, so the list it's played in continues: the list's next song is
-        saved as where it goes on, and the added songs (with the one playing) by
-        save_queue. Also saves the history.
-        """
+        """Save what's playing, the queue and the history, for after a restart"""
         self.save_history()
         self.save_queue()
-        player = self.player_object
-        track = player.playing_track
-        if track is None:
-            return
-        # The list's own songs: the added ones are saved by save_queue
-        upcoming = [t for t in player.tracks_to_play if not player.is_added(t)]
-        if player.playing_added_song:
-            if not upcoming:
-                # The list is over: after the queue, nothing
-                self.settings.set_string("last-playing-thing-type", "")
-                return
-            track = upcoming.pop(0)
-            source = player.play_source
-        else:
-            source = player.get_playing_source()
-
-        thing_type, thing_id = self._source_ref(source)
-        if not thing_type:
-            # Can't be fetched again (search results, a single song): the song alone
-            thing_type, thing_id = "track", str(track.id)
-
-        self.settings.set_string("last-playing-thing-type", thing_type)
-        self.settings.set_string("last-playing-thing-id", thing_id)
-        self.settings.set_string("last-playing-track-id", str(track.id))
-        # Played without the rest of its album: that doesn't come back either
-        self.settings.set_boolean("last-playing-alone", player.is_alone(track))
-        self.settings.set_int(
-            "last-playing-index",
-            player.id_list.index(track.id) if track.id in player.id_list else 0,
-        )
-        # The shuffled order too, so it continues the same after a restart (#255)
-        order = [str(t.id) for t in upcoming] if player.shuffle else []
-        self.settings.set_strv("last-playing-shuffle-order", order)
 
     def _load_video_cover_if_still_playing(self, album) -> bool:
         self.video_cover_timer = 0

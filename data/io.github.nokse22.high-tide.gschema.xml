@@ -37,9 +37,13 @@
       <default>false</default>
       <summary>The last song was played without the rest of what it was played from</summary>
     </key>
+	  <key name="last-playing-over" type="b">
+      <default>false</default>
+      <summary>None of the songs of the last played list were still to come</summary>
+    </key>
 	  <key name="queue-songs" type="as">
       <default>[]</default>
-      <summary>The queue, each as "1 if it's the song playing, tab, track id, tab, type of what it was queued from, tab, its id"</summary>
+      <summary>Songs of the queue the last played list doesn't bring back, each as "1 if it's the song playing, tab, track id, tab, type of what it was queued from, tab, its id, tab, how many of the list's songs come before it (empty if it isn't to come), tab, the same in what repeat all repeats, dot, its order there (empty if it isn't repeated)"</summary>
     </key>
 	  <key name="played-songs" type="as">
       <default>[]</default>
