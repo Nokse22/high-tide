@@ -58,8 +58,8 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
 
     This widget automatically configures itself based on the type of TIDAL item
     it receives (Track, Album, Artist, Playlist, Mix) and displays appropriate
-    information and imagery. It handles click events to navigate to detail pages
-    or start playback for tracks.
+    information and imagery. A click opens the item's page, for a track its
+    album's; the play button plays the item.
     """
 
     __gtype_name__ = "HTCardWidget"
@@ -183,6 +183,8 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
             _("Track by {}").format(self.track_artist_label.get_label())
         )
         self.detail_label.set_visible(False)
+        # Always shown, not only on hover: it tells songs from albums
+        self.play_revealer.set_reveal_child(True)
 
         self._add_track_menu()
 
@@ -507,7 +509,7 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         self.more_revealer.set_reveal_child(True)
 
     def _on_leave(self, *args) -> None:
-        self.play_revealer.set_reveal_child(False)
+        self.play_revealer.set_reveal_child(isinstance(self.item, Track))
         self.more_revealer.set_reveal_child(False)
 
     def _on_play_clicked(self, *args) -> None:
@@ -541,20 +543,12 @@ class HTCardWidget(Adw.BreakpointBin, IDisconnectable):
         threading.Thread(target=th_get_tracks).start()
 
     def _on_click(self, *args) -> None:
-        """Handle click events on the card.
-
-        For non-track items, activates the appropriate navigation action to show
-        the detail page. For track items, starts playback immediately.
-        """
+        """Open the item's page, for a track the page of its album"""
         if isinstance(self.item, utils.MyTracks):
             self.activate_action("win.push-my-tracks-page", None)
         elif self.action:
             self.activate_action(self.action, GLib.Variant("s", str(self.item.id)))
-        elif isinstance(self.item, Track):
-            utils.player_object.play_this(self.item)
-        elif isinstance(self.item, PageItem) and self.item.type == "TRACK":
-
-            def _get():
-                GLib.idle_add(utils.player_object.play_this, self.item.get())
-
-            threading.Thread(target=_get).start()
+        elif isinstance(self.item, Track) and self.item.album:
+            self.activate_action(
+                "win.push-album-page", GLib.Variant("s", str(self.item.album.id))
+            )
