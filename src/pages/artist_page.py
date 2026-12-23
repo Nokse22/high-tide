@@ -19,6 +19,7 @@
 
 import logging
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from gettext import gettext as _
 from typing import List
 
@@ -31,6 +32,9 @@ from tidalapi.page import ItemList
 from tidalapi.playlist import Playlist
 
 from ..lib import utils
+from ..lib.credited_albums import (FIRST_SONGS, PERFORMER, PRODUCER,
+                                    SONGWRITER, AlbumDetails,
+                                    CreditedAlbums, ask_first_details)
 from .page import Page
 
 logger = logging.getLogger(__name__)
@@ -73,17 +77,90 @@ class HTArtistPage(Page):
 
         self.rows = self._get_page_rows()
 
-        try:
-            self.similar = self.artist.get_similar()
-        except Exception as e:
-            logger.warning(f"Failed to load similar artists for {self.artist}: {e}")
-            self.similar = []
+        # Next to the rest, so the page waits less for it
+        with ThreadPoolExecutor(1) as pool:
+            pool.submit(self._add_credited_albums)
 
+            try:
+                self.similar = self.artist.get_similar()
+            except Exception as e:
+                logger.warning(f"Failed to load similar artists for {self.artist}: {e}")
+                self.similar = []
+
+            try:
+                self.bio = self.artist.get_bio()
+            except Exception as e:
+                logger.warning(f"Failed to load bio for {self.artist}: {e}")
+                self.bio = ""
+
+    def _add_credited_albums(self) -> None:
+        """Add the albums they sang or played on to Appears On, and rows for the
+        ones they wrote or produced for others. TIDAL knows who worked on an
+        album, but its page only shows the ones that name them as an artist.
+        Singles are apart from the albums, also the ones in TIDAL's own row; the
+        ones they only wrote or produced are left out if there are albums."""
+        # (not everyone has credits; TIDAL's own row is still sorted)
+        get_songs = self.get_credited_songs or (lambda limit, offset: [])
         try:
-            self.bio = self.artist.get_bio()
-        except Exception as e:
-            logger.warning(f"Failed to load bio for {self.artist}: {e}")
-            self.bio = ""
+            names = [name for name, _row in self.rows]
+            place = next(
+                (i for i, name in enumerate(names) if name.casefold() == "appears on"),
+                None,
+            )
+            listed, get_listed = [], None
+            if place is None:
+                place = names.index("similar")
+                title = _("Appears On")
+            else:
+                title, (listed, get_listed) = self.rows[place]
+
+            details = AlbumDetails(utils.session)
+            with ThreadPoolExecutor(1) as pool:
+                # (kept, for the rows)
+                songs = pool.submit(get_songs, FIRST_SONGS, 0)
+                if listed:
+                    # The same albums in full, newest first: most of what the page
+                    # needs to know, and some of each kind if the row starts with
+                    # only singles
+                    others = self.artist.get_other(limit=100)
+                    details.learn(others)
+                    listed = listed + others
+                songs.result()
+
+            def row(kind, singles=False, *tidals):
+                return CreditedAlbums(
+                    get_songs,
+                    kind,
+                    self.artist.id,
+                    details,
+                    singles,
+                    *tidals,
+                )
+
+            appears = row(PERFORMER, False, listed, get_listed)
+            singles = row(PERFORMER, True, listed, get_listed)
+            # Each with the row to show instead if it's empty
+            wanted = [
+                (title, appears, None),
+                (_("Appears On (Singles)"), singles, None),
+                (_("Songwriting"), row(SONGWRITER), row(SONGWRITER, True)),
+                (_("Production"), row(PRODUCER), row(PRODUCER, True)),
+            ]
+            # (the two of a kind start from the same albums)
+            ask_first_details(details, [appears, wanted[2][1], wanted[3][1]])
+
+            rows = []
+            for name, albums, instead in wanted:
+                items = albums.on_page()
+                if not items and instead is not None:
+                    albums, items = instead, instead.on_page()
+                if items:
+                    more = None if albums.is_whole() else albums
+                    rows.append((name, (items, more)))
+            self.rows[place : place + (title in names)] = rows
+        except Exception:
+            # The page shows what TIDAL has without them
+            logger.exception(f"Failed to load the credited albums of {self.artist}")
 
     def _get_page_rows(self) -> list:
         """The rows of TIDAL's own artist page, after Top Tracks: Albums, EP &
