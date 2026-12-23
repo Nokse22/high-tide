@@ -99,7 +99,7 @@ class OneQueueTest(unittest.TestCase):
         self.assertIsNot(added, self.album[0])
         self.assertTrue(self.player.is_added(added))
         self.assertFalse(self.player.is_added(self.album[1]))
-        self.assertIs(self.player._source_of(added), mix)
+        self.assertIs(self.player.source_of(added), mix)
 
     def test_with_shuffle_added_songs_keep_their_place(self):
         self.player = Player(shuffle=True)
