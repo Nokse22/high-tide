@@ -510,24 +510,47 @@ def fetch_genres(session: Any, song_ids: list[int]) -> None:
 
     for start in range(0, len(song_ids), GENRES_ASKED):
         asked = song_ids[start : start + GENRES_ASKED]
-        answer = session.request.request(
-            "GET",
-            "tracks",
-            params={
-                "filter[id]": ",".join(str(i) for i in asked),
-                "include": "genres",
-                "countryCode": session.country_code,
-            },
-            base_url="https://openapi.tidal.com/v2/",
-        ).json()
-        found = {}
-        for song in answer.get("data") or []:
-            genres = (song.get("relationships") or {}).get("genres") or {}
-            found[int(song["id"])] = frozenset(
-                str(g["id"]) for g in genres.get("data") or []
-            )
+        found, _names = _ask_genres(session, asked)
         for song_id in asked:
-            _genres[song_id] = found.get(int(song_id), frozenset())
+            _genres[song_id] = frozenset(found.get(int(song_id), ()))
+
+
+def _ask_genres(
+    session: Any, song_ids: list[int]
+) -> tuple[dict[int, list[str]], dict[str, str]]:
+    """The genre ids of songs by the songs' ids, and TIDAL's names of the genres"""
+
+    answer = session.request.request(
+        "GET",
+        "tracks",
+        params={
+            "filter[id]": ",".join(str(i) for i in song_ids),
+            "include": "genres",
+            "countryCode": session.country_code,
+        },
+        base_url="https://openapi.tidal.com/v2/",
+    ).json()
+    found = {}
+    for song in answer.get("data") or []:
+        genres = (song.get("relationships") or {}).get("genres") or {}
+        found[int(song["id"])] = [str(g["id"]) for g in genres.get("data") or []]
+    names = {
+        str(item["id"]): (item.get("attributes") or {}).get("genreName")
+        for item in answer.get("included") or []
+        if item.get("type") == "genres"
+    }
+    return found, names
+
+
+def song_genres(session: Any, song_id: int) -> list[str]:
+    """The names of a song's genres, as TIDAL tags it: in the user's language if
+    they're among those that can be skipped, else in English."""
+
+    found, names = _ask_genres(session, [song_id])
+    known = genre_names()
+    genres = [known.get(g) or names.get(g) for g in found.get(int(song_id), [])]
+    # "Unknown" is one of TIDAL's genres
+    return list(dict.fromkeys(g for g in genres if g and g != "Unknown"))
 
 
 def _ask(session: Any, path: str) -> dict[int, str | None]:
