@@ -1599,13 +1599,16 @@ class PlayerObject(GObject.GObject):
         an appsrc (_on_source_setup), older plain ones as they are"""
         if scramble.is_scrambled(cached_music):
             return f"appsrc://{cached_music}"
-        return f"file://{cached_music}"
+        return cached_music.as_uri()
 
     def _on_source_setup(self, playbin, source) -> None:
         uri = source.get_uri() if hasattr(source, "get_uri") else None
         if not uri or not uri.startswith("appsrc://"):
             return
         path = Path(uri[len("appsrc://"):])
+        if not path.exists():
+            # Loaded before the songs were moved to another folder
+            path = utils.MUSIC_DIR / path.name
         try:
             reader = scramble.ScrambledReader(path)
         except Exception:
@@ -1732,6 +1735,10 @@ class PlayerObject(GObject.GObject):
         with self._cache_lock:
             if self._closing or cached_music in self._cache_downloads:
                 return
+            if not utils.music_dir_ready():
+                # Its disk isn't connected, or the songs are being moved
+                logger.info(f"Not caching {track.id}: the music folder isn't ready")
+                return
             self._cache_downloads[cached_music] = None
             self._play_caching[cached_music] = track.id
             self._cache_stopped.discard(cached_music)
@@ -1754,7 +1761,7 @@ class PlayerObject(GObject.GObject):
         offline use (downloads). Returns whether the file is there afterwards."""
         while True:
             with self._cache_lock:
-                if self._closing:
+                if self._closing or not utils.music_dir_ready():
                     return False
                 if cached_music not in self._cache_downloads:
                     self._cache_downloads[cached_music] = None

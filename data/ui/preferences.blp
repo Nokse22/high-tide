@@ -113,6 +113,29 @@ Adw.PreferencesDialog _preference_window {
         title: _("Download My Tracks");
         subtitle: _("Keep every saved song on this device to play offline. Not on metered connections");
       }
+      Adw.ActionRow _music_folder_row {
+        title: _("Keep Songs In");
+        subtitle-lines: 3;
+        use-markup: false;
+
+        [suffix]
+        Button _music_folder_reset_button {
+          icon-name: "edit-undo-symbolic";
+          tooltip-text: _("Use High Tide's own folder");
+          valign: center;
+          visible: false;
+
+          styles [
+            "flat",
+          ]
+        }
+
+        [suffix]
+        Button _music_folder_button {
+          label: _("Choose…");
+          valign: center;
+        }
+      }
       Adw.ActionRow _downloads_size_row {
         title: _("Space Used by Downloads");
         subtitle: _("Downloading stops when less than 2 GB is free on the disk");

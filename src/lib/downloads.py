@@ -122,6 +122,8 @@ class DownloadManager(GObject.Object):
         self._saved: frozenset | None = None
         # Downloading stopped for lack of disk space (said once, see _work)
         self.out_of_space = False
+        # Said once a session: the folder for the songs can't be reached
+        self.folder_noticed = False
         # Said once a session: downloads can't work with a QR code login
         self.login_noticed = False
         # The ids whose covers the image cache keeps, worked out once per change
@@ -577,6 +579,9 @@ class DownloadManager(GObject.Object):
         return True
 
     def _queue_missing(self, tracks: List[Any]) -> None:
+        if utils.music_dir_missing():
+            # Its disk isn't connected: the songs aren't lost, only not here now
+            return
         queued = False
         with self.lock:
             for track in tracks:
@@ -657,8 +662,12 @@ class DownloadManager(GObject.Object):
             tid = str(track.id)
             again = False
             try:
+                if utils.song_folder is not None:
+                    utils.song_folder.wait_for_move()
                 if tid not in self._kept_ids():
                     pass
+                elif utils.music_dir_missing():
+                    logger.warning(f"Not downloading {tid}: the music folder isn't there")
                 elif not utils.disk_has_room(utils.MUSIC_DIR):
                     # Left missing: fetched at the next start or download
                     logger.warning(f"Not downloading {tid}: under 2 GB free on the disk")
@@ -713,8 +722,8 @@ class DownloadManager(GObject.Object):
                     missing = sum(1 for t in collection["tracks"] if not self.file_for(t))
                     finished.append((collection["title"], missing))
         for title, missing in finished:
-            if missing and self.out_of_space:
-                # The disk space message already said why
+            if missing and (self.out_of_space or utils.music_dir_missing()):
+                # The message about the disk already said why
                 continue
             if missing:
                 text = ngettext(
@@ -730,7 +739,7 @@ class DownloadManager(GObject.Object):
         """Songs still missing after the start-up sync or a renewal (the ones
         the user just downloaded get their own message)"""
         with self.lock:
-            if self.announce or self.out_of_space:
+            if self.announce or self.out_of_space or utils.music_dir_missing():
                 return False
             missing = [
                 t
@@ -805,10 +814,22 @@ class DownloadManager(GObject.Object):
     def _check(self) -> None:
         threading.Thread(target=self._run_check, daemon=True).start()
 
+    def folder_changed(self) -> None:
+        """The songs are kept in another folder now: download what isn't there"""
+        self.out_of_space = False
+        self.folder_noticed = False
+        self._changed()
+        if self._check_timer is not None:
+            self._check()
+
     def _run_check(self) -> None:
         # One at a time: a reconnect can come while the one at start still runs
         if self._logged_out() or not self._check_lock.acquire(blocking=False):
             return
+        if not self.folder_noticed and utils.music_dir_missing():
+            self.folder_noticed = True
+            logger.warning(f"The music folder isn't there: {utils.MUSIC_DIR}")
+            GLib.idle_add(utils.say_music_dir_missing)
         try:
             # Songs that can't be unlocked any more go first, so the downloads
             # among them are downloaded again by the check

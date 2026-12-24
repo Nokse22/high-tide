@@ -46,6 +46,7 @@ src/lib/regions.py
 src/lib/lastfm.py
 src/lib/listenbrainz.py
 src/lib/downloads.py
+src/lib/music_folder.py
 src/pages/from_function_page.py
 src/pages/generic_page.py
 src/pages/track_list_page.py
