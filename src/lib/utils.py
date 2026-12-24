@@ -120,7 +120,11 @@ def init() -> None:
 
     global MUSIC_DIR
     MUSIC_DIR = Path(CACHE_DIR, "music")
-    MUSIC_DIR.mkdir(exist_ok=True)
+    try:
+        MUSIC_DIR.mkdir(exist_ok=True)
+    except FileExistsError:
+        # A link to a disk that isn't connected (music_dir_missing)
+        logger.warning("The music folder is a link that leads nowhere")
 
     global session
     global navigation_view
@@ -128,9 +132,11 @@ def init() -> None:
     global toast_overlay
     global cache
     global downloads
+    global song_folder
     session = None
     cache = HTCache(session)
     downloads = None
+    song_folder = None
 
 
 COLOR_SCHEMES = {
@@ -1408,6 +1414,9 @@ def refresh_queue_menu(actions, item) -> None:
 
 
 def _on_download_changed(action, value, item) -> None:
+    if value.get_boolean() and music_dir_missing():
+        say_music_dir_missing()
+        return
     action.set_state(value)
     if value.get_boolean():
         downloads.add(item)
@@ -2939,6 +2948,45 @@ def disk_has_room(path) -> bool:
         return True
 
 
+# The MusicFolder that keeps MUSIC_DIR on the folder chosen in Preferences
+song_folder = None
+
+
+def music_dir_ready() -> bool:
+    """Whether songs can be saved now: MUSIC_DIR is there, and they aren't being
+    moved to another folder"""
+    return song_folder is None or song_folder.ready()
+
+
+def music_dir_missing() -> bool:
+    """Whether MUSIC_DIR can't be reached, e.g. its disk isn't connected"""
+    return song_folder is not None and song_folder.missing()
+
+
+def say_music_dir_missing() -> None:
+    send_toast(
+        _(
+            "The folder with your songs can't be reached. Connect its disk, or "
+            "choose the folder again in Preferences."
+        ),
+        8,
+    )
+
+
+# The songs in MUSIC_DIR, "<id>_<quality>.scrambled" (.m4a before they were
+# scrambled), and the files made while one is saved
+_SONG_FILE = re.compile(r"\d+_[A-Z_]+\.(scrambled|m4a|tmp|mpd)(\.part)?")
+
+
+def is_song_file(name: str) -> bool:
+    """Whether a file in MUSIC_DIR is one High Tide made. In a folder the user
+    chose there can be others, which are never touched. In its own folder they
+    all are, whatever the first versions called them."""
+    if song_folder is None or song_folder.is_default:
+        return True
+    return _SONG_FILE.fullmatch(name) is not None
+
+
 # How much the songs saved from playing may take, downloads aside: the
 # "music-cache-gb" setting, 0 to keep none
 MUSIC_CACHE_GB = 5
@@ -2962,7 +3010,12 @@ def trim_music_cache() -> None:
     if downloads is None:
         # Not known yet which songs are downloads
         return
-    evict_cache(MUSIC_DIR, MUSIC_CACHE_GB, downloads.kept_files())
+    kept = downloads.kept_files()
+    evict_cache(
+        MUSIC_DIR,
+        MUSIC_CACHE_GB,
+        lambda name: name in kept or not is_song_file(name),
+    )
 
 
 def music_cache_size() -> int:
@@ -2974,7 +3027,7 @@ def music_cache_size() -> int:
     kept = downloads.kept_files()
     total = 0
     for f in music_dir.iterdir():
-        if f.name in kept or f.name.endswith(".tmp"):
+        if f.name in kept or f.name.endswith(".tmp") or not is_song_file(f.name):
             continue
         try:
             total += f.stat().st_size
@@ -2990,7 +3043,9 @@ def clear_music_cache() -> None:
         return
     kept = downloads.kept_files()
     evict_cache(
-        MUSIC_DIR, 0, lambda name: name in kept or name.endswith(".tmp")
+        MUSIC_DIR,
+        0,
+        lambda name: name in kept or name.endswith(".tmp") or not is_song_file(name),
     )
 
 

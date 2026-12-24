@@ -222,8 +222,12 @@ def remove_locked(music_dir: Path) -> int:
 
 def scramble_cache(music_dir: Path) -> None:
     """Scramble the songs cached before the cache was scrambled, in the background"""
+    from . import utils
+
     done = 0
     for path in sorted(music_dir.glob("*.m4a")):
+        if not utils.is_song_file(path.name):
+            continue
         try:
             if is_scrambled(path):
                 os.replace(path, path.with_suffix(SUFFIX))

@@ -41,6 +41,7 @@ from .lib.cover_video import CoverVideo
 from .lib import answers, regions, scramble
 from .lib.tidal_compat import AbuseDetected, TidalBackoffError
 from .lib.downloads import DownloadManager
+from .lib.music_folder import MusicFolder
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink, SavedSong
 from .widgets.track_menu import TrackMenu
@@ -437,6 +438,9 @@ class HighTideWindow(Adw.ApplicationWindow):
             Path(utils.CACHE_DIR, "plays-to-report.json"),
         )
 
+        utils.song_folder = MusicFolder(
+            self.player_object, self.settings, Path(utils.CACHE_DIR, "music")
+        )
         self.downloads = DownloadManager(
             self.player_object, self.session, Path(utils.CACHE_DIR, "downloads.json")
         )
@@ -524,6 +528,7 @@ class HighTideWindow(Adw.ApplicationWindow):
             # TIDAL's kept answers: 100 MB of the ones used last
             utils.evict_cache(Path(utils.CACHE_DIR, "answers"), 0.1, (answers.LOGIN,))
             scramble.scramble_cache(utils.MUSIC_DIR)
+            utils.song_folder.resume()
 
         threading.Thread(target=tidy_cache, daemon=True).start()
 

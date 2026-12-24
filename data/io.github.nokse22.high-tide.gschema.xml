@@ -174,6 +174,22 @@
       <default>5</default>
       <summary>How many GB the songs kept from playing may take (downloads aside), 0 to keep none</summary>
     </key>
+	  <key name="music-folder" type="s">
+      <default>""</default>
+      <summary>The folder the saved songs are kept in, empty for High Tide's own</summary>
+    </key>
+	  <key name="music-folder-real-path" type="s">
+      <default>""</default>
+      <summary>Where that folder really is, as the Flatpak gets it under another path</summary>
+    </key>
+	  <key name="music-folder-next" type="s">
+      <default>""</default>
+      <summary>The folder the saved songs are being moved to, empty when they aren't</summary>
+    </key>
+	  <key name="music-folder-next-real-path" type="s">
+      <default>""</default>
+      <summary>Where the folder they are being moved to really is</summary>
+    </key>
 	  <key name="download-my-tracks" type="b">
       <default>false</default>
       <summary>Download every saved song for offline listening</summary>

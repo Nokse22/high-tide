@@ -21,6 +21,7 @@ import gc
 import sys
 import threading
 from gettext import gettext as _
+from pathlib import Path
 from typing import Any, Callable, List
 
 import requests
@@ -197,6 +198,7 @@ class HighTideApplication(Adw.Application):
                 Gio.SettingsBindFlags.DEFAULT,
             )
             self.downloads_size_label = builder.get_object("_downloads_size_label")
+            self._setup_music_folder_row(builder)
             self._setup_music_cache_rows(builder)
             if utils.downloads is not None:
                 utils.downloads.connect(
@@ -451,12 +453,71 @@ class HighTideApplication(Adw.Application):
             self.preferences = builder.get_object("_preference_window")
 
         self.update_blocked_rows()
+        self.update_music_folder_row()
         self.update_downloads_size()
         self.update_music_cache_size()
         self.update_hidden_album_rows()
         self.preferences.present(self.win)
         # Its contents are only there once it's shown
         utils.fix_theme_icons(self.preferences)
+
+    def _setup_music_folder_row(self, builder) -> None:
+        """The folder the songs are kept in: choose another, or go back"""
+        self.music_folder_row = builder.get_object("_music_folder_row")
+        self.music_folder_button = builder.get_object("_music_folder_button")
+        self.music_folder_reset_button = builder.get_object("_music_folder_reset_button")
+        folder = utils.song_folder
+
+        def on_chosen(dialog, result):
+            try:
+                picked = dialog.select_folder_finish(result)
+            except GLib.Error:
+                return  # Closed without choosing
+            if picked.get_path() is None:
+                utils.send_toast(_("Couldn't move your songs to that folder"), 5)
+                return
+            folder.choose(Path(picked.get_path()))
+
+        def on_clicked(_button):
+            if folder.moving:
+                folder.cancel()
+                return
+            dialog = Gtk.FileDialog(title=_("Choose a Folder for Your Songs"))
+            dialog.select_folder(self.win, None, on_chosen)
+
+        def on_changed(*_args):
+            self.update_music_folder_row()
+            if not folder.moving:
+                self.update_music_cache_size()
+                self.update_downloads_size()
+
+        self.music_folder_button.connect("clicked", on_clicked)
+        self.music_folder_reset_button.connect("clicked", lambda *_: folder.use_default())
+        folder.connect("changed", on_changed)
+
+    def update_music_folder_row(self) -> None:
+        """Where the songs are kept, or how far moving them is"""
+        folder = utils.song_folder
+        if folder.moving:
+            done, total = folder.progress
+            text = (
+                _("Moving your songs: {} of {}").format(done, total)
+                if total
+                else _("Moving your songs…")
+            )
+        elif folder.missing():
+            text = _(
+                "{} can't be reached. Connect its disk, or choose the folder again"
+            ).format(folder.shown_path)
+        elif folder.is_default:
+            text = _("High Tide's own folder")
+        else:
+            text = folder.shown_path
+        self.music_folder_row.set_subtitle(text)
+        self.music_folder_button.set_label(_("Cancel") if folder.moving else _("Choose…"))
+        self.music_folder_reset_button.set_visible(
+            not folder.moving and not folder.is_default
+        )
 
     def _setup_music_cache_rows(self, builder) -> None:
         """How much the played songs may take, the space they use, and Clear"""
