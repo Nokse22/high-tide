@@ -2018,12 +2018,13 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def _set_volume_steps(self) -> None:
         """The volume slider's + / − buttons move it 10 % here (GTK's 20 % was too
-        much) and the wheel 2 %. Devices' own volume curves are steep at the low
-        end (a TV went from silent to very loud in one press), so both move 1 %
-        while playing on one."""
+        much) and the wheel 5 %, like Ctrl+Up/Down: 2 % could hardly be heard. The
+        wheel over the cover is there for fine steps. Devices' own volume curves
+        are steep at the low end (a TV went from silent to very loud in one press),
+        so both move 1 % while playing on one."""
         on_device = self.player_object.renderer is not None
         adjustment = self.volume_button.get_adjustment()
-        adjustment.set_step_increment(0.01 if on_device else 0.02)
+        adjustment.set_step_increment(0.01 if on_device else 0.05)
         adjustment.set_page_increment(0.01 if on_device else 0.1)
 
     def _setup_volume_button(self) -> None:
@@ -2050,6 +2051,29 @@ class HighTideWindow(Adw.ApplicationWindow):
             motion.connect("leave", self._on_volume_pointer_leave)
             widget.add_controller(motion)
             self._volume_motions.append(motion)
+
+        # Once the slider is open it gets every event, and the wheel over the
+        # button below it did nothing any more. Before the slider's own handling
+        # (capture), which goes by its + / − buttons: 10 % a step
+        scroll = Gtk.EventControllerScroll(
+            flags=Gtk.EventControllerScrollFlags.VERTICAL,
+            propagation_phase=Gtk.PropagationPhase.CAPTURE,
+        )
+        scroll.connect("scroll", self._on_volume_scroll)
+        self.volume_button.get_popup().add_controller(scroll)
+
+    def _on_volume_scroll(self, controller, _dx, dy) -> bool:
+        """The wheel over the volume button while its slider is open, or over the
+        slider: the same steps as before it opens"""
+        if not any(motion.contains_pointer() for motion in self._volume_motions):
+            return False
+        adjustment = self.volume_button.get_adjustment()
+        step = -dy * adjustment.get_step_increment()
+        if controller.get_unit() != Gdk.ScrollUnit.WHEEL:
+            # Touchpads scroll in pixels: a step per 10 px
+            step /= 10
+        adjustment.set_value(min(max(adjustment.get_value() + step, 0), 1))
+        return True
 
     @staticmethod
     def _from_touch(motion) -> bool:
