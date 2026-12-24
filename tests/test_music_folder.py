@@ -15,9 +15,15 @@ from unittest import mock
 import support  # noqa: F401
 
 from high_tide.lib import music_folder, scramble, utils
-from high_tide.lib.downloads import DownloadManager
+from high_tide.lib.downloads import DownloadManager, Gio
 from high_tide.lib.music_folder import MusicFolder
 from high_tide.lib.player_object import PlayerObject
+
+
+MISSING = (
+    "The folder with your songs can't be reached. Connect its disk, or choose the "
+    "folder again in Preferences."
+)
 
 
 class Settings(dict):
@@ -185,7 +191,44 @@ class MusicFolderTest(unittest.TestCase):
             time.sleep(0.05)
         download.assert_not_called()
         self.assertIn("1", manager.tracks)
-        self.assertEqual(self.toasts, [])
+        # Said once, and not that songs couldn't be downloaded
+        self.assertEqual(self.toasts, [MISSING])
+
+        # Again after it was back meanwhile
+        (self.root / "unplugged").rename(self.disk)
+        self.assertFalse(manager._folder_missing())
+        self.disk.rename(self.root / "unplugged")
+        manager._queue_missing([track])
+        self.assertEqual(self.toasts, [MISSING] * 2)
+
+    def test_download_says_that_the_disk_isnt_connected(self):
+        self.choose(self.disk)
+        self.disk.rename(self.root / "unplugged")
+        utils.downloads = mock.Mock()
+        action, value = mock.Mock(), mock.Mock(get_boolean=lambda: True)
+        utils._on_download_changed(action, value, SimpleNamespace(name="An Album"))
+        self.assertEqual(self.toasts, [MISSING])
+        # Not started, and its tick stays off
+        utils.downloads.add.assert_not_called()
+        action.set_state.assert_not_called()
+
+    def test_download_my_tracks_says_that_the_disk_isnt_connected(self):
+        self.choose(self.disk)
+        self.disk.rename(self.root / "unplugged")
+        player = mock.Mock()
+        player.monitor.get_network_metered.return_value = False
+        manager = DownloadManager(player, None, self.root / "downloads.json")
+        manager.folder_noticed = True  # said at the start already
+        settings = mock.Mock(get_boolean=lambda key: True)
+        with (
+            mock.patch.object(Gio.Settings, "new", return_value=settings),
+            mock.patch.object(utils, "favourite_tracks", [SimpleNamespace(id=1)]),
+        ):
+            manager.on_my_tracks_setting(settings, "download-my-tracks")
+            deadline = time.monotonic() + 5
+            while not self.toasts and time.monotonic() < deadline:
+                time.sleep(0.01)
+        self.assertEqual(self.toasts, [MISSING])
 
     def test_picking_the_folder_again_uses_the_songs_in_it(self):
         self.choose(self.disk)
