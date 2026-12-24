@@ -42,6 +42,8 @@ class Songs:
     def __init__(self, count):
         self.rows = [Row(self) for _ in range(count)]
         self.connect = MagicMock()
+        self.ticks = []
+        self.add_tick_callback = self.ticks.append
         self.get_mapped = lambda: False
 
     def get_height(self):
@@ -109,6 +111,39 @@ class RowsInViewTest(unittest.TestCase):
     def test_a_list_not_shown_rests_past_its_start(self):
         self.in_view.refresh()
         self.assertEqual(self.live(), list(range(AT_FIRST)))
+
+    def frame(self):
+        """What was asked for the next frame, before it's laid out"""
+        ticks, self.songs.ticks[:] = list(self.songs.ticks), []
+        for tick in ticks:
+            tick()
+
+    def test_a_new_song_is_not_left_empty_on_screen(self):
+        # A song finished near the end of the queue: it's added to the played songs,
+        # and neither the height nor the scrolling changes
+        self.show()
+        self.scroll(5400)
+        new = Row(self.songs)
+        self.songs.rows.append(new)
+        # Not laid out yet: the list doesn't know of its place
+        placed = self.songs.get_row_at_y
+        self.songs.get_row_at_y = lambda y: self.songs.rows[95]
+        self.in_view.refresh()
+        self.frame()
+        self.assertTrue(new.live)
+        self.songs.get_row_at_y = placed
+        self.frame()
+        self.assertLessEqual(set(range(90, 101)), set(self.live()))
+        self.assertNotIn(50, self.live())
+        self.frame()
+        self.assertEqual(self.songs.ticks, [])
+
+    def test_a_new_long_list_rests_before_it_is_laid_out(self):
+        self.show()
+        self.songs.rows[:] = [Row(self.songs) for _ in range(100)]
+        self.in_view.refresh()
+        self.frame()
+        self.assertLess(len(self.live()), 35)
 
     def test_the_song_measured_by_can_be_removed(self):
         self.show()

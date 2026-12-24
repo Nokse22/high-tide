@@ -44,6 +44,8 @@ class RowsInView(IDisconnectable):
         self.example = None
         self.waiting = False
         self.all_rows = False
+        # The songs changed: they have their new places only after the next layout
+        self.places_old = False
 
         self.connect_signal(list_box, "map", self._on_map)
         self.connect_signal(list_box, "unmap", self._on_unmap)
@@ -65,6 +67,7 @@ class RowsInView(IDisconnectable):
             # Songs added or removed, or a window of another height
             self.adjustment.connect("changed", self._look_at_all),
         ]
+        self.places_old = True
         self._look_at_all()
 
     def _on_unmap(self, *_args) -> None:
@@ -77,6 +80,7 @@ class RowsInView(IDisconnectable):
     def refresh(self) -> None:
         """To be called when songs were added to the list"""
         if self.adjustment is not None:
+            self.places_old = True
             self._look_at_all()
             return
         rows = self._rows()
@@ -108,6 +112,12 @@ class RowsInView(IDisconnectable):
         self.waiting = False
         if self.adjustment is not None:
             self.update()
+            if self.places_old:
+                # Again once they're laid out. Nothing else would ask for it when a
+                # song only moved from the queue to the played ones: the height and
+                # the scrolling stay the same, and the song stayed empty on screen
+                self.places_old = False
+                self._look_at_all()
         return False
 
     def _top(self) -> float | None:
@@ -147,10 +157,16 @@ class RowsInView(IDisconnectable):
         else:
             others = self.live - near
         self.example = first
-        in_use = {row for row in others if row.is_in_use()}
-        for row in others - in_use:
+        keep = {row for row in others if row.is_in_use()}
+        if self.places_old:
+            # A new song has no place yet and seems out of view. A few can wait for
+            # the next look, a whole new list would take long to lay out
+            waiting = {row for row in others if row.is_live()}
+            if len(waiting) <= AT_FIRST:
+                keep |= waiting
+        for row in others - keep:
             row.set_live(False, like=self.sample)
-        self.live = near | in_use
+        self.live = near | keep
 
     def sample(self) -> Gtk.Widget:
         """A live song of the list"""
