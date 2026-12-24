@@ -481,7 +481,9 @@ class HighTideWindow(Adw.ApplicationWindow):
             self.settings.get_boolean("video-covers") and self.videoplayer.available
         )
         self.in_background = False
-        # Album whose moving cover waits for the window to be in front again
+        # Whether the cover is on screen: not on the Lyrics and Queue tabs
+        self.cover_on_screen = self.playing_track_picture.get_mapped()
+        # Album whose moving cover waits until it can move (_video_cover_can_move)
         self.video_cover_pending = None
 
         self.queue_widget_updated = False
@@ -513,6 +515,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.portal.set_background_status(_("Playing Music"))
 
         self.connect("notify::is-active", self.stop_video_in_background)
+        self.playing_track_picture.connect("map", self._on_cover_on_screen, True)
+        self.playing_track_picture.connect("unmap", self._on_cover_on_screen, False)
+        self.player_object.connect("notify::playing", self._update_video_cover)
         self.connect("map", self._refresh_home)
 
         def tidy_cache():
@@ -1287,8 +1292,8 @@ class HighTideWindow(Adw.ApplicationWindow):
         playing = self.player_object.song_album
         if playing is None or playing.id != album.id:
             return False
-        if self.in_background:
-            # The window was left meanwhile: it comes once that's back in front
+        if not self._video_cover_can_move():
+            # The window was left or the song paused meanwhile: it comes later
             self.video_cover_pending = playing
         else:
             # The still cover may still be loading: it mustn't replace the video
@@ -1307,22 +1312,42 @@ class HighTideWindow(Adw.ApplicationWindow):
                 album,
                 self._cover_dimensions(),
                 lambda: self._can_show_video_cover(album),
+                self._update_video_cover,
                 self.image_canc,
             ),
         ).start()
 
     def _can_show_video_cover(self, album) -> bool:
         """Whether a moving cover that just finished downloading can start. Not if
-        the window was left meanwhile: it's loaded once that's back in front"""
-        if self.in_background:
+        the window was left or the song paused meanwhile: it's loaded once it can
+        move again"""
+        if not self._video_cover_can_move():
             self.video_cover_pending = album
             return False
         return True
 
     def stop_video_in_background(self, window, param):
         self.in_background = not self.is_active()
+        self._update_video_cover()
+
+    def _on_cover_on_screen(self, _picture, on_screen: bool) -> None:
+        self.cover_on_screen = on_screen
+        self._update_video_cover()
+
+    def _video_cover_can_move(self) -> bool:
+        """Moving covers take many times the processor time playing the music does,
+        so they only move while they're seen and the music plays"""
+        return (
+            not self.in_background
+            and self.cover_on_screen
+            and self.player_object.playing
+        )
+
+    def _update_video_cover(self, *_args) -> None:
+        """Let the moving cover move or stop it, or load the one that waits"""
+        can_move = self._video_cover_can_move()
         album = self.player_object.song_album
-        if self.video_cover_pending is not None and not self.in_background:
+        if self.video_cover_pending is not None and can_move:
             pending = self.video_cover_pending
             self.video_cover_pending = None
             if self.video_covers_enabled and pending is album:
@@ -1334,7 +1359,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         if not self.video_covers_enabled or not album or not album.video_cover:
             return
 
-        if self.is_active():
+        if can_move:
             self.videoplayer.play()
         else:
             self.videoplayer.pause()

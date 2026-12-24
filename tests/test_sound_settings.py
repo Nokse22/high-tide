@@ -269,34 +269,37 @@ class MovingCoverTest(unittest.TestCase):
 
     def test_window_left_right_after_a_song_started_it_comes_later(self):
         album = SimpleNamespace(id=1)
-        win = Mock(in_background=True, video_cover_pending=None)
+        win = Mock(video_cover_pending=None)
+        win._video_cover_can_move.return_value = False
         win.player_object.song_album = album
         window.HighTideWindow._load_video_cover_if_still_playing(win, album)
         win._load_video_cover.assert_not_called()
         self.assertIs(win.video_cover_pending, album)
 
-    def downloaded(self, in_background):
+    def downloaded(self, can_move):
         """The player after a moving cover's download, and the cover still to come"""
         album = SimpleNamespace(id=1)
-        win = Mock(in_background=in_background, video_cover_pending=None)
+        win = Mock(video_cover_pending=None)
+        win._video_cover_can_move.return_value = can_move
         player = Mock()
         with patch.object(utils, "get_video_cover_url", return_value="/cover.mp4"), \
                 patch.object(utils.GLib, "idle_add", lambda f, *args: f(*args)):
             utils.add_video_cover(
                 Mock(), player, album, 320,
                 lambda: window.HighTideWindow._can_show_video_cover(win, album),
+                player.play,
                 None,
             )
         return player, win.video_cover_pending, album
 
     def test_window_left_while_downloading_it_waits(self):
-        player, pending, album = self.downloaded(in_background=True)
+        player, pending, album = self.downloaded(can_move=False)
         player.set_filename.assert_not_called()
         player.play.assert_not_called()
         self.assertIs(pending, album)
 
     def test_in_front_it_plays_once_downloaded(self):
-        player, pending, _album = self.downloaded(in_background=False)
+        player, pending, _album = self.downloaded(can_move=True)
         player.play.assert_called_once_with()
         self.assertIsNone(pending)
 
