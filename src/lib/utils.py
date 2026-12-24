@@ -2785,6 +2785,7 @@ def add_video_cover(
     item: Any,
     dimensions: int,
     can_show: Callable[[], bool],
+    shown: Callable[[], None],
     cancellable: Gio.Cancellable = Gio.Cancellable.new(),
 ) -> None:
     """Retrieve and set a video cover for a video player widget from a TIDAL item.
@@ -2797,6 +2798,7 @@ def add_video_cover(
         item: A TIDAL object with video data
         dimensions (int): The video dimensions to download
         can_show: Asked once the video is there, whether to show it now
+        shown: Called once it's shown, to start it
         cancellable: Optional GCancellable for canceling the operation
     """
 
@@ -2813,7 +2815,7 @@ def add_video_cover(
             videoplayer.set_loop(True)
             videoplayer.set_filename(file_path)
             widget.set_paintable(getattr(videoplayer, "paintable", videoplayer))
-            videoplayer.play()
+            shown()
 
     GLib.idle_add(
         _add_video_cover,
