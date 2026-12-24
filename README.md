@@ -172,6 +172,14 @@ With either of the two ways above, the sound card switches rate whenever two son
 
   If another program already uses port 24879, High Tide picks another port and says so in its log. Allowing your whole home network instead also works: for example `nmcli connection modify "<network name>" connection.zone trusted` with firewalld, or `sudo ufw allow from 192.168.1.0/24` with your network's range from `ip route`. Only do that for a network you trust, such as your own home Wi-Fi.
 
+### High Tide can't reach my songs folder after a restart
+
+If the folder's disk is connected, your system may have an xdg-desktop-portal older than 1.22, which can lose track of a chosen folder when the computer restarts. Choose the same folder again under *Keep Songs In* in Preferences: your songs are still in it. To stop it from happening again, update your system, or give High Tide lasting access to the folder:
+
+```sh
+flatpak override --user --filesystem="/path/to/your/folder" io.github.nokse22.high-tide
+```
+
 ## ❌ Uninstallation
 We're sorry to see you go! If you want to remove the High Tide flatpak package from your system, here's how to do so:
 
