@@ -446,12 +446,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         )
         utils.downloads = self.downloads
         self.settings.connect(
-            "changed::download-my-tracks",
-            lambda *_: threading.Thread(
-                target=self.downloads.sync_my_tracks,
-                args=(utils.favourite_tracks,),
-                daemon=True,
-            ).start(),
+            "changed::download-my-tracks", self.downloads.on_my_tracks_setting
         )
 
         self.select_quality(self.settings.get_int("quality"))

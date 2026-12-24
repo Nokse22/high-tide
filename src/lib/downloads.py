@@ -122,7 +122,8 @@ class DownloadManager(GObject.Object):
         self._saved: frozenset | None = None
         # Downloading stopped for lack of disk space (said once, see _work)
         self.out_of_space = False
-        # Said once a session: the folder for the songs can't be reached
+        # Said that the folder for the songs can't be reached: once, until it's
+        # back (_folder_missing)
         self.folder_noticed = False
         # Said once a session: downloads can't work with a QR code login
         self.login_noticed = False
@@ -579,8 +580,8 @@ class DownloadManager(GObject.Object):
         return True
 
     def _queue_missing(self, tracks: List[Any]) -> None:
-        if utils.music_dir_missing():
-            # Its disk isn't connected: the songs aren't lost, only not here now
+        if self._folder_missing():
+            # The songs aren't lost, only not here now
             return
         queued = False
         with self.lock:
@@ -620,6 +621,15 @@ class DownloadManager(GObject.Object):
         threading.Thread(target=unlist, daemon=True).start()
 
     # My Tracks
+
+    def on_my_tracks_setting(self, settings: Gio.Settings, key: str) -> None:
+        """The setting to download My Tracks was turned on or off"""
+        if settings.get_boolean(key):
+            # Say again if the folder is missing: nothing would seem to happen
+            self.folder_noticed = False
+        threading.Thread(
+            target=self.sync_my_tracks, args=(utils.favourite_tracks,), daemon=True
+        ).start()
 
     def sync_my_tracks(self, tracks: List[Any]) -> None:
         """Download the saved songs too when that's on, or stop keeping them.
@@ -666,7 +676,8 @@ class DownloadManager(GObject.Object):
                     utils.song_folder.wait_for_move()
                 if tid not in self._kept_ids():
                     pass
-                elif utils.music_dir_missing():
+                elif self._folder_missing():
+                    # Its disk went while an album was downloading
                     logger.warning(f"Not downloading {tid}: the music folder isn't there")
                 elif not utils.disk_has_room(utils.MUSIC_DIR):
                     # Left missing: fetched at the next start or download
@@ -698,6 +709,18 @@ class DownloadManager(GObject.Object):
                 self._announce_finished()
                 if done:
                     GLib.idle_add(self._report_done)
+
+    def _folder_missing(self) -> bool:
+        """Whether the folder for the songs can't be reached, e.g. its disk isn't
+        connected. Says so the first time: downloads stop until it's back."""
+        if not utils.music_dir_missing():
+            self.folder_noticed = False
+            return False
+        if not self.folder_noticed:
+            self.folder_noticed = True
+            logger.warning(f"The music folder isn't there: {utils.MUSIC_DIR}")
+            GLib.idle_add(utils.say_music_dir_missing)
+        return True
 
     def _worth_another_try(self, tid: str) -> bool:
         """Whether a song that was just tried gets its one more try: it isn't here
@@ -826,10 +849,7 @@ class DownloadManager(GObject.Object):
         # One at a time: a reconnect can come while the one at start still runs
         if self._logged_out() or not self._check_lock.acquire(blocking=False):
             return
-        if not self.folder_noticed and utils.music_dir_missing():
-            self.folder_noticed = True
-            logger.warning(f"The music folder isn't there: {utils.MUSIC_DIR}")
-            GLib.idle_add(utils.say_music_dir_missing)
+        self._folder_missing()
         try:
             # Songs that can't be unlocked any more go first, so the downloads
             # among them are downloaded again by the check
