@@ -36,6 +36,13 @@
   background-color: alpha(var(--window-fg-color), 0.1);
 }
 
+/* The search result the arrow keys are on */
+.card-bg > box:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid alpha(var(--accent-color), 0.5);
+  outline-offset: 3px;
+}
+
 .artist-link {
   color: #888;
 }
