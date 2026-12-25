@@ -64,6 +64,8 @@ class TrackMenu:
         self.menu_button = menu_button
         # The menu's popover while it's open
         self._popover = None
+        # Called with the popover each time the menu opens
+        self.on_opened: Callable | None = None
 
         self.action_group = Gio.SimpleActionGroup()
         owner.insert_action_group("trackwidget", self.action_group)
@@ -131,6 +133,8 @@ class TrackMenu:
         popover.connect(
             "closed", lambda p: GLib.idle_add(lambda: (p.unparent(), False)[1])
         )
+        if self.on_opened is not None:
+            self.on_opened(popover)
         popover.popup()
 
     def prepare(self, *args) -> None:
@@ -146,6 +150,8 @@ class TrackMenu:
             self._popover = self.menu_button.get_popover()
             self._attach_playlist_search(self._popover)
             self._reload_playlists()
+            if self.on_opened is not None:
+                self.on_opened(self._popover)
 
     def _reload_playlists(self) -> None:
         # Playlists made in other apps (a phone) show up once TIDAL answers
