@@ -99,6 +99,19 @@
   </screenshots>
 
   <releases>
+    <release version="1.21.0" date="2026-12-25">
+      <description translate="no">
+        <p>You can choose the folder your downloads and played songs are kept in, for example on a bigger disk. The songs you have move there with it. It's in Preferences, under Downloads</p>
+        <p>The mouse wheel now changes the volume over the volume icon and its slider, 5% at a time</p>
+        <p>Artist pages also show albums someone sang or played on, and the ones they wrote or produced for others</p>
+        <p>The arrow keys and Enter work on the search results page, and the search suggestions show which one is picked</p>
+        <p>Search suggestions no longer stay on top of other windows</p>
+        <p>The queue stays still while a song's menu is open in it</p>
+        <p>Songs no longer stay blank in the queue after a song change</p>
+        <p>Moving covers stop while they're out of sight or the music is paused, which saves power</p>
+        <p>Played songs no longer show as taking more space than their limit</p>
+      </description>
+    </release>
     <release version="1.20.0" date="2026-12-23">
       <description translate="no">
         <p>The queue is now one list. Add to queue puts songs at its end, Play next at its start, and playing something else replaces it</p>
