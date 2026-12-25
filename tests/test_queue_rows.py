@@ -21,6 +21,7 @@ class Row:
         self.track = track
         self.name = None
         self.disconnected = False
+        self.track_menu = SimpleNamespace()
 
     def set_name(self, name):
         self.name = name
@@ -73,6 +74,7 @@ class QueueRowsTest(unittest.TestCase):
         root = Mock()
         root.get_focus.side_effect = lambda: self.focus
         self.panel = Mock()
+        self.panel._waits_for_menu.return_value = False
         self.panel.get_root.return_value = root
         for name in ("_sync", "update_played_songs", "update_playing_song", "update_next_songs"):
             method = getattr(HTQueueWidget, name)

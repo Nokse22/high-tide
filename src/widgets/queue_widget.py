@@ -65,6 +65,10 @@ class HTQueueWidget(Gtk.Box):
         self.scrolled_by_hand_at = 0.0
         # The player's list_request when the list last went to the playing song
         self._shown_request = 0
+        # The popover of the song menu that's open here, and whether the queue
+        # changed since: it stays as it is until the menu closes
+        self._open_menu = None
+        self._changed_under_menu = False
         self._watch_hand_scrolling()
         self.played_in_view = RowsInView(self.played_songs_list)
         self.next_in_view = RowsInView(self.next_songs_list)
@@ -351,11 +355,44 @@ class HTQueueWidget(Gtk.Box):
         """Scrolled with Page Up/Down (the window handles them)"""
         self.scrolled_by_hand_at = time.monotonic()
 
+    def _on_menu_opened(self, popover) -> None:
+        self._open_menu = popover
+        handler = None
+
+        def closed(popover):
+            popover.disconnect(handler)
+            if self._open_menu is popover:
+                self._open_menu = None
+            # After the menu is done with its row, which may go now
+            GLib.idle_add(self._catch_up, priority=GLib.PRIORITY_LOW)
+
+        handler = popover.connect("unmap", closed)
+
+    def _waits_for_menu(self) -> bool:
+        """Whether a song's menu is open: the songs moved away under it, and it
+        closed when its own song started"""
+        if self._open_menu is None or not self._open_menu.get_mapped():
+            return False
+        self._changed_under_menu = True
+        return True
+
+    def _catch_up(self) -> bool:
+        """Show what changed while a menu was open. The list isn't scrolled: a song
+        in it was just being looked at, as when it's scrolled by hand"""
+        if self._changed_under_menu and not self._waits_for_menu():
+            self._changed_under_menu = False
+            self.scrolled_by_hand_at = time.monotonic()
+            self.update_all(utils.player_object)
+            self.follow_playing()
+        return GLib.SOURCE_REMOVE
+
     def follow_playing(self) -> None:
         """Keep the playing song in view as songs change: the history above it
         grows by a row each time and pushed it down. Not while the list is being
         looked through: for FOLLOW_PAUSE seconds after it was scrolled by hand,
         unless something new was started, as the songs looked through are gone."""
+        if self._waits_for_menu():
+            return
         paused = time.monotonic() - self.scrolled_by_hand_at < FOLLOW_PAUSE
         if paused and utils.player_object.list_request == self._shown_request:
             return
@@ -451,15 +488,21 @@ class HTQueueWidget(Gtk.Box):
 
     def update_all(self, player) -> None:
         """Updates the played songs, the playing one and the queue"""
+        if self._waits_for_menu():
+            return
         self.update_played_songs(player)
         self.update_playing_song(player)
         self.update_next_songs(player)
 
     def update_played_songs(self, player) -> None:
         """Updates played songs"""
+        if self._waits_for_menu():
+            return
+
         def make_row(track):
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()
+            listing.track_menu.on_opened = self._on_menu_opened
             listing.never_mark_playing()
             return listing
 
@@ -472,6 +515,7 @@ class HTQueueWidget(Gtk.Box):
         def make_row(track):
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()
+            listing.track_menu.on_opened = self._on_menu_opened
             listing.hide_playing_icon()
             return listing
 
@@ -481,9 +525,13 @@ class HTQueueWidget(Gtk.Box):
 
     def update_next_songs(self, player) -> None:
         """Updates the queue"""
+        if self._waits_for_menu():
+            return
+
         def make_row(track):
             listing = HTGenericTrackWidget(track)
             listing.hide_queue_button()
+            listing.track_menu.on_opened = self._on_menu_opened
             listing.never_mark_playing()
             listing.add_remove_button(self._remove_next)
             self._make_draggable(listing)
