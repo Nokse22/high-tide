@@ -20,7 +20,7 @@ from high_tide.window import HighTideWindow
 DAY = 24 * 3600
 SIZE = 100_000
 # Room for five of the songs
-FIVE = 5.5 * SIZE / 1024**3
+FIVE = 5.5 * SIZE / 1000**3
 
 
 class CleanupTest(unittest.TestCase):
@@ -112,6 +112,17 @@ class CleanupTest(unittest.TestCase):
         utils.clear_music_cache()
         self.assertEqual(sorted(f.name for f in self.dir.iterdir()), sorted([self.song(8).name, being_saved.with_suffix(".tmp").name]))
 
+    def test_a_full_cache_shows_as_its_limit(self):
+        # Empty files that only claim to be 10 MB each, 1.1 GB together
+        for n in range(100, 210):
+            with open(self.song(n), "wb") as song:
+                song.truncate(10_000_000)
+        for n in range(10):
+            self.song(n).unlink()
+        with mock.patch.object(utils, "MUSIC_CACHE_GB", 1):
+            utils.trim_music_cache()
+        self.assertEqual(utils.music_cache_size(), 1_000_000_000)
+
     def test_off_keeps_no_played_song(self):
         utils.downloads.kept_files = lambda: {self.song(8).name}
         started = []
@@ -125,7 +136,7 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual((self.left(), started), ([8], []))
 
     def test_a_smaller_choice_trims_at_once(self):
-        with mock.patch.object(utils, "MUSIC_CACHE_GB", 2.5 * SIZE / 1024**3):
+        with mock.patch.object(utils, "MUSIC_CACHE_GB", 2.5 * SIZE / 1000**3):
             window = SimpleNamespace()
             settings = mock.Mock(get_int=lambda key: utils.MUSIC_CACHE_GB)
             with mock.patch("high_tide.window.threading.Thread") as thread:
