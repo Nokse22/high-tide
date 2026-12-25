@@ -3059,7 +3059,8 @@ def evict_cache(cache_dir, max_gb, keep=()):
         return
 
     kept = keep if callable(keep) else (lambda name: name in keep)
-    max_bytes = max_gb * 1024 ** 3
+    # The GB that GLib.format_size shows in Preferences
+    max_bytes = max_gb * 1000 ** 3
     files = []
     for f in cache_dir.iterdir():
         if kept(f.name):
