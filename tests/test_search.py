@@ -1,5 +1,6 @@
 # Explore's search field. What went wrong: Enter in the empty field opened a search for
 # nothing, and a click on an empty part of the page left the suggestions open.
+# The suggestions also stayed on top of every other window after switching to one.
 
 import unittest
 from unittest.mock import Mock
@@ -24,6 +25,33 @@ class EnterTest(unittest.TestCase):
 
     def test_something_typed(self):
         self.enter("nightwish").assert_called_once_with("nightwish")
+
+
+class OtherWindowTest(unittest.TestCase):
+    def suggestions(self, active):
+        suggestions = Mock(generation=1)
+        suggestions._in_active_window = lambda: SearchSuggestions._in_active_window(
+            suggestions
+        )
+        root = suggestions.entry.get_root.return_value
+        root.is_active.return_value = active
+        # The field keeps the focus of its own window either way
+        root.get_focus.return_value.is_ancestor.return_value = True
+        return suggestions
+
+    def test_switching_to_one_closes_them(self):
+        for active in (True, False):
+            suggestions = self.suggestions(active)
+            SearchSuggestions._hide_unless_focused(suggestions)
+            self.assertEqual(suggestions.hide.called, not active)
+
+    def test_a_late_answer_doesnt_open_over_it(self):
+        for active in (True, False):
+            suggestions = self.suggestions(active)
+            suggestions.entry.get_width.return_value = 300
+            suggestions.list_box.get_row_at_index.side_effect = [None, Mock()]
+            SearchSuggestions._show(suggestions, 1, (["nightwish"], [], []))
+            self.assertEqual(suggestions.popover.popup.called, active)
 
 
 class ClickTest(unittest.TestCase):

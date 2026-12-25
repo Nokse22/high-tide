@@ -145,9 +145,15 @@ class SearchSuggestions:
         self.generation += 1
         self.popover.popdown()
 
-    def _hide_unless_focused(self) -> bool:
+    def _in_active_window(self) -> bool:
         root = self.entry.get_root()
-        focus = root.get_focus() if root else None
+        return root is not None and root.is_active()
+
+    def _hide_unless_focused(self) -> bool:
+        # In another window the field still counts as focused in its own, and the
+        # list would stay on top of everything
+        root = self.entry.get_root()
+        focus = root.get_focus() if self._in_active_window() else None
         if not (focus and focus.is_ancestor(self.entry)):
             self.hide()
         return False
@@ -203,6 +209,8 @@ class SearchSuggestions:
             return False
         if not self.entry.get_mapped():
             return False  # the page went away meanwhile
+        if not self._in_active_window():
+            return False  # it would open on top of the window in use
         history, completions, items = found
         while row := self.list_box.get_row_at_index(0):
             self.list_box.remove(row)

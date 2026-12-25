@@ -320,3 +320,8 @@ window.background-blur.blur-everything dialog sheet {
   padding: 0;
   margin: 0;
 }
+
+/* The suggestion the arrow keys are on: GTK shows no selected row in a menu */
+.search-suggestions > row:selected {
+  background-color: alpha(currentColor, 0.12);
+}
