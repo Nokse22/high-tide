@@ -6,9 +6,11 @@ import unittest
 from unittest.mock import Mock
 
 import support  # noqa: F401
+from gi.repository import Gdk, Gtk
 
 from high_tide import window  # noqa: F401  (first: it loads the pages in order)
 from high_tide.pages.explore_page import HTExplorePage
+from high_tide.pages.search_page import HTSearchPage
 from high_tide.widgets.search_suggestions import SearchSuggestions
 
 
@@ -72,6 +74,77 @@ class ClickTest(unittest.TestCase):
     def test_in_the_field_or_the_list_doesnt(self):
         self.assertFalse(self.click(on_field=True))
         self.assertFalse(self.click(in_list=True))
+
+
+# The arrow keys and Enter on the results page
+
+
+class Results:
+    """The parts of the results page that handle the keys: a top hit, a row
+    scrolled by one card and a row that isn't"""
+
+    _on_key_pressed = HTSearchPage._on_key_pressed
+    _next_card = HTSearchPage._next_card
+    get_direction = staticmethod(lambda: Gtk.TextDirection.LTR)
+    _left_of = staticmethod(lambda card: card.left)
+
+    def __init__(self):
+        self.top = [Mock(left=0)]
+        self.scrolled = [Mock(left=x) for x in (-170, 0, 170)]
+        self.still = [Mock(left=x) for x in (0, 170, 340)]
+        self.rows = [self.top, self.scrolled, self.still]
+        self.openers = {card: Mock() for row in self.rows for card in row}
+        self.focus = None
+
+    def press(self, keyval, mods=0):
+        controller = Mock()
+        controller.get_widget.return_value.get_focus.return_value = self.focus
+        for card in self.openers:
+            card.get_parent.return_value.get_ancestor.return_value = None
+            card.grab_focus = lambda card=card: setattr(self, "focus", card)
+        return self._on_key_pressed(controller, keyval, 0, Gdk.ModifierType(mods))
+
+
+class ResultsKeysTest(unittest.TestCase):
+    def setUp(self):
+        self.page = Results()
+
+    def test_down_starts_at_the_top_hit(self):
+        self.assertTrue(self.page.press(Gdk.KEY_Down))
+        self.assertIs(self.page.focus, self.page.top[0])
+
+    def test_down_goes_to_the_card_right_below(self):
+        self.page.focus = self.page.scrolled[2]
+        self.page.press(Gdk.KEY_Down)
+        self.assertIs(self.page.focus, self.page.still[1])
+        self.page.press(Gdk.KEY_Down)  # the last row
+        self.assertIs(self.page.focus, self.page.still[1])
+
+    def test_along_a_row_stops_at_its_ends(self):
+        self.page.focus = self.page.still[1]
+        self.page.press(Gdk.KEY_Right)
+        self.page.press(Gdk.KEY_Right)
+        self.assertIs(self.page.focus, self.page.still[2])
+        for _ in range(4):
+            self.page.press(Gdk.KEY_Left)
+        self.assertIs(self.page.focus, self.page.still[0])
+
+    def test_up_from_the_top_is_left_to_gtk(self):
+        self.page.focus = self.page.top[0]
+        self.assertFalse(self.page.press(Gdk.KEY_Up))
+
+    def test_enter_opens_only_the_picked_one(self):
+        self.assertFalse(self.page.press(Gdk.KEY_Return))
+        self.page.focus = self.page.still[1]
+        self.assertTrue(self.page.press(Gdk.KEY_Return))
+        for card, opener in self.page.openers.items():
+            self.assertEqual(opener.called, card is self.page.focus)
+
+    def test_other_shortcuts_are_left_alone(self):
+        self.page.focus = self.page.still[1]
+        self.assertFalse(self.page.press(Gdk.KEY_Left, Gdk.ModifierType.ALT_MASK))
+        self.assertFalse(self.page.press(Gdk.KEY_Up, Gdk.ModifierType.CONTROL_MASK))
+        self.assertIs(self.page.focus, self.page.still[1])
 
 
 if __name__ == "__main__":
