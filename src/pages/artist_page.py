@@ -108,11 +108,11 @@ class HTArtistPage(Page):
                 None,
             )
             listed, get_listed = [], None
-            if place is None:
-                place = names.index("similar")
-                title = _("Appears On")
+            found = place is not None
+            if found:
+                listed, get_listed = self.rows[place][1]
             else:
-                title, (listed, get_listed) = self.rows[place]
+                place = names.index("similar")
 
             details = AlbumDetails(utils.session)
             with ThreadPoolExecutor(1) as pool:
@@ -141,7 +141,7 @@ class HTArtistPage(Page):
             singles = row(PERFORMER, True, listed, get_listed)
             # Each with the row to show instead if it's empty
             wanted = [
-                (title, appears, None),
+                (_("Appears On"), appears, None),
                 (_("Appears On (Singles)"), singles, None),
                 (_("Songwriting"), row(SONGWRITER), row(SONGWRITER, True)),
                 (_("Production"), row(PRODUCER), row(PRODUCER, True)),
@@ -157,7 +157,7 @@ class HTArtistPage(Page):
                 if items:
                     more = None if albums.is_whole() else albums
                     rows.append((name, (items, more)))
-            self.rows[place : place + (title in names)] = rows
+            self.rows[place : place + found] = rows
         except Exception:
             # The page shows what TIDAL has without them
             logger.exception(f"Failed to load the credited albums of {self.artist}")

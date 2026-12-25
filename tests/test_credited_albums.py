@@ -175,6 +175,13 @@ class ArtistPageTest(unittest.TestCase):
         rows = self.rows([song(album(10), SONGWRITER)], [("similar", None)], Tidal([10]))
         self.assertEqual(rows, [("Songwriting", [10]), ("similar", None)])
 
+    def test_the_title_of_tidals_own_row_is_translated(self):
+        # TIDAL always names it in English
+        rows = [("Appears On", ([album(20)], None)), ("similar", None)]
+        with patch("high_tide.pages.artist_page._", lambda text: f"{text} (de)"):
+            rows = self.rows(None, rows, Tidal())
+        self.assertEqual(rows, [("Appears On (de)", [20]), ("similar", None)])
+
     def test_tidals_row_starting_with_singles_keeps_its_albums(self):
         every = [album(i) for i in range(20, 41)]
         others = [album(i, type="SINGLE") for i in range(20, 40)]
