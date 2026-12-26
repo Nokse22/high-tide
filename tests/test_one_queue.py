@@ -192,6 +192,14 @@ class OneQueueTest(unittest.TestCase):
         self.player.add_rest_of_list(self.album[2:], self.player.list_request)
         self.assertEqual(self.upcoming(), [2, 3, 4, 5, 10])
 
+    def test_the_rest_of_a_long_list_goes_after_play_next(self):
+        # The last song loaded so far was clicked
+        self.player.play_this(self.album[:2], 1)
+        self.player.add_next(song(10))
+        self.player.add_to_queue(song(11))
+        self.player.add_rest_of_list(self.album[2:], self.player.list_request)
+        self.assertEqual(self.upcoming(), [10, 3, 4, 5, 11])
+
     def test_shuffle_off_while_an_added_song_plays(self):
         self.player = Player(shuffle=True)
         with patch.object(player_object.utils, "player_object", self.player):
