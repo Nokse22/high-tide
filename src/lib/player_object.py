@@ -1129,7 +1129,8 @@ class PlayerObject(GObject.GObject):
 
     def play_clicked(self, tracks: List[Track], index: int, source=None) -> bool:
         """Play a song clicked in a list and the songs after it, or only that song
-        if the user chose so in the settings.
+        if the user chose so in the settings. In the list that is playing already,
+        the songs the user added to the queue stay in it.
 
         Args:
             tracks: The songs of the list
@@ -1139,11 +1140,49 @@ class PlayerObject(GObject.GObject):
         Returns:
             Whether the rest of the list plays too
         """
-        if self.only_clicked:
+        next_up, last = [], []
+        if self._same_list(source if source is not None else tracks, self.play_source):
+            next_up, last = self._added_to_keep()
+        only_clicked = self.only_clicked
+        if only_clicked:
             self.play_alone(tracks[index], source)
-            return False
-        self.play_this(tracks, index, source=source)
-        return True
+        else:
+            self.play_this(tracks, index, source=source)
+        if next_up:
+            for track in next_up:
+                track.__dict__["_ht_next"] = True
+            self._insert_upcoming(next_up, 0)
+        if last:
+            self.append_added(last)
+        elif next_up:
+            self._on_upcoming_changed()
+        return not only_clicked
+
+    @staticmethod
+    def _same_list(a, b) -> bool:
+        """Whether two things played from are the same album, playlist, mix or
+        artist (each page has its own object for it), or the very same list"""
+        return a is b or any(
+            isinstance(a, kind) and isinstance(b, kind) and str(a.id) == str(b.id)
+            for kind in (Album, Playlist, (Mix, MixV2), Artist)
+        )
+
+    def _added_to_keep(self) -> Tuple[List[Track], List[Track]]:
+        """The songs in the queue the user added: the ones that play before the
+        list goes on, and the others, which go after it"""
+        upcoming = list(self.tracks_to_play)
+        added = [t for t in upcoming if self.is_added(t)]
+        if any(
+            not self.is_added(t) and t.id not in self._autoplay_sources
+            for t in upcoming
+        ):
+            first = next(i for i, t in enumerate(upcoming) if not self.is_added(t))
+            next_up = upcoming[:first]
+        else:
+            # The list is over, so their place doesn't tell
+            next_up = [t for t in added if t.__dict__.get("_ht_next")]
+        kept = {id(t) for t in next_up}
+        return next_up, [t for t in added if id(t) not in kept]
 
     def play_alone(self, track: Track, source=None) -> None:
         """Play a song of a list without the rest of the list: repeat all then
@@ -2646,6 +2685,7 @@ class PlayerObject(GObject.GObject):
             source = getattr(track, "album", None)
         queued.__dict__["_ht_source"] = source
         queued.__dict__["_ht_added"] = True
+        queued.__dict__["_ht_next"] = False
         return queued
 
     @staticmethod
@@ -2782,6 +2822,8 @@ class PlayerObject(GObject.GObject):
         start with next_up (a whole album or playlist, #259)"""
         tracks = [self._queued(track, source) for track in tracks]
         if next_up:
+            for track in tracks:
+                track.__dict__["_ht_next"] = True
             self._insert_upcoming(tracks, 0)
             self._on_upcoming_changed()
         else:
@@ -2807,10 +2849,14 @@ class PlayerObject(GObject.GObject):
         self._on_upcoming_changed()
 
     def _after_list(self, order: List[Track]) -> int:
-        """Where the list's own songs end in order: after its last one, before
-        the songs added by hand at the end"""
+        """Where the list's own songs end in order: after its last one (and the
+        ones that play next), before the songs added by hand at the end"""
         end = len(order)
-        while end and self.is_added(order[end - 1]):
+        while (
+            end
+            and self.is_added(order[end - 1])
+            and not order[end - 1].__dict__.get("_ht_next")
+        ):
             end -= 1
         return end
 
