@@ -27,6 +27,7 @@ import threading
 import base64
 from types import SimpleNamespace
 import time
+import unicodedata
 import uuid
 import logging
 from gettext import gettext as _
@@ -2271,8 +2272,28 @@ def get_type(item: Any) -> str:
         return "folder"
 
 
+# Letters of their own rather than accented ones, and curly apostrophes, as they're
+# typed on a keyboard without them
+TYPED_AS = str.maketrans(
+    {"ø": "o", "ł": "l", "đ": "d", "ð": "d", "þ": "th", "æ": "ae", "œ": "oe", "ı": "i"}
+    | dict.fromkeys("’‘ʼ", "'")
+)
+ACCENTS = re.compile("[\u0300-\u036f]")
+
+
+def search_text(text: str | None) -> str:
+    """Text as searches in the app compare it: without capitals and accents, so
+    "the marias" finds "The Marías" (#690)"""
+    text = (text or "").casefold()
+    if text.isascii():
+        return text
+    text = unicodedata.normalize("NFKD", text.translate(TYPED_AS))
+    # Put together again: other alphabets have marks that make another letter
+    return unicodedata.normalize("NFC", ACCENTS.sub("", text))
+
+
 def matches_search(item: Any, query: str) -> bool:
-    """Whether a list search for query (lowercase) finds item: by its name or
+    """Whether a list search for query (from search_text) finds item: by its name or
     title, its artists, a song's album, a playlist's creator or a mix's subtitle"""
     names = [
         getattr(item, "full_name", None),
@@ -2285,7 +2306,7 @@ def matches_search(item: Any, query: str) -> bool:
         related = getattr(item, attribute, None)
         if related is not None:
             names.append(getattr(related, "name", None))
-    return any(query in name.lower() for name in names if isinstance(name, str))
+    return any(query in search_text(name) for name in names if isinstance(name, str))
 
 
 def before_page_opens() -> None:

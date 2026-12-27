@@ -181,7 +181,7 @@ class HTRegionsPage(Adw.NavigationPage):
         row, self.count_labels[code] = self._add_check_row(
             self.list_group, name, code in self.picked, self._on_toggled, code, codes
         )
-        self.rows.append((row, name.casefold(), codes))
+        self.rows.append((row, utils.search_text(name), codes))
 
     def _on_toggled(self, check: Gtk.CheckButton, code: str) -> None:
         if check.get_active():
@@ -200,7 +200,7 @@ class HTRegionsPage(Adw.NavigationPage):
     def _filter(self) -> None:
         query = self.search.get_text().strip()
         for row, name, codes in self.rows:
-            row.set_visible(query.casefold() in name or query.upper() in codes)
+            row.set_visible(utils.search_text(query) in name or query.upper() in codes)
 
 
 def summary(settings: Gio.Settings) -> str:

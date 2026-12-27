@@ -242,7 +242,7 @@ class TrackMenu:
     def _fill_playlists_section(self) -> None:
         self.playlists_section.remove_all()
         for playlist in utils.user_playlists:
-            if self.playlist_query not in (playlist.name or "").lower():
+            if self.playlist_query not in utils.search_text(playlist.name):
                 continue
             item = Gio.MenuItem.new()
             item.set_label(utils.menu_label(playlist.name))
@@ -295,7 +295,7 @@ class TrackMenu:
         return found
 
     def _on_playlist_search_changed(self, entry) -> None:
-        query = entry.get_text().strip().lower()
+        query = utils.search_text(entry.get_text().strip())
         if query != self.playlist_query:
             self.playlist_query = query
             self._fill_playlists_section()
