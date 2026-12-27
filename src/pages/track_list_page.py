@@ -310,7 +310,7 @@ class TrackListPage(Page):
             self.search_entry.set_text("")
 
     def _on_search_changed(self, entry) -> None:
-        query = entry.get_text().strip().lower()
+        query = utils.search_text(entry.get_text().strip())
         if query == self.search_query:
             return
         self.search_query = query

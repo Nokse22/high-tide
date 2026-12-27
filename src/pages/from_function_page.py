@@ -216,7 +216,7 @@ class HTFromFunctionPage(Page):
             self.search_entry.set_text("")
 
     def _on_search_changed(self, entry) -> None:
-        query = entry.get_text().strip().lower()
+        query = utils.search_text(entry.get_text().strip())
         if query == self.search_query:
             return
         if query and not self.search_query and self.all_items is None:
