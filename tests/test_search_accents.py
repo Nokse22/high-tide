@@ -21,7 +21,7 @@ class SearchAccentsTest(unittest.TestCase):
             ("rosalia", "ROSALÍA"),
             ("sigur ros", "Sigur Rós"),
             ("stefan", "\u0218tefan"),
-            ("viet nam", "Vi\u1ec7t Nam"),
+            ("tieng viet", "Ti\u1ebfng Vi\u1ec7t"),
             # The accent as a character of its own
             ("marias", "Mari\u0301as"),
             ("istanbul", "\u0130stanbul"),
