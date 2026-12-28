@@ -349,6 +349,7 @@ class TrackListPage(Page):
                 # listed now
                 self.changed_while_loading = False
                 self._load_all_tracks()
+                self.auto_load.spinner.set_visible(self.loading_all)
                 return False
             self.original_tracks = tracks
             if self.search_query:
@@ -374,6 +375,9 @@ class TrackListPage(Page):
         self.auto_load.set_items(
             [t for t in ordered if utils.matches_search(t, self.search_query)]
         )
+        if self.loading_all:
+            # Searched again once the rest of the list is here
+            self.auto_load.spinner.set_visible(True)
 
     def on_sort_changed(self, dropdown, _pspec):
         selected = dropdown.get_selected()
