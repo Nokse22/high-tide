@@ -542,15 +542,21 @@ def _ask_genres(
     return found, names
 
 
-def song_genres(session: Any, song_id: int) -> list[str]:
-    """The names of a song's genres, as TIDAL tags it: in the user's language if
+def songs_genres(session: Any, song_ids: list[int]) -> dict[int, list[str]]:
+    """The names of the genres of songs, as TIDAL tags them: in the user's language if
     they're among those that can be skipped, else in English."""
 
-    found, names = _ask_genres(session, [song_id])
     known = genre_names()
-    genres = [known.get(g) or names.get(g) for g in found.get(int(song_id), [])]
-    # "Unknown" is one of TIDAL's genres
-    return list(dict.fromkeys(g for g in genres if g and g != "Unknown"))
+    genres = {}
+    for start in range(0, len(song_ids), GENRES_ASKED):
+        found, names = _ask_genres(session, song_ids[start : start + GENRES_ASKED])
+        for song_id, ids in found.items():
+            named = [known.get(g) or names.get(g) for g in ids]
+            # "Unknown" is one of TIDAL's genres
+            genres[song_id] = list(
+                dict.fromkeys(g for g in named if g and g != "Unknown")
+            )
+    return genres
 
 
 def _ask(session: Any, path: str) -> dict[int, str | None]:
