@@ -2584,25 +2584,72 @@ class PlayerObject(GObject.GObject):
         self._autoplay_if_ending()
 
     def play_from_played_songs(self, index: int) -> None:
-        """Go back to a song from the history, as Back several times: it plays now,
-        and the songs played after it and the current one come next again, in
-        order (on song 5, clicking 2 plays 2, 3, 4, 5, 6...). Each keeps what it
-        was played from."""
+        """Go back to a song from the history: it plays now, and what came after it
+        comes next again, in order (on song 5, clicking 2 plays 2, 3, 4, 5, 6...).
+        The history is everything played, so it stays as it is. Each song keeps
+        what it was played from."""
         if not 0 <= index < len(self.played_songs):
             return
         track = self.played_songs[index]
-        again = self.played_songs[index + 1 :]
-        del self.played_songs[index:]
+        heard_since = self.played_songs[index + 1 :]
         current = self._current_track()
         if current:
-            self._remember_source(current)
-            again.append(current)
+            heard_since.append(current)
         track_list = (
             self._shuffled_tracks_to_play if self.shuffle else self._tracks_to_play
         )
-        track_list[0:0] = again
+        rest = self._rest_of_list(track)
+        if rest is None:
+            rest = self._each_once(heard_since + track_list, track)
+        if current is not track:
+            # Clicking the song that's playing only starts it over
+            self._leave_playing_track()
+        track_list[:] = rest
         self.playing = True
         self.play_track(track)
+
+    def _rest_of_list(self, track: Track) -> List[Track] | None:
+        """What comes after a played song in the list that's playing, with the songs
+        skipped since. None if it isn't from that list, or with shuffle on, when
+        the order heard counts."""
+        if self.shuffle:
+            return None
+        order = self._play_order
+        place = next((i for i, t in enumerate(order) if t is track), None)
+        if (
+            place is None
+            and not self.is_added(track)
+            and self._same_list(track.__dict__.get("_ht_source"), self.play_source)
+        ):
+            # After a restart the history has its own copies of the songs
+            place = next(
+                (
+                    i
+                    for i, t in enumerate(order)
+                    if t.id == track.id and not self.is_added(t)
+                ),
+                None,
+            )
+        return None if place is None else order[place + 1 :]
+
+    def _each_once(self, tracks: List[Track], playing: Track) -> List[Track]:
+        """The tracks without the playing one and without repeats: the history can
+        have a song many times. Songs the user added, and those the list itself has
+        more than once, only count as repeats if they're the very same entry."""
+        in_list = [t.id for t in self._play_order if not self.is_added(t)]
+
+        def key(track):
+            if self.is_added(track) or in_list.count(track.id) > 1:
+                return "entry", id(track)
+            return "song", track.id
+
+        seen = {key(playing)}
+        once = []
+        for track in tracks:
+            if key(track) not in seen:
+                seen.add(key(track))
+                once.append(track)
+        return once
 
     def previous_timer_callback(self):
         """Send a notify Event after 2s of the song playing"""
