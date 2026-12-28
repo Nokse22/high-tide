@@ -45,13 +45,13 @@ from .tidal_compat import TidalBackoffError
 logger = logging.getLogger(__name__)
 
 # The questions whose answers are kept (GET only): the collection, albums and
-# playlists with their songs, single songs and their lyrics and credits. Not who
+# playlists with their songs, single songs and their lyrics. Not who
 # is logged in (see keep_login), and nothing about streams.
 KEPT = re.compile(
     r"v1/users/\d+(/(favorites/\w+|playlists|blocks/\w+))?$"
     r"|v2/(my-collection/playlists/folders(/flattened)?|favorites/mixes)$"
     r"|v1/(albums/\d+|playlists/[\w-]+)(/[\w/]+)?$"
-    r"|v1/tracks/\d+(/(lyrics|credits))?$"
+    r"|v1/tracks/\d+(/lyrics)?$"
 )
 # After a request didn't reach TIDAL, kept answers are used without asking
 # first for this long (seconds): every request that fails takes a few seconds
