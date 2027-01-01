@@ -68,14 +68,19 @@ class Player:
         for name in (
             "next_track", "gapless_request", "handed_off_track", "released_at",
             "resume_position", "last_seek_position", "seek_after_sink_reload",
-            "_fade_timer", "stream",
+            "_fade_timer", "stream", "_seek_waiting",
+            "_fading_in",
         ):
             setattr(self, name, None)
+        self._faded = False
         self.jack_stall_check = self.jack_restarted_track = None
         self.jack_restarts = self.jack_restarted_at = 0
         self.resuming_released = self._start_at_place = False
         self.loading_gapless = False
-        for name in ("_cancel_release", "_reset_fade", "_paused", "play_track"):
+        for name in (
+            "_cancel_release", "_reset_fade", "_paused", "play_track",
+            "_cancel_waiting_seek",
+        ):
             setattr(self, name, Mock())
 
     def _setup_audio_sink(self, sink):

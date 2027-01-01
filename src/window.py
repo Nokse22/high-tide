@@ -2290,7 +2290,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     def _seek_to_slider(self) -> bool:
         self._cancel_slider_seek()
-        self.player_object.seek(self.previous_fraction)
+        self.player_object.seek(self.previous_fraction, fade=True)
         return GLib.SOURCE_REMOVE
 
     def _cancel_slider_seek(self) -> None:
@@ -2309,7 +2309,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         # seconds earlier and showed the line above. A little inside the line,
         # as turning it into a fraction and back can round down
         target = (time_ms + 20) * Gst.MSECOND
-        self.player_object.seek(target / duration, accurate=True)
+        self.player_object.seek(target / duration, accurate=True, fade=True)
 
     def on_next_songs_changed(self, *args):
         if self.queue_widget.get_mapped():
