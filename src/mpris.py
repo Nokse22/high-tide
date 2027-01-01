@@ -277,7 +277,7 @@ class MPRIS(Server):
 
         seek_fraction = new_pos_us / duration_us if duration_us > 0 else 0
 
-        self.player.seek(seek_fraction)
+        self.player.seek(seek_fraction, fade=True)
 
     def SetPosition(self, track_id, position):
         """Jump to a point in the song (position in microseconds), as a media
@@ -290,7 +290,7 @@ class MPRIS(Server):
             return
         if duration_us <= 0 or not 0 <= position <= duration_us:
             return
-        self.player.seek(position / duration_us)
+        self.player.seek(position / duration_us, fade=True)
 
     def _length_us(self):
         """The song's length in microseconds: the player's own, or TIDAL's for a

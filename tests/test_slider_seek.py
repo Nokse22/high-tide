@@ -25,7 +25,7 @@ class Player:
     def __init__(self):
         self.jumps = []
 
-    def seek(self, fraction):
+    def seek(self, fraction, fade=False):
         self.jumps.append(fraction)
 
     def query_position(self, default=0):

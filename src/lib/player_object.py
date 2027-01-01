@@ -69,6 +69,13 @@ ALSA_RELEASE_SECONDS = 5
 
 # How long the music takes to fade out when pausing, and back in when playing
 FADE_SECONDS = 0.3
+# The same before a skip or a jump, and at the start of what comes after it: only
+# long enough that the sound isn't cut off, which clicks
+SKIP_FADE_SECONDS = 0.1
+START_FADE_SECONDS = 0.03
+# GStreamer's volume passes the audio on without looking at the fade while it's at
+# exactly 100 %, and only notices a block or two later: a fade out starts just below
+ALMOST_FULL = 0.9999
 
 # How often to start the JACK output again in a row before saying it isn't available
 JACK_TRIES = 8
@@ -265,6 +272,13 @@ class PlayerObject(GObject.GObject):
         self._faded = False
         # End (segment time) of the last audio that went through the fade volume
         self._fade_processed: int | None = None
+        # The next audio to come starts with a short fade in, see _on_fade_input
+        self._fade_in_next = False
+        # Where that fade in started (stream time), until it's through
+        self._fading_in: int | None = None
+        # Where a jump goes once the music before it has faded out (nanoseconds)
+        self._seek_waiting: int | None = None
+        self._seek_wait_timer: int | None = None
         # Configure audio sink
         self._setup_audio_sink(preferred_sink)
 
@@ -538,6 +552,9 @@ class PlayerObject(GObject.GObject):
         fade.get_static_pad("src").add_probe(
             Gst.PadProbeType.BUFFER, self._on_fade_buffer
         )
+        fade.get_static_pad("sink").add_probe(
+            Gst.PadProbeType.BUFFER | Gst.PadProbeType.EVENT_FLUSH, self._on_fade_input
+        )
 
     def _on_fade_buffer(self, pad: Any, info: Any) -> Any:
         buffer = info.get_buffer()
@@ -545,6 +562,48 @@ class PlayerObject(GObject.GObject):
             duration = buffer.duration if buffer.duration != Gst.CLOCK_TIME_NONE else 0
             self._fade_processed = buffer.pts + duration
         return Gst.PadProbeReturn.OK
+
+    def _on_fade_input(self, pad: Any, info: Any) -> Any:
+        """Fade in the first audio after a jump or a skip (from a streaming thread)"""
+        if info.type & Gst.PadProbeType.EVENT_FLUSH:
+            if info.get_event().type == Gst.EventType.FLUSH_STOP:
+                # Not while fading out to pause: that goes on
+                self._fade_in_next = self.fade_on_pause and not (
+                    self._fade_timer is not None and not self.playing
+                )
+            return Gst.PadProbeReturn.OK
+        buffer = info.get_buffer()
+        if not self._fade_in_next or not buffer or buffer.pts == Gst.CLOCK_TIME_NONE:
+            return Gst.PadProbeReturn.OK
+        self._fade_in_next = False
+        event = pad.get_sticky_event(Gst.EventType.SEGMENT, 0)
+        if event is None:
+            return Gst.PadProbeReturn.OK
+        start = event.parse_segment().to_stream_time(Gst.Format.TIME, buffer.pts)
+        if start != Gst.CLOCK_TIME_NONE:
+            self._set_fade(start, 0.0, int(START_FADE_SECONDS * Gst.SECOND), 1.0)
+            self._fading_in = start
+            # (well after it: the first blocks can be very short)
+            GLib.timeout_add(500, self._on_faded_in, start)
+        return Gst.PadProbeReturn.OK
+
+    def _on_faded_in(self, start: int) -> bool:
+        if self._fading_in == start:
+            self._reset_fade()
+        return False
+
+    def _set_fade(self, start: int, current: float, length: int, target: float) -> None:
+        """Go from the current level to target, from start on (stream time)"""
+        self._fading_in = None
+        current = min(current, ALMOST_FULL)
+        control = self._fade_control
+        control.unset_all()
+        control.set(start, current)
+        control.set(start + length, target)
+        # Audio from before start (after a seek back) is kept at the starting level
+        self._fade.set_property("volume", current)
+        self._fade.set_control_bindings_disabled(False)
+        self._faded = True
 
     def _fade_ahead(self) -> int | None:
         """Where (stream time) the audio not yet through the fade volume starts.
@@ -564,17 +623,18 @@ class PlayerObject(GObject.GObject):
         )
         return None if position == Gst.CLOCK_TIME_NONE else position
 
-    def _fade_to(self, target: float, done=None) -> bool:
+    def _fade_to(self, target: float, done=None, seconds: float = FADE_SECONDS) -> int:
         """Fade the music to target (0 or 1) and call done once it's heard.
 
-        False when it can't fade (nothing playing yet): the caller goes on at once.
+        Returns how long that takes (milliseconds). 0 when it can't fade (nothing
+        playing yet): the caller goes on at once.
         """
         start = self._fade_ahead()
         if start is None or self._fade_control is None:
-            return False
-        heard = self.query_position(-1)
-        if heard < 0:
-            return False
+            return 0
+        success, heard = self.playbin.query_position(Gst.Format.TIME)
+        if not success:
+            return 0
         if self._faded:
             # Turned around in the middle of a fade: from where it is now
             current = self._fade.get_value("volume", start)
@@ -584,20 +644,22 @@ class PlayerObject(GObject.GObject):
             # Fading in starts from silence
             current = 1.0 if target < 1.0 else 0.0
         self._cancel_fade()
-        length = int(FADE_SECONDS * abs(target - current) * Gst.SECOND)
-        control = self._fade_control
-        control.unset_all()
-        control.set(start, current)
-        control.set(start + length, target)
-        # Audio from before start (after a seek back) is kept at the starting level
-        self._fade.set_property("volume", current)
-        self._fade.set_control_bindings_disabled(False)
-        self._faded = True
-        wait = max(0, start - heard) + length
-        self._fade_timer = GLib.timeout_add(
-            min(2000, wait // Gst.MSECOND + 20), self._on_fade_done, target, done
-        )
-        return True
+        length = int(seconds * abs(target - current) * Gst.SECOND)
+        self._set_fade(start, current, length, target)
+        wait = min(2000, (max(0, start - heard) + length) // Gst.MSECOND + 20)
+        self._fade_timer = GLib.timeout_add(wait, self._on_fade_done, target, done)
+        return wait
+
+    def _fade_before_skip(self) -> int:
+        """Fade the music out before it's replaced or jumps, if turned on. Returns how
+        long to wait for it (milliseconds), 0 when there's nothing to hear."""
+        if (
+            not self.fade_on_pause
+            or not self.playing
+            or self.pipeline.get_state(0)[1] != Gst.State.PLAYING
+        ):
+            return 0
+        return self._fade_to(0.0, seconds=SKIP_FADE_SECONDS)
 
     def _on_fade_done(self, target: float, done) -> bool:
         self._fade_timer = None
@@ -607,6 +669,12 @@ class PlayerObject(GObject.GObject):
             done()
         return False
 
+    def _cancel_waiting_seek(self) -> None:
+        self._seek_waiting = None
+        if self._seek_wait_timer:
+            GLib.source_remove(self._seek_wait_timer)
+            self._seek_wait_timer = None
+
     def _cancel_fade(self) -> None:
         if self._fade_timer:
             GLib.source_remove(self._fade_timer)
@@ -615,6 +683,7 @@ class PlayerObject(GObject.GObject):
     def _reset_fade(self) -> None:
         """Back to 100 %, letting the audio through untouched."""
         self._cancel_fade()
+        self._fading_in = None
         if self._fade is None or not self._faded:
             return
         self._fade.set_control_bindings_disabled(True)
@@ -662,6 +731,7 @@ class PlayerObject(GObject.GObject):
             # On its way to where it jumped
             position = self.last_seek_position
 
+        self._cancel_waiting_seek()
         self.pipeline.set_state(Gst.State.NULL)
         # The pipeline forgets a song lined up to follow this one
         self.next_track = None
@@ -955,7 +1025,8 @@ class PlayerObject(GObject.GObject):
             if not self._start_lined_up(self.next_track):
                 return
 
-        if self._faded:
+        self._cancel_waiting_seek()
+        if self._faded and self._fading_in is None:
             # A fade set for the last track's audio doesn't fit this one
             if self.playing:
                 self._reset_fade()
@@ -2002,8 +2073,13 @@ class PlayerObject(GObject.GObject):
         # toggling the option
         self.most_recent_rg_tags = f"tags={tags}"
 
-    def _play_track_url(self, track, music_url, gapless=False, request=None):
-        """Set up and play track from URL."""
+    def _play_track_url(
+        self, track, music_url, gapless=False, request=None, faded=False
+    ):
+        """Set up and play track from URL.
+
+        faded: the song before it has faded out already
+        """
         if self._is_outdated(track, request):
             return
         if self.renderer:
@@ -2021,6 +2097,11 @@ class PlayerObject(GObject.GObject):
                 gapless = False
                 if not self._start_lined_up(track):
                     return
+        if not gapless and not faded and (wait := self._fade_before_skip()):
+            GLib.timeout_add(
+                wait, self._play_track_url, track, music_url, False, request, True
+            )
+            return
         if not gapless and track is self.reloading_track:
             # What was already downloaded keeps playing while the track loads again,
             # so continue from where it is now, not from where the reload started
@@ -2042,7 +2123,14 @@ class PlayerObject(GObject.GObject):
             self.reached_eos = False
             self.reloading_track = None
             self.use_about_to_finish = False
+            self._cancel_waiting_seek()
             self.pipeline.set_state(Gst.State.NULL)
+            if self._fade_timer is not None and not self.playing:
+                # Skipped while it faded out to pause: it's paused now
+                if self.discord_rpc_enabled:
+                    discord_rpc.set_activity()
+            self._reset_fade()
+            self._fade_in_next = self.fade_on_pause
             self.playbin.set_property("volume", self.playbin.get_property("volume"))
         self.playbin.set_property("uri", music_url)
 
@@ -2529,7 +2617,7 @@ class PlayerObject(GObject.GObject):
         # if not in the first 2 seconds of the track restart song (a song still
         # loading hasn't started: the position is the old song's)
         if not self._loading_another() and self.query_position() > 2 * Gst.SECOND:
-            self.seek(0)
+            self.seek(0, fade=True)
             self.can_go_prev = self._can_go_back()
             # only notify when can't go to previous
             if not self.can_go_prev:
@@ -2577,7 +2665,7 @@ class PlayerObject(GObject.GObject):
         anywhere else. After a list ends, that's the song that just finished."""
         if not self.playing_track:
             return
-        self.seek(0)
+        self.seek(0, fade=True)
         if not self.playing:
             self.play()
         # The list ended on this song: with autoplay on, carry on from it
@@ -3177,24 +3265,27 @@ class PlayerObject(GObject.GObject):
             return int(self.remote_position * Gst.SECOND)
         if self.released_at:
             return self.released_at[0]
+        if self._seek_waiting is not None:
+            return self._seek_waiting
         success, position = self.playbin.query_position(Gst.Format.TIME)
         if not success and self.seek_after_sink_reload and not self.playing:
             # Not started yet: where play will start it
             return int(self.seek_after_sink_reload * self.duration)
         return position if success else default
 
-    def seek(self, seek_fraction, accurate=False) -> bool:
+    def seek(self, seek_fraction, accurate=False, fade=False) -> bool:
         """Seek to a position in the current track.
 
         Args:
             seek_fraction (float): Position as a fraction of total duration (0.0 to 1.0)
             accurate (bool): Seek to the exact position instead of the nearest
                 keyframe, which can be seconds earlier in a stream
+            fade: fade the music out first (when the user jumps), if turned on
 
         Returns:
             bool: False if the pipeline refused the seek
         """
-
+        self._cancel_waiting_seek()
         old_position = self.query_position(default=0)
         duration = self.query_duration()
         position = int(seek_fraction * duration)
@@ -3229,6 +3320,12 @@ class PlayerObject(GObject.GObject):
             position = int(seek_fraction * self.duration)
             self.emit("seeked", old_position / Gst.SECOND, position / Gst.SECOND)
             return True
+        if fade and (wait := self._fade_before_skip()):
+            self._seek_waiting = position
+            self._seek_wait_timer = GLib.timeout_add(
+                wait, self._seek_after_fade, seek_fraction, accurate
+            )
+            return True
         if self._next_given():
             # The pipeline already has the next song (it's given about 3 s before
             # this one ends), and a seek makes it go on to that song at once: Back
@@ -3255,6 +3352,11 @@ class PlayerObject(GObject.GObject):
             discord_rpc.set_activity(self.playing_track, position // 1_000_000_000)
         return done
 
+    def _seek_after_fade(self, seek_fraction: float, accurate: bool) -> bool:
+        self._seek_wait_timer = None
+        self.seek(seek_fraction, accurate)
+        return False
+
     def set_renderer(self, renderer: "dlna.Renderer | cast.CastDevice | None") -> None:
         """Play on a DLNA or Google Cast device, or on this computer with None.
 
@@ -3263,6 +3365,7 @@ class PlayerObject(GObject.GObject):
         if renderer == self.renderer:
             return
         position = self.query_position() / Gst.SECOND if self.playing_track else 0
+        self._cancel_waiting_seek()
         old = self.renderer
         self._remote_token += 1
         self._remote_resume_at = 0.0
