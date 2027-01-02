@@ -59,6 +59,7 @@ class SkipFadeTest(unittest.TestCase):
         glib = patch.object(player_object, "GLib").start()
         self.addCleanup(patch.stopall)
         glib.timeout_add.side_effect = self._wait
+        glib.get_monotonic_time.return_value = 0
         self.glib = glib
 
     def _wait(self, _ms, function, *args):
@@ -98,6 +99,83 @@ class SkipFadeTest(unittest.TestCase):
         self.heard()
         p.set_track.assert_called_once()
         p.play.assert_not_called()
+
+    def _fading(self):
+        """A player whose fades are real, but for the volume itself"""
+        p = Player()
+        for name in (
+            "_fade_to", "_on_fade_done", "_cancel_fade", "_pause_after_fade",
+            "_on_faded_in", "pause", "play",
+        ):
+            setattr(p, name, getattr(PlayerObject, name).__get__(p))
+        p._fade_ahead = lambda: 50 * SECOND + SECOND // 5
+        p._fade_control, p._faded, p.sink_type = Mock(), False, None
+        p._fade_done, p._fade_skipping, p.update_timer = None, False, None
+        for name in ("_set_fade", "_paused", "_start", "_update_slider_callback"):
+            setattr(p, name, Mock())
+        p._stream_expires_soon = lambda: False
+        return p
+
+    def test_paused_during_a_skip_at_the_end_of_its_fade(self):
+        p, song = self._fading(), SimpleNamespace(id=2)
+        p._play_track_url(song, "file:///2", request=1)
+        p.pause(fade=True)
+        # No second fade, which the skip would cut off
+        p._set_fade.assert_called_once()
+        self.assertEqual(len(self.waiting), 2)
+        self.heard()
+        p.pipeline.set_state.assert_called_once_with(Gst.State.PAUSED)
+        self.heard()
+        p.set_track.assert_called_once_with(song)
+        p._start.assert_not_called()
+
+    def test_paused_during_a_jump_before_it_jumps(self):
+        p = self._fading()
+        p.seek(0.5, fade=True)
+        p.pause(fade=True)
+        self.heard()
+        p.pipeline.set_state.assert_called_once_with(Gst.State.PAUSED)
+        p.playbin.seek_simple.assert_not_called()
+        self.heard()
+        p.playbin.seek_simple.assert_called_once()
+
+    def test_a_skip_or_jump_waits_for_the_pause(self):
+        for skip in (True, False):
+            p = self._fading()
+            p.pause(fade=True)
+            if skip:
+                p._play_track_url(SimpleNamespace(id=2), "file:///2", request=1)
+            else:
+                p.seek(0.5, fade=True)
+            p._set_fade.assert_called_once()
+            p.pipeline.set_state.assert_not_called()
+            self.heard()
+            p.pipeline.set_state.assert_called_once_with(Gst.State.PAUSED)
+            p.set_track.assert_not_called()
+            p.playbin.seek_simple.assert_not_called()
+            self.heard()
+            (p.set_track if skip else p.playbin.seek_simple).assert_called_once()
+            p._start.assert_not_called()
+
+    def test_played_again_during_a_skip_its_fade_goes_on(self):
+        p = self._fading()
+        p._play_track_url(SimpleNamespace(id=2), "file:///2", request=1)
+        p.pause(fade=True)
+        p.play(fade=True)
+        p._set_fade.assert_called_once()
+        p._reset_fade.assert_not_called()
+        self.heard()
+        p.pipeline.set_state.assert_not_called()
+
+    def test_the_fade_in_after_a_jump_is_kept_while_paused(self):
+        p = self._fading()
+        p._fading_in = 7
+        p.playing = False
+        self.assertFalse(p._on_faded_in(7))
+        p._reset_fade.assert_not_called()
+        p.playing = True
+        p._on_faded_in(7)
+        p._reset_fade.assert_called_once()
 
     def test_at_once_when_turned_off_or_nothing_is_heard(self):
         off, paused = Player(), Player(Gst.State.PAUSED)

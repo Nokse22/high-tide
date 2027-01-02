@@ -268,6 +268,12 @@ class PlayerObject(GObject.GObject):
         self._fade: Any = None
         self._fade_control: Any = None
         self._fade_timer: int | None = None
+        # What to do once the running fade is heard
+        self._fade_done: Any = None
+        # When that is (GLib's monotonic time, microseconds)
+        self._fade_ends = 0
+        # The running fade makes way for another song or a jump, which follows it
+        self._fade_skipping = False
         # True while the fade volume isn't at 100 %
         self._faded = False
         # End (segment time) of the last audio that went through the fade volume
@@ -627,7 +633,8 @@ class PlayerObject(GObject.GObject):
         return Gst.PadProbeReturn.OK
 
     def _on_faded_in(self, start: int) -> bool:
-        if self._fading_in == start:
+        # (paused before it was heard: play() goes on from it)
+        if self._fading_in == start and self.playing:
             self._reset_fade()
         return False
 
@@ -686,22 +693,32 @@ class PlayerObject(GObject.GObject):
         length = int(seconds * abs(target - current) * Gst.SECOND)
         self._set_fade(start, current, length, target)
         wait = min(2000, (max(0, start - heard) + length) // Gst.MSECOND + 20)
-        self._fade_timer = GLib.timeout_add(wait, self._on_fade_done, target, done)
+        self._fade_done = done
+        self._fade_ends = GLib.get_monotonic_time() + wait * 1000
+        self._fade_timer = GLib.timeout_add(wait, self._on_fade_done, target)
         return wait
 
     def _fade_before_skip(self) -> int:
         """Fade the music out before it's replaced or jumps, if turned on. Returns how
         long to wait for it (milliseconds), 0 when there's nothing to hear."""
+        if self._fade_timer is not None and not self.playing:
+            # Fading out to pause already: right after that
+            self._fade_skipping = True
+            return max(0, self._fade_ends - GLib.get_monotonic_time()) // 1000 + 1
         if (
             not self.fade_on_pause
             or not self.playing
             or self.pipeline.get_state(0)[1] != Gst.State.PLAYING
         ):
             return 0
-        return self._fade_to(0.0, seconds=SKIP_FADE_SECONDS)
+        wait = self._fade_to(0.0, seconds=SKIP_FADE_SECONDS)
+        self._fade_skipping = bool(wait)
+        return wait
 
-    def _on_fade_done(self, target: float, done) -> bool:
+    def _on_fade_done(self, target: float) -> bool:
         self._fade_timer = None
+        self._fade_skipping = False
+        done, self._fade_done = self._fade_done, None
         if target >= 1.0:
             self._reset_fade()
         if done:
@@ -718,6 +735,8 @@ class PlayerObject(GObject.GObject):
         if self._fade_timer:
             GLib.source_remove(self._fade_timer)
             self._fade_timer = None
+        self._fade_done = None
+        self._fade_skipping = False
 
     def _reset_fade(self) -> None:
         """Back to 100 %, letting the audio through untouched."""
@@ -1418,7 +1437,8 @@ class PlayerObject(GObject.GObject):
                 and not self.released_at
                 and (not was_playing or self._fade_timer is not None)
             )
-            if not (fading_in and self._fade_to(1.0)):
+            # (fading out for a skip or jump: that comes first, and fades in itself)
+            if not self._fade_skipping and not (fading_in and self._fade_to(1.0)):
                 self._reset_fade()
             if self._stream_expires_soon():
                 # Resuming after a long pause: get new stream urls (or play the track
@@ -1463,6 +1483,11 @@ class PlayerObject(GObject.GObject):
         self._cancel_release()
         if self.renderer:
             self._remote_command(self.renderer.pause)
+        elif fade and self._fade_skipping:
+            # Fading out for a skip or jump already, which doesn't wait for another
+            # fade: paused at the end of this one, right before it
+            self._fade_done = self._pause_after_fade
+            return
         elif (
             fade
             and self.fade_on_pause
