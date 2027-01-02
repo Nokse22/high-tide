@@ -533,6 +533,45 @@ class PlayerObject(GObject.GObject):
             )
             self._set_up_fade(None)
 
+    def converted_to(self) -> int | None:
+        """The rate the sound output runs at, when it isn't the playing song's own (the
+        song is converted to it then). None when it's the same or can't be told.
+
+        Waits for the sound server's answer: not for the main thread.
+        """
+        # As the quality label says it: playbin can convert it before our own output
+        song = getattr(self.stream, "sample_rate", None)
+        if not song or self.renderer or not self.playing:
+            return None
+        output = self._output_runs_at()
+        return output if output and output != song else None
+
+    def _output_runs_at(self) -> int | None:
+        if sink := self._find_output("pulsesink"):
+            # Shared with other apps: one that was there first can keep it at its rate
+            return utils.get_sink_rate(sink.get_property("current-device"))
+        # With these it runs at what it's given (ALSA's default can be shared too)
+        if self.sink_type == AudioSink.JACK:
+            sink = self._find_output("jackaudiosink")
+        elif self.sink_type == AudioSink.ALSA and self.alsa_device != "default":
+            sink = self._find_output("alsasink")
+        return self._pad_rate(sink) if sink else None
+
+    def _find_output(self, kind: str) -> Any:
+        """The output of this kind in use, also when Automatic has picked it"""
+        audio_bin = self.playbin.get_property("audio-sink")
+        found, sink = audio_bin.iterate_all_by_element_factory_name(kind).next()
+        return sink if found == Gst.IteratorResult.OK else None
+
+    @staticmethod
+    def _pad_rate(element: Any) -> int | None:
+        """The sample rate of the audio going into this element"""
+        caps = element.get_static_pad("sink").get_current_caps()
+        if caps is None:
+            return None
+        found, rate = caps.get_structure(0).get_int("rate")
+        return rate if found else None
+
     def _set_up_fade(self, fade: Any) -> None:
         """Use this volume element of the output for fading."""
         self._cancel_fade()

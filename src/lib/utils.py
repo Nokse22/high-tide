@@ -279,6 +279,31 @@ def fix_theme_icons(root: Gtk.Widget, remember: bool = True) -> None:
             child = child.get_next_sibling()
 
 
+def get_sink_rate(name: str | None) -> int | None:
+    """The sample rate this PulseAudio (or PipeWire) output is running at, None if
+    it isn't playing or can't be told"""
+    if not name:
+        return None
+    try:
+        result = subprocess.run(
+            ["pactl", "list", "short", "sinks"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "LC_ALL": "C"},
+            timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in result.stdout.splitlines():
+        # Example String: 56 alsa_output.usb-stereo PipeWire s32le 2ch 44100Hz RUNNING
+        fields = line.split("\t")
+        if len(fields) >= 5 and fields[1] == name and fields[4] == "RUNNING":
+            match = re.search(r"(\d+)Hz", fields[3])
+            return int(match.group(1)) if match else None
+    return None
+
+
 def get_alsa_devices() -> List[dict]:
     """Get ALSA devices"""
     try:
