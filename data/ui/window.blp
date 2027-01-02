@@ -58,11 +58,14 @@ template $HighTideWindow: Adw.ApplicationWindow {
   height-request: 290;
   title: "High Tide";
 
+  // The player, the page and the queue don't fit side by side: the queue takes the
+  // page's place
   Adw.Breakpoint {
-    condition ("max-width: 1100sp")
+    condition ("max-width: 980sp")
 
     setters {
       queue_split_view.collapsed: true;
+      queue_split_view.max-sidebar-width: 10000;
     }
   }
 
@@ -71,6 +74,7 @@ template $HighTideWindow: Adw.ApplicationWindow {
 
     setters {
       queue_split_view.collapsed: true;
+      queue_split_view.max-sidebar-width: 10000;
       multilayout_view.layout-name: "mobile";
       player_headerbar.show-start-title-buttons: false;
       player_headerbar.show-end-title-buttons: false;
@@ -82,21 +86,24 @@ template $HighTideWindow: Adw.ApplicationWindow {
       Adw.Layout {
         name: "desktop";
 
-        // The queue is a panel on the right, so the player stays in view
-        content: Adw.OverlaySplitView queue_split_view {
-          sidebar-position: end;
-          show-sidebar: false;
-          // Opened and closed only by its button, not by the window getting wider or
-          // narrower
-          pin-sidebar: true;
-          max-sidebar-width: 420;
-          min-sidebar-width: 300;
-          sidebar-width-fraction: 0.28;
+        content: Adw.OverlaySplitView player_split_view {
+          max-sidebar-width: 500;
+          min-sidebar-width: 320;
 
-          content: Adw.OverlaySplitView {
-            max-sidebar-width: 500;
-            min-sidebar-width: 320;
-            sidebar-width-fraction: 0.35;
+          sidebar: Adw.LayoutSlot {
+            id: "player-lyrics-queue";
+          };
+
+          // The queue is a panel on the right, so the player stays in view
+          content: Adw.OverlaySplitView queue_split_view {
+            sidebar-position: end;
+            show-sidebar: false;
+            // Opened and closed only by its button, not by the window getting wider or
+            // narrower
+            pin-sidebar: true;
+            max-sidebar-width: 420;
+            min-sidebar-width: 300;
+            sidebar-width-fraction: 0.375;
 
             content: Adw.ToolbarView {
               content: Adw.LayoutSlot {
@@ -109,22 +116,18 @@ template $HighTideWindow: Adw.ApplicationWindow {
               }
             };
 
-            sidebar: Adw.LayoutSlot {
-              id: "player-lyrics-queue";
-            };
-          };
+            sidebar: Adw.ToolbarView {
+              [top]
+              Adw.HeaderBar {
+                title-widget: Adw.WindowTitle {
+                  title: _("Queue");
+                };
+              }
 
-          sidebar: Adw.ToolbarView {
-            [top]
-            Adw.HeaderBar {
-              title-widget: Adw.WindowTitle {
-                title: _("Queue");
+              // The queue widget is moved here from the Queue tab, see _place_queue()
+              content: Box queue_panel_box {
+                orientation: vertical;
               };
-            }
-
-            // The queue widget is moved here from the Queue tab, see _place_queue()
-            content: Box queue_panel_box {
-              orientation: vertical;
             };
           };
         };

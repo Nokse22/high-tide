@@ -117,6 +117,7 @@ class HighTideWindow(Adw.ApplicationWindow):
     playing_track_widget = Gtk.Template.Child()
     sidebar_stack = Gtk.Template.Child()
     multilayout_view = Gtk.Template.Child()
+    player_split_view = Gtk.Template.Child()
     queue_split_view = Gtk.Template.Child()
     bottom_sheet = Gtk.Template.Child()
     queue_panel_box = Gtk.Template.Child()
@@ -412,8 +413,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         for label in self.title_labels:
             label.connect("activate-link", utils.open_uri)
         show_full_names(*self.title_labels, self.miniplayer_artist_label)
-        # On a phone the open player covers the page: it closes to show it
-        utils.before_page_opens = lambda: self.bottom_sheet.set_open(False)
+        utils.before_page_opens = self._before_page_opens
 
         self.session = utils.create_tidal_session()
         # A key TIDAL renews is saved (_keep_renewed_login)
@@ -506,6 +506,10 @@ class HighTideWindow(Adw.ApplicationWindow):
         )
         self.multilayout_view.connect("notify::layout-name", self._place_queue)
         self._place_queue()
+        self._player_animation = None
+        self.queue_split_view.connect("notify::show-sidebar", self._size_player, True)
+        self.queue_split_view.connect("notify::collapsed", self._size_player)
+        self._size_player()
 
         try:
             self.secret_store = SecretStore(self.session)
@@ -1650,10 +1654,12 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     @Gtk.Template.Callback("on_home_button_clicked")
     def on_home_button_clicked_func(self, widget):
+        self._uncover_page()
         self.navigation_view.pop_to_tag("home")
 
     @Gtk.Template.Callback("on_explore_button_clicked")
     def on_explore_button_clicked_func(self, widget):
+        self._uncover_page()
         # Saved here: a new page gets its tag only once it's loaded
         self.settings.set_string("last-tab", "explore")
         if self.navigation_view.find_page("explore"):
@@ -1665,6 +1671,7 @@ class HighTideWindow(Adw.ApplicationWindow):
 
     @Gtk.Template.Callback("on_collection_button_clicked")
     def on_collection_button_clicked_func(self, widget):
+        self._uncover_page()
         self.settings.set_string("last-tab", "collection")
         utils.refresh_favourites()
         if self.navigation_view.find_page("collection"):
@@ -1805,7 +1812,9 @@ class HighTideWindow(Adw.ApplicationWindow):
 
         def go_back(*_args):
             # The page stack has Alt+Left too, but only while the focus is in it
-            return self.is_logged_in and self.navigation_view.pop()
+            if not self.is_logged_in:
+                return False
+            return self._uncover_page() or self.navigation_view.pop()
 
         shortcuts.add_shortcut(
             Gtk.Shortcut.new(
@@ -2406,6 +2415,49 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.queue_button.set_visible(desktop)
         if desktop and self.sidebar_stack.get_visible_child_name() == "queue":
             self.sidebar_stack.set_visible_child_name("player")
+
+    def _before_page_opens(self) -> None:
+        """On a phone the open player covers the page: it closes to show it"""
+        self.bottom_sheet.set_open(False)
+        self._uncover_page()
+
+    def _uncover_page(self) -> bool:
+        """Close the queue if it's in the page's place, in a window too narrow for
+        both. Tells whether it was"""
+        queue = self.queue_split_view
+        covered = (
+            self.multilayout_view.get_layout_name() == "desktop"
+            and queue.get_collapsed()
+            and queue.get_show_sidebar()
+        )
+        if covered:
+            queue.set_show_sidebar(False)
+        return covered
+
+    def _size_player(self, _view=None, _param=None, animate=False) -> None:
+        """The player gets narrower while the queue is beside the page, so the page
+        keeps more of the window"""
+        queue = self.queue_split_view
+        beside = queue.get_show_sidebar() and not queue.get_collapsed()
+        share = 0.25 if beside else 0.35
+        if self._player_animation:
+            self._player_animation.pause()
+            self._player_animation = None
+        if not animate:
+            self.player_split_view.set_sidebar_width_fraction(share)
+            return
+        # As fast as the queue slides in
+        self._player_animation = Adw.SpringAnimation.new(
+            self.player_split_view,
+            self.player_split_view.get_sidebar_width_fraction(),
+            share,
+            Adw.SpringParams.new(1, 0.5, 500),
+            Adw.PropertyAnimationTarget.new(
+                self.player_split_view, "sidebar-width-fraction"
+            ),
+        )
+        self._player_animation.set_epsilon(0.001)
+        self._player_animation.play()
 
     @Gtk.Template.Callback("on_sidebar_page_changed")
     def on_sidebar_page_changed(self, *args):
