@@ -30,6 +30,7 @@ from tidalapi.media import Track
 
 from ..disconnectable_iface import IDisconnectable
 from ..lib import ai, utils
+from .link_label_widget import show_full_names
 from .track_menu import TrackMenu
 
 
@@ -59,6 +60,8 @@ class HTTopHitWidget(Gtk.Box, IDisconnectable):
                 self.artist_label.connect("activate-link", utils.open_uri),
             )
         )
+
+        show_full_names(self.primary_label)
 
         self.item = _item
         self.ai_label.set_visible(ai.is_ai(_item))

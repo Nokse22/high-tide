@@ -44,6 +44,7 @@ from .lib.downloads import DownloadManager
 from .lib.music_folder import MusicFolder
 from .lib.play_reporter import PlayReporter
 from .lib.player_object import AudioSink, SavedSong
+from .widgets.link_label_widget import show_full_names
 from .widgets.track_menu import TrackMenu
 from .login import LoginDialog
 from .mpris import MPRIS
@@ -410,6 +411,7 @@ class HighTideWindow(Adw.ApplicationWindow):
         )
         for label in self.title_labels:
             label.connect("activate-link", utils.open_uri)
+        show_full_names(*self.title_labels, self.miniplayer_artist_label)
         # On a phone the open player covers the page: it closes to show it
         utils.before_page_opens = lambda: self.bottom_sheet.set_open(False)
 

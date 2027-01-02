@@ -20,10 +20,46 @@
 import html
 from typing import List
 
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 
 from tidalapi.album import Album
 from tidalapi.artist import Artist
+
+
+# The timer of the next _ask_again, and whether it's asking right now
+_ask_timer = 0
+_asking_again = False
+
+
+def show_full_names(*labels: Gtk.Label) -> None:
+    """Show the whole name in a tooltip for these labels, only while it's cut off"""
+    for label in labels:
+        label.set_has_tooltip(True)
+        label.connect("query-tooltip", _on_query_tooltip)
+
+
+def _on_query_tooltip(label, _x, _y, _keyboard, tooltip) -> bool:
+    global _ask_timer
+    if not label.get_layout().is_ellipsized():
+        return False
+    tooltip.set_text(label.get_text())
+    if not _asking_again:
+        if _ask_timer:
+            GLib.source_remove(_ask_timer)
+        _ask_timer = GLib.timeout_add(120, _ask_again, label)
+    return True
+
+
+def _ask_again(label) -> bool:
+    """Once the pointer rests: half a second after another tooltip closed, GTK also
+    drops the one about to show, until the pointer moves again. Does nothing if it
+    shows already"""
+    global _ask_timer, _asking_again
+    _ask_timer = 0
+    _asking_again = True
+    label.trigger_tooltip_query()
+    _asking_again = False
+    return GLib.SOURCE_REMOVE
 
 
 class HTLinkLabelWidget(Gtk.Label):
@@ -36,6 +72,7 @@ class HTLinkLabelWidget(Gtk.Label):
 
         self.xalign = 0.0
         self.add_css_class("artist-link")
+        show_full_names(self)
 
     def set_artists(self, artists: List[Artist]) -> None:
         """Set the artists for HTLinkLabelWidget

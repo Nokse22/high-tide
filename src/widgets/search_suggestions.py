@@ -37,6 +37,7 @@ from tidalapi.media import Track
 from tidalapi.playlist import Playlist
 
 from ..lib import utils
+from .link_label_widget import show_full_names
 
 logger = logging.getLogger(__name__)
 
@@ -283,6 +284,7 @@ class SearchSuggestions:
                 css_classes=["caption", "dim-label"],
             )
         )
+        show_full_names(*labels)
         box = Gtk.Box(spacing=12, margin_top=3, margin_bottom=3)
         box.append(image)
         box.append(labels)

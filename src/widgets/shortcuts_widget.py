@@ -30,6 +30,7 @@ from tidalapi.playlist import Playlist
 
 from ..disconnectable_iface import IDisconnectable
 from ..lib import utils
+from .link_label_widget import show_full_names
 
 
 @Gtk.Template(
@@ -58,6 +59,7 @@ class HTShorcutWidget(Gtk.FlowBoxChild, IDisconnectable):
                 self.click_gesture.connect("released", self._on_click),
             )
         )
+        show_full_names(self.title_label, self.subtitle_label)
 
         if self.item is utils.MY_TRACKS:
             # TIDAL's button to the liked songs (a link, see _install_my_tracks_link)

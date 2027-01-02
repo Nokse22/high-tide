@@ -35,6 +35,7 @@ from ..lib import utils
 from ..lib.credited_albums import (FIRST_SONGS, PERFORMER, PRODUCER,
                                     SONGWRITER, AlbumDetails,
                                     CreditedAlbums, ask_first_details)
+from ..widgets.link_label_widget import show_full_names
 from .page import Page
 
 logger = logging.getLogger(__name__)
@@ -276,6 +277,7 @@ class HTArtistPage(Page):
         self.fit_header(builder)
 
         builder.get_object("_name_label").set_label(self.artist.name)
+        show_full_names(builder.get_object("_name_label"))
 
         play_btn = builder.get_object("_play_button")
         self.signals.append(

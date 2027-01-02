@@ -25,6 +25,7 @@ from gi.repository import Gdk, GObject, Gtk
 
 from ..disconnectable_iface import IDisconnectable
 from ..lib import ai, utils
+from .link_label_widget import show_full_names
 from .track_menu import TrackMenu
 
 import logging
@@ -55,6 +56,7 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
     # history, queue and next songs, where only the Now Playing row is the one
     marks_playing = True
     track_title_label = Gtk.Template.Child()
+    track_title_label_2 = Gtk.Template.Child()
     track_duration_label = Gtk.Template.Child()
     _grid = Gtk.Template.Child()
     explicit_label = Gtk.Template.Child()
@@ -115,6 +117,7 @@ class HTGenericTrackWidget(Gtk.ListBoxRow, IDisconnectable):
             else self.track.name
         )
         self.artist_label.set_artists(self.track.artists)
+        show_full_names(self.track_title_label, self.track_title_label_2)
 
         self.explicit_label.set_visible(self.track.explicit)
         self.ai_label.set_visible(ai.is_ai(self.track))
