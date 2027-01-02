@@ -26,6 +26,7 @@ from gi.repository import Gio, GLib, Gtk, Pango
 from tidalapi.playlist import Playlist
 
 from ..lib import utils
+from ..widgets.link_label_widget import show_full_names
 from .page import Page
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,10 @@ class TrackListPage(Page):
         self.set_title(title)
         builder.get_object("_title_label").set_label(title)
         builder.get_object("_first_subtitle_label").set_label(subtitle)
+        show_full_names(
+            builder.get_object("_title_label"),
+            builder.get_object("_first_subtitle_label"),
+        )
         item = getattr(self, "item", None)
         num_tracks = getattr(item, "num_tracks", None) or len(tracks)
         total_duration = getattr(item, "duration", None) or sum(
