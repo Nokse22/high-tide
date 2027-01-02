@@ -99,6 +99,19 @@
   </screenshots>
 
   <releases>
+    <release version="1.22.0" date="2027-01-02">
+      <description translate="no">
+        <p>Songs you added to the queue stay there when you click another song in the same album or playlist</p>
+        <p>Going back to a song in Played Songs no longer makes other songs disappear</p>
+        <p>The queue makes room in narrower windows instead of covering part of the page</p>
+        <p>Searches in your playlists, albums and Collection find names with accents when you type without them</p>
+        <p>A loading indicator shows while a big playlist is being searched</p>
+        <p>Album Info shows the credits of the whole album, like musicians, engineers and artwork. Show credits on a song opens it at that song</p>
+        <p>Rest the pointer on a song, artist or album name that's cut off to see all of it</p>
+        <p>With the fade turned on, skipping songs and jumping in them no longer clicks</p>
+        <p>The quality label's tooltip says when your sound output runs at another rate than the song</p>
+      </description>
+    </release>
     <release version="1.21.0" date="2026-12-25">
       <description translate="no">
         <p>You can choose the folder your downloads and played songs are kept in, for example on a bigger disk. The songs you have move there with it. It's in Preferences, under Downloads</p>
