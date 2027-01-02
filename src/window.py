@@ -355,6 +355,9 @@ class HighTideWindow(Adw.ApplicationWindow):
         self.player_object.connect(
             "stream-info-changed", lambda *_: self.set_quality_label()
         )
+        pointer = Gtk.EventControllerMotion()
+        pointer.connect("enter", self._on_quality_label_entered)
+        self.quality_label.add_controller(pointer)
         self.player_object.connect("song-added-to-queue", self.on_song_added_to_queue)
         self.player_object.connect("next-songs-changed", self.on_next_songs_changed)
         self.player_object.connect("history-changed", self.on_history_changed)
@@ -1423,6 +1426,30 @@ class HighTideWindow(Adw.ApplicationWindow):
         """While playing on a device, the quality label's tooltip says what the
         device gets the song in, and why when it isn't what TIDAL sent"""
         self.quality_label.set_tooltip_text(self._device_quality_text())
+
+    def _on_quality_label_entered(self, *_args) -> None:
+        """On this computer the tooltip says when the song is converted. Asked each
+        time, as another app can change it at any moment"""
+        player = self.player_object
+        if player.renderer:
+            return
+        self.quality_label.set_tooltip_text(None)
+        track = player.playing_track
+
+        def ask():
+            GLib.idle_add(self._show_converted_to, track, player.converted_to())
+
+        threading.Thread(target=ask, daemon=True).start()
+
+    def _show_converted_to(self, track, rate: int | None) -> bool:
+        player = self.player_object
+        if rate and not player.renderer and player.playing_track is track:
+            self.quality_label.set_tooltip_text(
+                _(
+                    "Your sound output is running at {}, so the song is converted to it"
+                ).format(f"{rate / 1000:g} kHz")
+            )
+        return GLib.SOURCE_REMOVE
 
     def _device_quality_text(self) -> str | None:
         player = self.player_object
