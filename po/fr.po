@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 22:23+0000\n"
+"POT-Creation-Date: 2027-01-02 08:45+0000\n"
 "PO-Revision-Date: 2025-06-04 10:06+0200\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -20,25 +20,25 @@ msgstr ""
 
 #: data/ui/detailed_track_listing.blp:46
 #: data/ui/pages_ui/tracks_list_template.blp:316 src/widgets/card_widget.py:47
-#: src/widgets/card_widget.py:48 src/widgets/top_hit_widget.py:159
-#: src/lib/utils.py:718
+#: src/widgets/card_widget.py:48 src/widgets/top_hit_widget.py:162
+#: src/lib/utils.py:744
 msgid "Album"
 msgstr "Album"
 
 #: data/ui/detailed_track_listing.blp:62 data/ui/detailed_track_listing.blp:93
 #: data/ui/pages_ui/tracks_list_template.blp:314
-#: data/ui/widgets/generic_track_widget.blp:98 src/lib/utils.py:716
+#: data/ui/widgets/generic_track_widget.blp:98 src/lib/utils.py:742
 msgid "Title"
 msgstr "Titre"
 
 #: data/ui/detailed_track_listing.blp:137
-#: data/ui/detailed_track_listing.blp:162 data/ui/window.blp:824
+#: data/ui/detailed_track_listing.blp:162 data/ui/window.blp:827
 #: src/widgets/track_menu.py:171
 msgid "Go to track radio"
 msgstr "Aller à la radio du morceau"
 
 #: data/ui/detailed_track_listing.blp:142
-#: data/ui/detailed_track_listing.blp:167 src/lib/utils.py:1389
+#: data/ui/detailed_track_listing.blp:167 src/lib/utils.py:1415
 #: src/widgets/track_menu.py:176
 msgid "Play next"
 msgstr "Suivant"
@@ -49,7 +49,7 @@ msgstr "Suivant"
 msgid "Add to my collection"
 msgstr "Ajouter à ma collection"
 
-#: data/ui/detailed_track_listing.blp:172 src/lib/utils.py:1390
+#: data/ui/detailed_track_listing.blp:172 src/lib/utils.py:1416
 #: src/widgets/track_menu.py:177
 msgid "Add to queue"
 msgstr "Ajouter à la file d'attente"
@@ -119,7 +119,7 @@ msgstr "Nom de la Playlist"
 msgid "Playlist Description"
 msgstr "Description de la Playlist"
 
-#: data/ui/new_playlist.blp:49 src/lib/utils.py:916
+#: data/ui/new_playlist.blp:49 src/lib/utils.py:942
 msgid "Create"
 msgstr "Créer"
 
@@ -182,8 +182,8 @@ msgstr "Normaliser le volume"
 
 # machine-translated
 #: data/ui/preferences.blp:47
-msgid "Fade on pause and play"
-msgstr "Fondu à la pause et à la lecture"
+msgid "Fade on pause, play and skip"
+msgstr "Fondu à la pause, à la lecture et au changement de morceau"
 
 # machine-translated
 #: data/ui/preferences.blp:48
@@ -501,7 +501,7 @@ msgid "Artists"
 msgstr "Artistes"
 
 #: data/ui/preferences.blp:300 src/pages/collection_page.py:138
-#: src/pages/credits_page.py:217 src/pages/search_page.py:72
+#: src/pages/credits_page.py:385 src/pages/search_page.py:72
 msgid "Tracks"
 msgstr "Morceaux"
 
@@ -525,7 +525,7 @@ msgstr ""
 "Ils apparaissent toujours dans la recherche, sur leur propre page et dans "
 "votre collection."
 
-#: data/ui/preferences.blp:317 src/pages/artist_page.py:361
+#: data/ui/preferences.blp:317 src/pages/artist_page.py:363
 #: src/pages/collection_page.py:129 src/pages/search_page.py:70
 msgid "Albums"
 msgstr "Albums"
@@ -565,17 +565,17 @@ msgstr ""
 msgid "Copy Command"
 msgstr "Copier la commande"
 
-#: data/ui/window.blp:121 data/ui/window.blp:1002 data/ui/window.blp:1017
+#: data/ui/window.blp:123 data/ui/window.blp:1005 data/ui/window.blp:1020
 #: data/ui/widgets/queue_widget.blp:89
 msgid "Queue"
 msgstr "File d'attente"
 
-#: data/ui/window.blp:181 data/ui/window.blp:466 data/ui/window.blp:630
+#: data/ui/window.blp:184 data/ui/window.blp:469 data/ui/window.blp:633
 msgid "No Song"
 msgstr "Pas de musique"
 
 # machine-translated
-#: data/ui/window.blp:213 data/ui/window.blp:661
+#: data/ui/window.blp:216 data/ui/window.blp:664
 #: data/ui/widgets/card_widget.blp:106
 #: data/ui/widgets/generic_track_widget.blp:138
 #: data/ui/widgets/generic_track_widget.blp:194
@@ -583,66 +583,66 @@ msgstr "Pas de musique"
 msgid "AI-generated"
 msgstr "Généré par IA"
 
-#: data/ui/window.blp:237 data/ui/window.blp:477 data/ui/window.blp:934
+#: data/ui/window.blp:240 data/ui/window.blp:480 data/ui/window.blp:937
 msgid "Play/Pause"
 msgstr "Play/Pause"
 
-#: data/ui/window.blp:248 data/ui/window.blp:489 data/ui/window.blp:947
+#: data/ui/window.blp:251 data/ui/window.blp:492 data/ui/window.blp:950
 msgid "Skip Forward"
 msgstr "Avancer"
 
-#: data/ui/window.blp:294 src/pages/page.py:77 src/pages/page.py:233
+#: data/ui/window.blp:297 src/pages/page.py:77 src/pages/page.py:233
 msgid "Loading..."
 msgstr "Chargement…"
 
 # machine-translated
-#: data/ui/window.blp:310
+#: data/ui/window.blp:313
 msgid "Home (Alt+1)"
 msgstr "Accueil (Alt+1)"
 
-#: data/ui/window.blp:321
+#: data/ui/window.blp:324
 msgid "Home"
 msgstr "Accueil"
 
 # machine-translated
-#: data/ui/window.blp:335
+#: data/ui/window.blp:338
 msgid "Explore (Alt+2)"
 msgstr "Explorer (Alt+2)"
 
-#: data/ui/window.blp:347 src/pages/explore_page.py:55
+#: data/ui/window.blp:350 src/pages/explore_page.py:55
 msgid "Explore"
 msgstr "Explorer"
 
 # machine-translated
-#: data/ui/window.blp:361
+#: data/ui/window.blp:364
 msgid "Collection (Alt+3)"
 msgstr "Collection (Alt+3)"
 
-#: data/ui/window.blp:373 src/pages/collection_page.py:61
+#: data/ui/window.blp:376 src/pages/collection_page.py:61
 msgid "Collection"
 msgstr "Collection"
 
-#: data/ui/window.blp:666
+#: data/ui/window.blp:669
 msgid "Nobody"
 msgstr "Personne"
 
 # machine-translated
-#: data/ui/window.blp:721 data/ui/window.blp:737 src/window.py:2259
+#: data/ui/window.blp:724 data/ui/window.blp:740 src/window.py:2297
 msgid "Play On"
 msgstr "Lire sur"
 
 # machine-translated
-#: data/ui/window.blp:763
+#: data/ui/window.blp:766
 msgid "Looking for devices…"
 msgstr "Recherche d'appareils…"
 
 # machine-translated
-#: data/ui/window.blp:780
+#: data/ui/window.blp:783
 msgid "No devices found"
 msgstr "Aucun appareil trouvé"
 
 # machine-translated
-#: data/ui/window.blp:789
+#: data/ui/window.blp:792
 msgid ""
 "Speakers and TVs need to be on the same network as this computer. A firewall "
 "can also hide them."
@@ -651,45 +651,45 @@ msgstr ""
 "ordinateur. Un pare-feu peut aussi les masquer."
 
 # machine-translated
-#: data/ui/window.blp:801 src/lib/player_object.py:3562
+#: data/ui/window.blp:804 src/lib/player_object.py:3797
 msgid "Help"
 msgstr "Aide"
 
 # machine-translated
-#: data/ui/window.blp:812 data/ui/pages_ui/artist_page_template.blp:324
-#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1847
+#: data/ui/window.blp:815 data/ui/pages_ui/artist_page_template.blp:324
+#: data/ui/pages_ui/tracks_list_template.blp:464 src/lib/utils.py:1873
 msgid "Add to My Collection"
 msgstr "Ajouter à ma collection"
 
 # machine-translated
-#: data/ui/window.blp:837
+#: data/ui/window.blp:840
 msgid "Block"
 msgstr "Bloquer"
 
-#: data/ui/window.blp:849 data/ui/widgets/generic_track_widget.blp:215
+#: data/ui/window.blp:852 data/ui/widgets/generic_track_widget.blp:215
 #: data/ui/widgets/top_hit_widget.blp:103 src/widgets/card_widget.py:200
 #: src/pages/generic_page.py:286
 msgid "More"
 msgstr "Plus"
 
-#: data/ui/window.blp:909
+#: data/ui/window.blp:912
 msgid "Toggle Shuffle"
 msgstr "Mode Aléatoire"
 
-#: data/ui/window.blp:922
+#: data/ui/window.blp:925
 msgid "Skip Backward"
 msgstr "Reculer"
 
 # machine-translated
-#: data/ui/window.blp:960 src/window.py:1530
+#: data/ui/window.blp:963 src/window.py:1563
 msgid "Repeat Off"
 msgstr "Répétition désactivée"
 
-#: data/ui/window.blp:977
+#: data/ui/window.blp:980
 msgid "Player"
 msgstr "Lecteur"
 
-#: data/ui/window.blp:987 data/ui/widgets/lyrics_widget.blp:22
+#: data/ui/window.blp:990 data/ui/widgets/lyrics_widget.blp:22
 msgid "Lyrics"
 msgstr "Paroles"
 
@@ -769,10 +769,10 @@ msgstr "_Quitter"
 msgid "Sort by"
 msgstr "Trier par"
 
-#: data/ui/pages_ui/tracks_list_template.blp:315 src/pages/artist_page.py:343
-#: src/widgets/card_widget.py:435 src/widgets/top_hit_widget.py:220
-#: src/lib/utils.py:711 src/lib/utils.py:717
-#: src/widgets/search_suggestions.py:249 src/widgets/shortcuts_widget.py:85
+#: data/ui/pages_ui/tracks_list_template.blp:315 src/pages/artist_page.py:345
+#: src/widgets/card_widget.py:435 src/widgets/top_hit_widget.py:223
+#: src/lib/utils.py:737 src/lib/utils.py:743
+#: src/widgets/search_suggestions.py:250 src/widgets/shortcuts_widget.py:87
 msgid "Artist"
 msgstr "Artiste"
 
@@ -793,20 +793,20 @@ msgid "Search in This List"
 msgstr "Rechercher dans cette liste"
 
 # machine-translated
-#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:140
+#: data/ui/pages_ui/tracks_list_template.blp:424 src/pages/credits_page.py:278
 msgid "Album Info"
 msgstr "Infos de l'album"
 
 # machine-translated
 #: data/ui/pages_ui/tracks_list_template.blp:439
 #: src/pages/collection_page.py:183 src/widgets/card_widget.py:350
-#: src/widgets/card_widget.py:354 src/pages/track_list_page.py:275
+#: src/widgets/card_widget.py:354 src/pages/track_list_page.py:280
 msgid "Playlist Options"
 msgstr "Options de la playlist"
 
 # machine-translated
 #: data/ui/pages_ui/tracks_list_template.blp:503
-#: src/pages/collection_page.py:147 src/window.py:2763
+#: src/pages/collection_page.py:147 src/window.py:2844
 msgid "Filter by title, artist or album"
 msgstr "Filtrer par titre, artiste ou album"
 
@@ -828,7 +828,7 @@ msgstr "Suivant"
 
 # machine-translated
 #: data/ui/widgets/generic_track_widget.blp:121
-#: src/pages/track_list_page.py:241
+#: src/pages/track_list_page.py:246
 msgid "Downloaded"
 msgstr "Téléchargé"
 
@@ -1065,9 +1065,8 @@ msgstr ""
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:156
-msgid "Fade the music out when pausing and back in when playing"
-msgstr ""
-"Baisser progressivement la musique à la pause et la remonter à la lecture"
+msgid "Fade the music out when pausing or skipping and back in when playing"
+msgstr "Baisser progressivement la musique à la pause ou au changement de morceau et la remonter à la lecture"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:168
@@ -1087,17 +1086,23 @@ msgstr ""
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:179
 msgid "The folder the saved songs are kept in, empty for High Tide's own"
-msgstr "Le dossier où sont conservés les morceaux enregistrés, vide pour celui de High Tide"
+msgstr ""
+"Le dossier où sont conservés les morceaux enregistrés, vide pour celui de "
+"High Tide"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:183
 msgid "Where that folder really is, as the Flatpak gets it under another path"
-msgstr "L'emplacement réel de ce dossier, car le Flatpak le reçoit sous un autre chemin"
+msgstr ""
+"L'emplacement réel de ce dossier, car le Flatpak le reçoit sous un autre "
+"chemin"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:187
 msgid "The folder the saved songs are being moved to, empty when they aren't"
-msgstr "Le dossier vers lequel les morceaux enregistrés sont en cours de déplacement, vide sinon"
+msgstr ""
+"Le dossier vers lequel les morceaux enregistrés sont en cours de "
+"déplacement, vide sinon"
 
 # machine-translated
 #: data/io.github.nokse22.high-tide.gschema.xml:191
@@ -1394,54 +1399,54 @@ msgid "Available in Lossless"
 msgstr "Disponible sans perte"
 
 # machine-translated
-#: src/pages/artist_page.py:113
+#: src/pages/artist_page.py:145
 msgid "Appears On"
 msgstr "Apparaît sur"
 
 # machine-translated
-#: src/pages/artist_page.py:145
+#: src/pages/artist_page.py:146
 msgid "Appears On (Singles)"
 msgstr "Apparaît sur (Singles)"
 
 # machine-translated
-#: src/pages/artist_page.py:146
+#: src/pages/artist_page.py:147
 msgid "Songwriting"
 msgstr "Écriture"
 
 # machine-translated
-#: src/pages/artist_page.py:147
+#: src/pages/artist_page.py:148
 msgid "Production"
 msgstr "Production"
 
-#: src/pages/artist_page.py:346
+#: src/pages/artist_page.py:348
 msgid "Top Tracks"
 msgstr "Morceaux en vedette"
 
 # machine-translated
-#: src/pages/artist_page.py:355 src/pages/credits_page.py:128
-#: src/pages/credits_page.py:165
+#. For a song with nothing of its own, all of it is the album's
+#: src/pages/artist_page.py:357 src/pages/credits_page.py:316
 msgid "Credits"
 msgstr "Crédits"
 
-#: src/pages/artist_page.py:365
+#: src/pages/artist_page.py:367
 msgid "EP & Singles"
 msgstr "EPs et Singles"
 
-#: src/pages/artist_page.py:371
+#: src/pages/artist_page.py:373
 msgid "Similar Artists"
 msgstr "Artistes Similaires"
 
-#: src/pages/artist_page.py:401
+#: src/pages/artist_page.py:403
 msgid "Bio"
 msgstr "Biographie"
 
 # machine-translated
-#: src/pages/artist_page.py:422
+#: src/pages/artist_page.py:424
 msgid "Unblock Artist"
 msgstr "Débloquer l'artiste"
 
 # machine-translated
-#: src/pages/artist_page.py:425
+#: src/pages/artist_page.py:427
 msgid "Block Artist"
 msgstr "Bloquer l'artiste"
 
@@ -1456,7 +1461,7 @@ msgstr "Mes Mixes et Radios"
 
 # machine-translated
 #: src/pages/collection_page.py:113 src/pages/collection_page.py:126
-#: src/pages/collection_page.py:157 src/window.py:2722
+#: src/pages/collection_page.py:157 src/window.py:2803
 msgid "Filter by name"
 msgstr "Filtrer par nom"
 
@@ -1470,7 +1475,7 @@ msgid "Filter by title or artist"
 msgstr "Filtrer par titre ou artiste"
 
 # machine-translated
-#: src/pages/collection_page.py:177 src/lib/utils.py:1143
+#: src/pages/collection_page.py:177 src/lib/utils.py:1169
 #: src/widgets/track_menu.py:185
 msgid "New playlist…"
 msgstr "Nouvelle playlist…"
@@ -1491,43 +1496,33 @@ msgid "My Tracks Options"
 msgstr "Options de Mes morceaux"
 
 # machine-translated
-#: src/pages/credits_page.py:137
-msgid "No credits available"
-msgstr "Aucun crédit disponible"
-
-# machine-translated
-#: src/pages/credits_page.py:150
+#: src/pages/credits_page.py:296
 msgid "Review"
 msgstr "Critique"
 
 # machine-translated
-#: src/pages/credits_page.py:154
+#: src/pages/credits_page.py:300
 #, python-brace-format
 msgid "Review by {}"
 msgstr "Critique par {}"
 
 # machine-translated
-#: src/pages/credits_page.py:197
-msgid "Album released"
-msgstr "Sortie de l'album"
+#: src/pages/credits_page.py:312
+msgid "No credits available"
+msgstr "Aucun crédit disponible"
 
 # machine-translated
-#: src/pages/credits_page.py:201
-msgid "Genre"
-msgstr "Genre"
+#: src/pages/credits_page.py:319
+msgid "Whole Album"
+msgstr "Tout l'album"
 
 # machine-translated
-#: src/pages/credits_page.py:201 src/widgets/regions_page.py:73
-msgid "Genres"
-msgstr "Genres"
-
-# machine-translated
-#: src/pages/credits_page.py:213
+#: src/pages/credits_page.py:381
 msgid "Released"
 msgstr "Sortie"
 
 # machine-translated
-#: src/pages/credits_page.py:218 src/pages/track_list_page.py:164
+#: src/pages/credits_page.py:386 src/pages/track_list_page.py:169
 #, python-brace-format
 msgid "{} track ({})"
 msgid_plural "{} tracks ({})"
@@ -1535,9 +1530,19 @@ msgstr[0] "{} piste ({})"
 msgstr[1] "{} pistes ({})"
 
 # machine-translated
-#: src/pages/credits_page.py:222
+#: src/pages/credits_page.py:391
 msgid "Copyright"
 msgstr "Copyright"
+
+# machine-translated
+#: src/pages/credits_page.py:398
+msgid "Genre"
+msgstr "Genre"
+
+# machine-translated
+#: src/pages/credits_page.py:398 src/widgets/regions_page.py:73
+msgid "Genres"
+msgstr "Genres"
 
 # machine-translated
 #: src/pages/mix_page.py:80
@@ -1596,7 +1601,7 @@ msgid "Track by {}"
 msgstr "Morceau par {}"
 
 # machine-translated
-#: src/widgets/card_widget.py:245 src/pages/track_list_page.py:274
+#: src/widgets/card_widget.py:245 src/pages/track_list_page.py:279
 msgid "Mix Options"
 msgstr "Options du mix"
 
@@ -1606,7 +1611,7 @@ msgid "Hide from this artist"
 msgstr "Masquer pour cet artiste"
 
 # machine-translated
-#: src/widgets/card_widget.py:296 src/pages/track_list_page.py:273
+#: src/widgets/card_widget.py:296 src/pages/track_list_page.py:278
 msgid "Album Options"
 msgstr "Options de l'album"
 
@@ -1621,8 +1626,8 @@ msgstr "« {} » masqué pour {}"
 msgid "Undo"
 msgstr "Annuler"
 
-#: src/widgets/card_widget.py:342 src/widgets/top_hit_widget.py:193
-#: src/widgets/shortcuts_widget.py:92
+#: src/widgets/card_widget.py:342 src/widgets/top_hit_widget.py:196
+#: src/widgets/shortcuts_widget.py:94
 #, python-brace-format
 msgid "By {}"
 msgstr "Par {}"
@@ -1636,7 +1641,7 @@ msgstr[0] "{} playlist"
 msgstr[1] "{} playlists"
 
 # machine-translated
-#: src/widgets/card_widget.py:377 src/window.py:2733
+#: src/widgets/card_widget.py:377 src/window.py:2814
 msgid "Folder Options"
 msgstr "Options du dossier"
 
@@ -1655,12 +1660,12 @@ msgid "Copy share url"
 msgstr "Copier l'URL de partage"
 
 # machine-translated
-#: src/widgets/card_widget.py:482 src/lib/utils.py:1591
+#: src/widgets/card_widget.py:482 src/lib/utils.py:1617
 msgid "Unblock artist"
 msgstr "Débloquer l'artiste"
 
 # machine-translated
-#: src/widgets/card_widget.py:484 src/lib/utils.py:1591 src/lib/utils.py:1608
+#: src/widgets/card_widget.py:484 src/lib/utils.py:1617 src/lib/utils.py:1634
 msgid "Block artist"
 msgstr "Bloquer l'artiste"
 
@@ -1670,25 +1675,25 @@ msgid "Artist Options"
 msgstr "Options de l'artiste"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:232
+#: src/widgets/generic_track_widget.py:235
 msgid "Add to Queue"
 msgstr "Ajouter à la file d'attente"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:283
+#: src/widgets/generic_track_widget.py:286
 msgid "Remove"
 msgstr "Retirer"
 
 # machine-translated
-#: src/widgets/generic_track_widget.py:298
+#: src/widgets/generic_track_widget.py:301
 msgid "Drag to move"
 msgstr "Glisser pour déplacer"
 
-#: src/widgets/top_hit_widget.py:97
+#: src/widgets/top_hit_widget.py:100
 msgid "Track"
 msgstr "Morceau"
 
-#: src/widgets/top_hit_widget.py:129
+#: src/widgets/top_hit_widget.py:132
 msgid "Mix"
 msgstr "Mix"
 
@@ -1758,7 +1763,8 @@ msgstr "Déplacement de vos morceaux…"
 #: src/main.py:510
 #, python-brace-format
 msgid "{} can't be reached. Connect its disk, or choose the folder again"
-msgstr "{} est injoignable. Connectez son disque ou choisissez à nouveau le dossier"
+msgstr ""
+"{} est injoignable. Connectez son disque ou choisissez à nouveau le dossier"
 
 # machine-translated
 #: src/main.py:513
@@ -1766,8 +1772,8 @@ msgid "High Tide's own folder"
 msgstr "Dossier de High Tide"
 
 # machine-translated
-#: src/main.py:517 src/lib/utils.py:1075 src/lib/utils.py:1117
-#: src/lib/utils.py:2167
+#: src/main.py:517 src/lib/utils.py:1101 src/lib/utils.py:1143
+#: src/lib/utils.py:2193
 msgid "Cancel"
 msgstr "Annuler"
 
@@ -1859,319 +1865,325 @@ msgstr "Modifier la playlist"
 msgid "Save"
 msgstr "Enregistrer"
 
-#: src/window.py:515
+#: src/window.py:524
 msgid "Playing Music"
 msgstr "Joue de la Musique"
 
 # machine-translated
-#: src/window.py:1462
+#: src/window.py:1455
+#, python-brace-format
+msgid "Your sound output is running at {}, so the song is converted to it"
+msgstr "Votre sortie audio fonctionne à {}, le morceau est donc converti à cette fréquence"
+
+# machine-translated
+#: src/window.py:1495
 #, python-brace-format
 msgid "{} and {}"
 msgstr "{} et {}"
 
 # machine-translated
-#: src/window.py:1466
+#: src/window.py:1499
 #, python-brace-format
 msgid "{} plays neither FLAC nor WAV, so it gets {}"
 msgstr "{} ne lit ni le FLAC ni le WAV, donc il reçoit {}"
 
 # machine-translated
-#: src/window.py:1470
+#: src/window.py:1503
 #, python-brace-format
 msgid "{} doesn't play FLAC and lists only {} for WAV, so it gets {}"
 msgstr ""
 "{} ne lit pas le FLAC et n'indique que {} pour le WAV, donc il reçoit {}"
 
 # machine-translated
-#: src/window.py:1472
+#: src/window.py:1505
 #, python-brace-format
 msgid "{} doesn't play FLAC, so it gets {}"
 msgstr "{} ne lit pas le FLAC, donc il reçoit {}"
 
 # machine-translated
-#: src/window.py:1474
+#: src/window.py:1507
 #, python-brace-format
 msgid "Cast devices play up to 96 kHz, so {} gets {}"
 msgstr "Les appareils Cast lisent jusqu'à 96 kHz, donc {} reçoit {}"
 
 # machine-translated
-#: src/window.py:1478
+#: src/window.py:1511
 #, python-brace-format
 msgid "{} lists only {} for FLAC, so it gets {}"
 msgstr "{} n'indique que {} pour le FLAC, donc il reçoit {}"
 
 # machine-translated
-#: src/window.py:1486
+#: src/window.py:1519
 #, python-brace-format
 msgid "{} gets the same {}"
 msgstr "{} reçoit le même {}"
 
 # machine-translated
-#: src/window.py:1487
+#: src/window.py:1520
 #, python-brace-format
 msgid "{} gets it as {}"
 msgstr "{} le reçoit en {}"
 
 # machine-translated
-#: src/window.py:1507
+#: src/window.py:1540
 msgid "Playback of music is in progress"
 msgstr "Lecture de musique en cours"
 
 # machine-translated
-#: src/window.py:1524
+#: src/window.py:1557
 msgid "Repeat One"
 msgstr "Répéter un morceau"
 
 # machine-translated
-#: src/window.py:1528
+#: src/window.py:1561
 msgid "Repeat All"
 msgstr "Tout répéter"
 
 # machine-translated
-#: src/window.py:1563 src/window.py:1575
+#: src/window.py:1596 src/window.py:1608
 #, python-brace-format
 msgid "Playing from: {}"
 msgstr "Lecture depuis : {}"
 
 # machine-translated
-#: src/window.py:2224
+#: src/window.py:2262
 msgid "This Computer"
 msgstr "Cet ordinateur"
 
 # machine-translated
-#: src/window.py:2256
+#: src/window.py:2294
 #, python-brace-format
 msgid "Playing on {}"
 msgstr "Lecture sur {}"
 
 # machine-translated
-#: src/window.py:2520
+#: src/window.py:2601
 msgid "Customize Home"
 msgstr "Personnaliser l'accueil"
 
 # machine-translated
-#: src/window.py:2525 src/window.py:2756 src/lib/utils.py:71
+#: src/window.py:2606 src/window.py:2837 src/lib/utils.py:72
 msgid "My Tracks"
 msgstr "Mes morceaux"
 
 # machine-translated
-#: src/window.py:2526
+#: src/window.py:2607
 msgid "Always show a button to your liked songs at the top"
 msgstr "Toujours afficher en haut un bouton vers vos morceaux favoris"
 
 # machine-translated
-#: src/window.py:2539
+#: src/window.py:2620
 msgid "Turn off the rows you don't want on Home"
 msgstr "Désactivez les rangées que vous ne voulez pas sur l'accueil"
 
 # machine-translated
-#: src/window.py:2573
+#: src/window.py:2654
 msgid "Genre picks based on what you listen to"
 msgstr "Sélections par genre selon ce que vous écoutez"
 
 # machine-translated
-#: src/window.py:2578
+#: src/window.py:2659
 msgid "Not on Home today"
 msgstr "Absent de l'accueil aujourd'hui"
 
 # machine-translated
-#: src/window.py:2654
+#: src/window.py:2735
 msgid "AI-generated tracks are now hidden"
 msgstr "Les morceaux générés par IA sont maintenant masqués"
 
 # machine-translated
-#: src/window.py:2712 src/window.py:2739
+#: src/window.py:2793 src/window.py:2820
 msgid "Folder"
 msgstr "Dossier"
 
 # machine-translated
-#: src/lib/utils.py:164
+#: src/lib/utils.py:165
 msgid "Follow System Style"
 msgstr "Suivre le style du système"
 
 # machine-translated
-#: src/lib/utils.py:165
+#: src/lib/utils.py:166
 msgid "Light Style"
 msgstr "Style clair"
 
 # machine-translated
-#: src/lib/utils.py:166
+#: src/lib/utils.py:167
 msgid "Dark Style"
 msgstr "Style sombre"
 
 # machine-translated
-#: src/lib/utils.py:295 src/lib/utils.py:306 src/lib/utils.py:352
+#: src/lib/utils.py:321 src/lib/utils.py:332 src/lib/utils.py:378
 msgid "Default"
 msgstr "Par défaut"
 
 # machine-translated
-#: src/lib/utils.py:704
+#: src/lib/utils.py:730
 msgid "Created date"
 msgstr "Date de création"
 
 # machine-translated
-#: src/lib/utils.py:705
+#: src/lib/utils.py:731
 msgid "Updated date"
 msgstr "Date de mise à jour"
 
 # machine-translated
-#: src/lib/utils.py:706 src/lib/utils.py:710 src/lib/utils.py:723
-#: src/lib/utils.py:727
+#: src/lib/utils.py:732 src/lib/utils.py:736 src/lib/utils.py:749
+#: src/lib/utils.py:753
 msgid "Alphabetical"
 msgstr "Alphabétique"
 
 # machine-translated
-#: src/lib/utils.py:709 src/lib/utils.py:715 src/lib/utils.py:722
-#: src/lib/utils.py:726
+#: src/lib/utils.py:735 src/lib/utils.py:741 src/lib/utils.py:748
+#: src/lib/utils.py:752
 msgid "Date added"
 msgstr "Date d'ajout"
 
 # machine-translated
-#: src/lib/utils.py:712
+#: src/lib/utils.py:738
 msgid "Release date"
 msgstr "Date de sortie"
 
 # machine-translated
-#: src/lib/utils.py:719
+#: src/lib/utils.py:745
 msgid "Length"
 msgstr "Durée"
 
 # machine-translated
-#: src/lib/utils.py:728
+#: src/lib/utils.py:754
 msgid "Mix type"
 msgstr "Type de mix"
 
 # machine-translated
-#: src/lib/utils.py:904
+#: src/lib/utils.py:930
 msgid "Reverse order"
 msgstr "Ordre inverse"
 
 # machine-translated
-#: src/lib/utils.py:915
+#: src/lib/utils.py:941
 msgid "New Folder"
 msgstr "Nouveau dossier"
 
 # machine-translated
-#: src/lib/utils.py:930
+#: src/lib/utils.py:956
 msgid "Failed to create the folder"
 msgstr "Échec de la création du dossier"
 
 # machine-translated
-#: src/lib/utils.py:932 src/lib/utils.py:2080
+#: src/lib/utils.py:958 src/lib/utils.py:2106
 #, python-brace-format
 msgid "Created {}"
 msgstr "{} créé"
 
 # machine-translated
-#: src/lib/utils.py:1000
+#: src/lib/utils.py:1026
 #, python-brace-format
 msgid "Failed to move {}"
 msgstr "Échec du déplacement de {}"
 
 # machine-translated
-#: src/lib/utils.py:1004
+#: src/lib/utils.py:1030
 #, python-brace-format
 msgid "Moved {} out of its folder"
 msgstr "{} sorti de son dossier"
 
 # machine-translated
-#: src/lib/utils.py:1006
+#: src/lib/utils.py:1032
 #, python-brace-format
 msgid "Moved {} to {}"
 msgstr "{} déplacé dans {}"
 
 # machine-translated
-#: src/lib/utils.py:1018
+#: src/lib/utils.py:1044
 msgid "Failed to rename the folder"
 msgstr "Échec du renommage du dossier"
 
 # machine-translated
-#: src/lib/utils.py:1021
+#: src/lib/utils.py:1047
 #, python-brace-format
 msgid "Renamed to {}"
 msgstr "Renommé en {}"
 
 # machine-translated
-#: src/lib/utils.py:1045
+#: src/lib/utils.py:1071
 msgid "Failed to delete the folder"
 msgstr "Échec de la suppression du dossier"
 
 # machine-translated
-#: src/lib/utils.py:1049 src/lib/utils.py:2210
+#: src/lib/utils.py:1075 src/lib/utils.py:2236
 #, python-brace-format
 msgid "Deleted {}"
 msgstr "{} supprimé"
 
 # machine-translated
-#: src/lib/utils.py:1069
+#: src/lib/utils.py:1095
 msgid "Name"
 msgstr "Nom"
 
 # machine-translated
-#: src/lib/utils.py:1104
+#: src/lib/utils.py:1130
 msgid "Rename Folder"
 msgstr "Renommer le dossier"
 
 # machine-translated
-#: src/lib/utils.py:1105
+#: src/lib/utils.py:1131
 msgid "Rename"
 msgstr "Renommer"
 
 # machine-translated
-#: src/lib/utils.py:1114 src/lib/utils.py:2164
+#: src/lib/utils.py:1140 src/lib/utils.py:2190
 #, python-brace-format
 msgid "Delete {}?"
 msgstr "Supprimer {} ?"
 
 # machine-translated
-#: src/lib/utils.py:1115
+#: src/lib/utils.py:1141
 msgid "The playlists in it move to the top level."
 msgstr "Les playlists qu'il contient seront déplacées au niveau supérieur."
 
 # machine-translated
-#: src/lib/utils.py:1118 src/lib/utils.py:2168
+#: src/lib/utils.py:1144 src/lib/utils.py:2194
 msgid "Delete"
 msgstr "Supprimer"
 
 # machine-translated
-#: src/lib/utils.py:1141
+#: src/lib/utils.py:1167
 msgid "Rename folder…"
 msgstr "Renommer le dossier…"
 
 # machine-translated
-#: src/lib/utils.py:1142
+#: src/lib/utils.py:1168
 msgid "Delete folder…"
 msgstr "Supprimer le dossier…"
 
 # machine-translated
-#: src/lib/utils.py:1375
+#: src/lib/utils.py:1401
 msgid "Added to queue"
 msgstr "Ajouté à la file d'attente"
 
 # machine-translated
-#: src/lib/utils.py:1398
+#: src/lib/utils.py:1424
 msgid "Download"
 msgstr "Télécharger"
 
 # machine-translated
-#: src/lib/utils.py:1423
+#: src/lib/utils.py:1449
 #, python-brace-format
 msgid "Downloading {}"
 msgstr "Téléchargement de {}"
 
 # machine-translated
-#: src/lib/utils.py:1426
+#: src/lib/utils.py:1452
 #, python-brace-format
 msgid "Removed the download of {}"
 msgstr "Téléchargement de {} supprimé"
 
 # machine-translated
-#: src/lib/utils.py:1451
+#: src/lib/utils.py:1477
 msgid "Couldn't add the songs to the queue"
 msgstr "Impossible d'ajouter les morceaux à la file d'attente"
 
 # machine-translated
-#: src/lib/utils.py:1456
+#: src/lib/utils.py:1482
 #, python-brace-format
 msgid "{} song plays next"
 msgid_plural "{} songs play next"
@@ -2179,7 +2191,7 @@ msgstr[0] "{} morceau sera lu ensuite"
 msgstr[1] "{} morceaux seront lus ensuite"
 
 # machine-translated
-#: src/lib/utils.py:1458
+#: src/lib/utils.py:1484
 #, python-brace-format
 msgid "{} song added to the queue"
 msgid_plural "{} songs added to the queue"
@@ -2187,51 +2199,51 @@ msgstr[0] "{} morceau ajouté à la file d'attente"
 msgstr[1] "{} morceaux ajoutés à la file d'attente"
 
 # machine-translated
-#: src/lib/utils.py:1526
+#: src/lib/utils.py:1552
 msgid "Failed to block"
 msgstr "Échec du blocage"
 
 # machine-translated
-#: src/lib/utils.py:1547
+#: src/lib/utils.py:1573
 msgid "Failed to unblock"
 msgstr "Échec du déblocage"
 
 # machine-translated
-#: src/lib/utils.py:1559
+#: src/lib/utils.py:1585
 #, python-brace-format
 msgid "Blocked {}"
 msgstr "{} bloqué"
 
 # machine-translated
-#: src/lib/utils.py:1562
+#: src/lib/utils.py:1588
 #, python-brace-format
 msgid "Unblocked {}"
 msgstr "{} débloqué"
 
 # machine-translated
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1608
 msgid "Unblock track"
 msgstr "Débloquer le morceau"
 
 # machine-translated
-#: src/lib/utils.py:1582
+#: src/lib/utils.py:1608
 msgid "Block track"
 msgstr "Bloquer le morceau"
 
 # machine-translated
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1628
 #, python-brace-format
 msgid "Unblock {}"
 msgstr "Débloquer {}"
 
 # machine-translated
-#: src/lib/utils.py:1602
+#: src/lib/utils.py:1628
 #, python-brace-format
 msgid "Block {}"
 msgstr "Bloquer {}"
 
 # machine-translated
-#: src/lib/utils.py:1743
+#: src/lib/utils.py:1769
 msgid ""
 "TIDAL sent this song in lower quality than chosen. To get full quality "
 "again, log out and log back in with the browser login instead of the QR code."
@@ -2241,179 +2253,181 @@ msgstr ""
 "navigateur au lieu du code QR."
 
 # machine-translated
-#: src/lib/utils.py:1748
+#: src/lib/utils.py:1774
 msgid "TIDAL sent this song in lower quality than chosen"
 msgstr "TIDAL a envoyé ce morceau dans une qualité inférieure à celle choisie"
 
 # machine-translated
-#: src/lib/utils.py:1797
+#: src/lib/utils.py:1823
 msgid "Successfully added to my collection"
 msgstr "Ajouté à ma collection"
 
 # machine-translated
-#: src/lib/utils.py:1800
+#: src/lib/utils.py:1826
 msgid "Failed to add item to my collection"
 msgstr "Échec de l'ajout à ma collection"
 
 # machine-translated
-#: src/lib/utils.py:1829
+#: src/lib/utils.py:1855
 msgid "Successfully removed from my collection"
 msgstr "Retiré de ma collection"
 
 # machine-translated
-#: src/lib/utils.py:1832
+#: src/lib/utils.py:1858
 msgid "Failed to remove item from my collection"
 msgstr "Échec du retrait de ma collection"
 
 # machine-translated
-#: src/lib/utils.py:1844
+#: src/lib/utils.py:1870
 msgid "Remove from My Collection"
 msgstr "Retirer de ma collection"
 
 # machine-translated
-#: src/lib/utils.py:1977 src/lib/utils.py:2088
+#: src/lib/utils.py:2003 src/lib/utils.py:2114
 msgid "Failed to add to playlist"
 msgstr "Échec de l'ajout à la playlist"
 
 # machine-translated
-#: src/lib/utils.py:1982 src/lib/utils.py:2085
+#: src/lib/utils.py:2008 src/lib/utils.py:2111
 #, python-brace-format
 msgid "Added to {}"
 msgstr "Ajouté à {}"
 
 # machine-translated
-#: src/lib/utils.py:1984
+#: src/lib/utils.py:2010
 #, python-brace-format
 msgid "Already in {}"
 msgstr "Déjà dans {}"
 
 # machine-translated
-#: src/lib/utils.py:2018
+#: src/lib/utils.py:2044
 msgid "Failed to remove from playlist"
 msgstr "Échec du retrait de la playlist"
 
 # machine-translated
-#: src/lib/utils.py:2021
+#: src/lib/utils.py:2047
 #, python-brace-format
 msgid "Removed from {}"
 msgstr "Retiré de {}"
 
 # machine-translated
-#: src/lib/utils.py:2075
+#: src/lib/utils.py:2101
 msgid "Failed to create playlist"
 msgstr "Échec de la création de la playlist"
 
 # machine-translated
-#: src/lib/utils.py:2120
+#: src/lib/utils.py:2146
 msgid "Failed to save the playlist"
 msgstr "Échec de l'enregistrement de la playlist"
 
 # machine-translated
-#: src/lib/utils.py:2148
+#: src/lib/utils.py:2174
 msgid "Failed to change the playlist"
 msgstr "Échec de la modification de la playlist"
 
 # machine-translated
-#: src/lib/utils.py:2152
+#: src/lib/utils.py:2178
 #, python-brace-format
 msgid "{} is now public"
 msgstr "{} est maintenant publique"
 
 # machine-translated
-#: src/lib/utils.py:2154
+#: src/lib/utils.py:2180
 #, python-brace-format
 msgid "{} is now private"
 msgstr "{} est maintenant privée"
 
 # machine-translated
-#: src/lib/utils.py:2165
+#: src/lib/utils.py:2191
 msgid "The playlist will be deleted from your TIDAL account."
 msgstr "La playlist sera supprimée de votre compte TIDAL."
 
 # machine-translated
-#: src/lib/utils.py:2204
+#: src/lib/utils.py:2230
 msgid "Failed to delete the playlist"
 msgstr "Échec de la suppression de la playlist"
 
 # machine-translated
-#: src/lib/utils.py:2239
+#: src/lib/utils.py:2265
 msgid "Copied share URL in the clipboard"
 msgstr "URL de partage copiée dans le presse-papiers"
 
 # machine-translated
-#: src/lib/utils.py:2971
+#: src/lib/utils.py:3017
 msgid ""
 "The folder with your songs can't be reached. Connect its disk, or choose the "
 "folder again in Preferences."
-msgstr "Le dossier contenant vos morceaux est injoignable. Connectez son disque ou choisissez à nouveau le dossier dans les Préférences."
+msgstr ""
+"Le dossier contenant vos morceaux est injoignable. Connectez son disque ou "
+"choisissez à nouveau le dossier dans les Préférences."
 
 # machine-translated
-#: src/lib/player_object.py:757
+#: src/lib/player_object.py:866
 msgid "ALSA Audio Device is not available"
 msgstr "Le périphérique audio ALSA n'est pas disponible"
 
 # machine-translated
-#: src/lib/player_object.py:818
+#: src/lib/player_object.py:927
 msgid "This sound output isn't available, pick another one in Preferences"
 msgstr ""
 "Cette sortie audio n'est pas disponible, choisissez-en une autre dans les "
 "Préférences"
 
 # machine-translated
-#: src/lib/player_object.py:911
+#: src/lib/player_object.py:1020
 #, python-brace-format
 msgid "Couldn't play {}, skipped it"
 msgstr "Impossible de lire {}, morceau passé"
 
 # machine-translated
-#: src/lib/player_object.py:1230
+#: src/lib/player_object.py:1379
 msgid "All of these songs are from regions or genres you skip"
 msgstr "Tous ces morceaux viennent de régions ou de genres que vous excluez"
 
 # machine-translated
-#: src/lib/player_object.py:1425
+#: src/lib/player_object.py:1574
 #, python-brace-format
 msgid "The download of {} expired, connect to renew it"
 msgstr "Le téléchargement de {} a expiré, connectez-vous pour le renouveler"
 
 # machine-translated
-#: src/lib/player_object.py:1502
+#: src/lib/player_object.py:1651
 #, python-brace-format
 msgid "Couldn't play {}"
 msgstr "Impossible de lire {}"
 
 # machine-translated
-#: src/lib/player_object.py:1505
+#: src/lib/player_object.py:1654
 #, python-brace-format
 msgid "Couldn't play {} and the songs after it"
 msgstr "Impossible de lire {} et les morceaux suivants"
 
 # machine-translated
-#: src/lib/player_object.py:3536
+#: src/lib/player_object.py:3771
 #, python-brace-format
 msgid "Couldn't play on {}"
 msgstr "Impossible de lire sur {}"
 
 # machine-translated
-#: src/lib/player_object.py:3559
+#: src/lib/player_object.py:3794
 #, python-brace-format
 msgid "{} couldn't reach this computer. A firewall may be blocking it"
 msgstr "{} n'a pas pu joindre cet ordinateur. Un pare-feu le bloque peut-être"
 
 # machine-translated
-#: src/lib/player_object.py:3742
+#: src/lib/player_object.py:3977
 #, python-brace-format
 msgid "{} is playing something else"
 msgstr "{} lit autre chose"
 
 # machine-translated
-#: src/lib/player_object.py:3752
+#: src/lib/player_object.py:3987
 #, python-brace-format
 msgid "{} closed its player"
 msgstr "{} a fermé son lecteur"
 
 # machine-translated
-#: src/lib/player_object.py:3761
+#: src/lib/player_object.py:3996
 #, python-brace-format
 msgid "{} stopped answering"
 msgstr "{} ne répond plus"
@@ -2839,19 +2853,19 @@ msgid "Sort"
 msgstr "Trier"
 
 # machine-translated
-#: src/pages/track_list_page.py:228 src/pages/track_list_page.py:234
+#: src/pages/track_list_page.py:233 src/pages/track_list_page.py:239
 #, python-brace-format
 msgid "{} of {}"
 msgstr "{} sur {}"
 
 # machine-translated
-#: src/pages/track_list_page.py:230
+#: src/pages/track_list_page.py:235
 #, python-brace-format
 msgid "Downloading: {} of {} songs saved"
 msgstr "Téléchargement : {} morceaux sur {} enregistrés"
 
 # machine-translated
-#: src/pages/track_list_page.py:236
+#: src/pages/track_list_page.py:241
 #, python-brace-format
 msgid "{} of {} songs saved. The rest will be downloaded later"
 msgstr "{} morceaux sur {} enregistrés. Le reste sera téléchargé plus tard"
@@ -2982,29 +2996,29 @@ msgid "Skipped: {}"
 msgstr "Exclus : {}"
 
 # machine-translated
-#: src/widgets/search_suggestions.py:238
+#: src/widgets/search_suggestions.py:239
 msgid "Recent search"
 msgstr "Recherche récente"
 
 # machine-translated
-#: src/widgets/search_suggestions.py:253
+#: src/widgets/search_suggestions.py:254
 #, python-brace-format
 msgid "Album · {}"
 msgstr "Album · {}"
 
 # machine-translated
-#: src/widgets/search_suggestions.py:258
+#: src/widgets/search_suggestions.py:259
 #, python-brace-format
 msgid "Song · {}"
 msgstr "Morceau · {}"
 
 # machine-translated
-#: src/widgets/search_suggestions.py:262
+#: src/widgets/search_suggestions.py:263
 msgid "Playlist"
 msgstr "Playlist"
 
 # machine-translated
-#: src/widgets/shortcuts_widget.py:65
+#: src/widgets/shortcuts_widget.py:67
 msgid "Your liked songs"
 msgstr "Vos morceaux favoris"
 
@@ -3036,6 +3050,10 @@ msgstr "Aucune playlist trouvée"
 #: src/widgets/track_menu.py:264
 msgid "Search playlists"
 msgstr "Rechercher des playlists"
+
+# machine-translated
+#~ msgid "Album released"
+#~ msgstr "Sortie de l'album"
 
 # machine-translated
 #~ msgid "Sign in another way"
